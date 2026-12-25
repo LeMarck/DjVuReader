@@ -1,8 +1,18 @@
-# DjVu Reader
+<p align="center">
+  <img src="assets/DjVuReader.png" width="128" height="128" alt="DjVu Reader">
+</p>
 
-[Русский](README.md) · **English**
+<h1 align="center">DjVu Reader</h1>
 
-![Version 1.0.0](https://img.shields.io/badge/version-1.0.0-197565) ![Platforms](https://img.shields.io/badge/desktop-macOS%20%7C%20Windows%20%7C%20Linux-375569) [![GPL 2.0 or later](https://img.shields.io/badge/license-GPL--2.0--or--later-555555)](LICENSE)
+<p align="center"><a href="README.md">Русский</a> · <strong>English</strong></p>
+
+<p align="center">
+  <img src="https://img.shields.io/badge/version-1.0.0-197565" alt="Version 1.0.0">
+  <img src="https://img.shields.io/badge/desktop-macOS%20%7C%20Windows%20%7C%20Linux-375569" alt="Platforms">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-GPL--2.0--or--later-555555" alt="GPL 2.0 or later"></a>
+</p>
+
+<p align="center"><a href="https://github.com/LeMarck/DjVuReader/releases/latest"><strong>Download the latest release</strong></a></p>
 
 DjVu Reader opens DjVu books and scans and remembers your page, scroll position and zoom level for each document. It works offline. The interface is in Russian.
 

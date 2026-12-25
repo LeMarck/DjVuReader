@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=DjVu Reader
+Comment=Read DjVu documents
+Comment[ru]=Просмотр документов DjVu
+Exec=DjVuReader %f
+Terminal=false
+Icon=org.openreader.djvu
+Categories=Office;Viewer;
+MimeType=image/vnd.djvu;image/vnd.djvu+multipage;image/x-djvu;
+StartupWMClass=DjVuReader

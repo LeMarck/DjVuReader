@@ -1,0 +1,39 @@
+{
+  "fill": {
+    "automatic-gradient": "extended-srgb:0.035,0.535,0.466,1.0"
+  },
+  "groups": [
+    {
+      "layers": [
+        {
+          "image-name": "Bookmark.svg",
+          "name": "Bookmark",
+          "glass": true
+        }
+      ]
+    },
+    {
+      "layers": [
+        {
+          "image-name": "Pages.svg",
+          "name": "Pages",
+          "glass": true
+        }
+      ]
+    },
+    {
+      "layers": [
+        {
+          "image-name": "Cover.svg",
+          "name": "Cover",
+          "glass": true
+        }
+      ]
+    }
+  ],
+  "supported-platforms": {
+    "squares": [
+      "macOS"
+    ]
+  }
+}

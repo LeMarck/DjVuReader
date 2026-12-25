@@ -1,5 +1,6 @@
 #include "reader.h"
 #include <QGuiApplication>
+#include <QIcon>
 #include <QQmlApplicationEngine>
 #include <QQuickStyle>
 int main(int argc,char **argv){
@@ -7,6 +8,12 @@ int main(int argc,char **argv){
     app.setOrganizationName("OpenReader");
     app.setApplicationName("DjVuReader");
     app.setApplicationDisplayName("DjVu Reader");
+#if defined(Q_OS_LINUX) && !defined(Q_OS_ANDROID)
+    app.setDesktopFileName("org.openreader.djvu");
+#endif
+#if !defined(Q_OS_MACOS) && !defined(Q_OS_ANDROID)
+    app.setWindowIcon(QIcon(":/icons/DjVuReader.png"));
+#endif
     QQuickStyle::setStyle("Basic");
     auto pages=new Pages;
     Reader reader(QStandardPaths::writableLocation(QStandardPaths::AppDataLocation),pages);

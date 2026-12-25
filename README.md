@@ -1,8 +1,18 @@
-# DjVu Reader
+<p align="center">
+  <img src="assets/DjVuReader.png" width="128" height="128" alt="DjVu Reader">
+</p>
 
-**Русский** · [English](README.en.md)
+<h1 align="center">DjVu Reader</h1>
 
-![Версия 1.0.0](https://img.shields.io/badge/version-1.0.0-197565) ![Платформы](https://img.shields.io/badge/desktop-macOS%20%7C%20Windows%20%7C%20Linux-375569) [![Лицензия GPL 2.0 или новее](https://img.shields.io/badge/license-GPL--2.0--or--later-555555)](LICENSE)
+<p align="center"><strong>Русский</strong> · <a href="README.en.md">English</a></p>
+
+<p align="center">
+  <img src="https://img.shields.io/badge/version-1.0.0-197565" alt="Версия 1.0.0">
+  <img src="https://img.shields.io/badge/desktop-macOS%20%7C%20Windows%20%7C%20Linux-375569" alt="Платформы">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-GPL--2.0--or--later-555555" alt="Лицензия GPL 2.0 или новее"></a>
+</p>
+
+<p align="center"><a href="https://github.com/LeMarck/DjVuReader/releases/latest"><strong>Скачать последнюю версию</strong></a></p>
 
 DjVu Reader открывает книги и сканы в формате DjVu и запоминает, где вы остановились. Для каждой книги сохраняются страница, положение внутри неё и масштаб. Приложение работает локально, интерфейс на русском языке.
 
