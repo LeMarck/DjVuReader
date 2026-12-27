@@ -1,0 +1,53 @@
+import hashlib
+from pathlib import Path
+from tempfile import TemporaryDirectory
+import unittest
+import zipfile
+
+from release import assemble, release_notes, validate_version
+
+
+class ReleaseTests(unittest.TestCase):
+    def setUp(self):
+        temp = TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.root = Path(temp.name)
+        (self.root / "CMakeLists.txt").write_text("project(DjVuReader VERSION 1.2.3 LANGUAGES CXX)")
+        (self.root / "CHANGELOG.md").write_text("## 1.2.3 — Test\nCurrent\n## 1.2.2\nOld")
+        screens = self.root / "docs/screenshots"
+        screens.mkdir(parents=True)
+        (screens / "reader.png").write_bytes(b"image")
+        self.out = self.root / "release"
+        self.out.mkdir()
+        for suffix in ["-macOS-arm64.dmg", "-Windows-x64-Setup.exe", "-x86_64.AppImage"]:
+            (self.out / ("DjVuReader-1.2.3" + suffix)).write_bytes(b"package")
+        (self.out / "djvureader_1.2.3-1_amd64.deb").write_bytes(b"debian")
+        with zipfile.ZipFile(self.out / "DjVuReader-1.2.3-Windows-x64.zip", "w") as z:
+            z.writestr("DjVu Reader/DjVuReader.exe", b"exe")
+
+    def test_manifest(self):
+        assemble(self.root, "v1.2.3")
+        body = (self.root / "release-notes.md").read_text()
+        self.assertIn("Current", body)
+        self.assertNotIn("Old", body)
+        lines = (self.out / "SHA256SUMS.txt").read_text().splitlines()
+        self.assertEqual(len(lines), 6)
+        for line in lines:
+            checksum, name = line.split("  ")
+            self.assertIn(name, body)
+            self.assertEqual(checksum, hashlib.sha256((self.out / name).read_bytes()).hexdigest())
+
+    def test_wrong_tag(self):
+        for tag in ["v1.2.4", "v1.2.3-rc", "1.2.3"]:
+            with self.assertRaises(ValueError):
+                validate_version((self.root / "CMakeLists.txt").read_text(), tag)
+
+    def test_missing_package(self):
+        next(self.out.glob("*.deb")).unlink()
+        with self.assertRaises(ValueError):
+            assemble(self.root)
+
+    def test_wrong_notes(self):
+        for text in ["## 1.2.30\nOther", "## 1.2.3\n", "## 1.2.3\nA\n## 1.2.3\nB"]:
+            with self.assertRaises(ValueError):
+                release_notes(text, "1.2.3")

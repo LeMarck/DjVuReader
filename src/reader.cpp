@@ -93,7 +93,7 @@ void Reader::open(QUrl url){
                     doc->serial=++serial;
                     book["serial"]=serial;
                     book["display"]=settings.value(displayKey(doc->path)).toMap();
-                    std::atomic_store(&provider->active,doc);
+                    provider->setDocument(doc);
                     settings.setValue("last",doc->path);
                     break;
                 }
@@ -119,7 +119,7 @@ void Reader::back(){
     settings.remove("last");
     settings.sync();
     book.clear();
-    std::atomic_store(&provider->active,std::shared_ptr<Document>{});
+    provider->setDocument({});
     emit changed();
 }
 void Reader::forget(QString path){

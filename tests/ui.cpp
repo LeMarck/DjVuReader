@@ -33,7 +33,11 @@ private slots:
         auto path=qEnvironmentVariable("READER_SAMPLE",QFINDTESTDATA("book.djvu"));
         QMimeData mime;
         mime.setUrls({QUrl::fromLocalFile(path)});
+#if QT_VERSION >= QT_VERSION_CHECK(6,12,0)
+        QPointF point(window->width()/2,140);
+#else
         QPoint point(window->width()/2,140);
+#endif
         QDragEnterEvent enter(point,Qt::CopyAction,&mime,Qt::LeftButton,Qt::NoModifier);
         QCoreApplication::sendEvent(window,&enter);
         QVERIFY(enter.isAccepted());

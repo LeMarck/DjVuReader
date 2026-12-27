@@ -2,9 +2,19 @@ Unicode true
 !include "MUI2.nsh"
 !include "x64.nsh"
 Name "DjVu Reader"
-OutFile "release\DjVuReader-1.1.0-Windows-x64-Setup.exe"
+OutFile "release\DjVuReader-${VERSION}-Windows-x64-Setup.exe"
 InstallDir "$LOCALAPPDATA\Programs\DjVu Reader"
 RequestExecutionLevel user
+VIProductVersion "${VERSION}.0"
+VIFileVersion "${VERSION}.0"
+VIAddVersionKey "ProductName" "DjVu Reader"
+VIAddVersionKey "CompanyName" "LeMarck"
+VIAddVersionKey "ProductVersion" "${VERSION}"
+VIAddVersionKey "FileVersion" "${VERSION}.0"
+VIAddVersionKey "FileDescription" "DjVu Reader Setup"
+VIAddVersionKey "OriginalFilename" "DjVuReader-${VERSION}-Windows-x64-Setup.exe"
+VIAddVersionKey "LegalCopyright" "© 2026 LeMarck"
+VIAddVersionKey "Comments" "GPL-2.0-or-later"
 SetCompressor /SOLID lzma
 !define REG "Software\Microsoft\Windows\CurrentVersion\Uninstall\OpenReader.DjVuReader"
 !define MUI_ICON "assets\DjVuReader.ico"
@@ -29,8 +39,9 @@ Section
   File /r "win\DjVu Reader\*"
   WriteUninstaller "$INSTDIR\Uninstall.exe"
   CreateShortcut "$SMPROGRAMS\DjVu Reader.lnk" "$INSTDIR\DjVuReader.exe"
+  WriteRegStr HKCU "${REG}" "Publisher" "LeMarck"
   WriteRegStr HKCU "${REG}" "DisplayName" "DjVu Reader"
-  WriteRegStr HKCU "${REG}" "DisplayVersion" "1.1.0"
+  WriteRegStr HKCU "${REG}" "DisplayVersion" "${VERSION}"
   WriteRegStr HKCU "${REG}" "DisplayIcon" "$INSTDIR\DjVuReader.exe"
   WriteRegStr HKCU "${REG}" "UninstallString" '"$INSTDIR\Uninstall.exe"'
 SectionEnd

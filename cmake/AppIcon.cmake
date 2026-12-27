@@ -14,7 +14,7 @@ function(reader_app_icon target)
             file(GLOB_RECURSE layers CONFIGURE_DEPENDS "${source}/*")
             add_custom_command(OUTPUT "${icon}" "${catalog}"
                 COMMAND xcrun actool --compile "${out}" --platform macosx
-                    --minimum-deployment-target 12.0 --app-icon DjVuReader
+                    --minimum-deployment-target "${CMAKE_OSX_DEPLOYMENT_TARGET}" --app-icon DjVuReader
                     --output-partial-info-plist "${out}/partial.plist" "${source}"
                 DEPENDS ${layers} VERBATIM)
             set_source_files_properties("${catalog}" PROPERTIES MACOSX_PACKAGE_LOCATION Resources)
@@ -35,9 +35,11 @@ function(reader_app_icon target)
         target_sources(${target} PRIVATE "${icon}")
         set_property(TARGET ${target} PROPERTY MACOSX_BUNDLE_ICON_FILE DjVuReader.icns)
     elseif(WIN32)
-        target_sources(${target} PRIVATE "${assets}/DjVuReader.rc")
+        set(rc "${CMAKE_CURRENT_BINARY_DIR}/DjVuReader.rc")
+        configure_file("${assets}/DjVuReader.rc.in" "${rc}" @ONLY)
+        target_sources(${target} PRIVATE "${rc}")
         target_include_directories(${target} PRIVATE "${assets}")
-        set_source_files_properties("${assets}/DjVuReader.rc" PROPERTIES OBJECT_DEPENDS "${assets}/DjVuReader.ico")
+        set_source_files_properties("${rc}" PROPERTIES OBJECT_DEPENDS "${assets}/DjVuReader.ico")
     elseif(CMAKE_SYSTEM_NAME STREQUAL "Linux")
         install(FILES "${assets}/org.openreader.djvu.desktop" DESTINATION "${CMAKE_INSTALL_DATADIR}/applications")
         install(FILES "${assets}/DjVuReader.png"

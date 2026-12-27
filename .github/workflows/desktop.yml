@@ -1,5 +1,11 @@
 name: Desktop packages
-on: workflow_dispatch
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
 permissions:
   contents: read
 jobs:
@@ -11,32 +17,35 @@ jobs:
       - name: Install build dependencies
         run: |
           apt-get update
-          apt-get install -y --no-install-recommends git ca-certificates curl squashfs-tools fonts-dejavu-core \
+          apt-get install -y --no-install-recommends git ca-certificates curl squashfs-tools fonts-dejavu-core xvfb xauth x11-utils libgl1-mesa-dri libglx-mesa0 \
             build-essential cmake ninja-build libdjvulibre-dev qt6-base-dev qt6-declarative-dev \
             qt6-qpa-plugins libqt6sql6-sqlite qml6-module-qtqml qml6-module-qtqml-models \
             qml6-module-qtqml-workerscript qml6-module-qtquick qml6-module-qtquick-controls \
             qml6-module-qtquick-dialogs qml6-module-qtquick-layouts qml6-module-qtquick-templates \
             qml6-module-qtquick-window qml6-module-qt-labs-folderlistmodel
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - name: Build, test and package
         run: bash packaging/linux.sh
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: linux-x64
           path: release/*
+          if-no-files-found: error
+          retention-days: 3
+          compression-level: 0
   windows:
     runs-on: windows-latest
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - name: Ensure NSIS is installed
         run: |
           if (!(Test-Path "C:\Program Files (x86)\NSIS\makensis.exe")) { choco install nsis -y }
-      - uses: msys2/setup-msys2@v2
+      - uses: msys2/setup-msys2@44f5200f40cc9c28b5d3fdc83540783f92d61f5e # v2.35.0
         with:
           msystem: UCRT64
           update: true
@@ -51,19 +60,90 @@ jobs:
       - name: Test packaged Windows application
         shell: pwsh
         run: |
-          $env:PATH = "$env:SystemRoot\System32;$env:SystemRoot"
-          $exe = Resolve-Path 'win\DjVu Reader\DjVuReader.exe'
-          $book = Resolve-Path 'tests\book.djvu'
-          $app = Start-Process -FilePath $exe -ArgumentList $book -PassThru
-          try {
-            if ($app.WaitForExit(6000)) { throw "Early exit ($($app.ExitCode))" }
-            $app.Refresh()
-            if ($app.MainWindowTitle -notlike '*book.djvu*') { throw "Failed to open book" }
-          } finally {
-            if (!$app.HasExited) { $app.Kill() }
-          }
-      - uses: actions/upload-artifact@v4
-        if: always()
+          ./tests/windows-package.ps1
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: windows-x64
           path: release/*
+          if-no-files-found: error
+          retention-days: 3
+          compression-level: 0
+  macos:
+    runs-on: macos-15
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install build dependencies
+        run: brew install cmake ninja
+      - name: Test macOS compatibility checks
+        run: PYTHONPATH=packaging python3 -m unittest discover -s tests -p test_macos.py
+      - name: Build, test and package
+        run: bash packaging/macos.sh
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: macos-arm64
+          path: release/*
+          if-no-files-found: error
+          retention-days: 3
+          compression-level: 0
+  prepare:
+    runs-on: ubuntu-latest
+    needs: [macos, windows, linux]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          path: release
+          merge-multiple: true
+      - name: Validate release files and generate checksums
+        run: |
+          PYTHONPATH=packaging python3 -m unittest discover -s tests -p test_release.py
+          if [[ "$GITHUB_REF_TYPE" == tag ]]; then
+            git merge-base --is-ancestor HEAD origin/main
+            python3 packaging/release.py "$GITHUB_REF_NAME"
+          else
+            python3 packaging/release.py
+          fi
+          (cd release && sha256sum --check SHA256SUMS.txt)
+          cat release-notes.md >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-metadata
+          path: |
+            release-notes.md
+            release/*-screenshots.zip
+            release/SHA256SUMS.txt
+          retention-days: 3
+          if-no-files-found: error
+  draft:
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v') && github.repository == 'LeMarck/DjVuReader'
+    needs: prepare
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: "*64"
+          path: release
+          merge-multiple: true
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release-metadata
+      - run: cd release && sha256sum --check SHA256SUMS.txt
+      - uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-path: release/*
+      - name: Create draft for manual review
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" release/* --repo "$GITHUB_REPOSITORY" \
+            --verify-tag --draft --title "DjVu Reader ${GITHUB_REF_NAME#v}" --notes-file release-notes.md

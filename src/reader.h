@@ -17,8 +17,14 @@ struct Document {
 class Pages : public QQuickImageProvider {
 public:
     Pages() : QQuickImageProvider(Image, ForceAsynchronousImageLoading) {}
-    std::shared_ptr<Document> active;
+    void setDocument(std::shared_ptr<Document> doc){
+        QMutexLocker lock(&mutex);
+        active.swap(doc);
+    }
     QImage requestImage(const QString &, QSize *, const QSize &) override;
+private:
+    QMutex mutex;
+    std::shared_ptr<Document> active;
 };
 
 class Reader : public QObject {
