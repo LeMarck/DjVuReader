@@ -7,7 +7,7 @@
 <p align="center"><a href="README.md">Русский</a> · <strong>English</strong></p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/version-1.0.0-197565" alt="Version 1.0.0">
+  <img src="https://img.shields.io/badge/version-1.1.0-197565" alt="Version 1.1.0">
   <img src="https://img.shields.io/badge/desktop-macOS%20%7C%20Windows%20%7C%20Linux-375569" alt="Platforms">
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-GPL--2.0--or--later-555555" alt="GPL 2.0 or later"></a>
 </p>
@@ -21,30 +21,31 @@ DjVu Reader opens DjVu books and scans and remembers your page, scroll position 
 | Library and reading progress | Book with an embedded outline |
 | --- | --- |
 | [![Recent books with thumbnails and progress](docs/screenshots/library.png)](docs/screenshots/library.png) | [![Reader with the chapter drawer open](docs/screenshots/reader.png)](docs/screenshots/reader.png) |
+| [![Night theme](docs/screenshots/dark.png)](docs/screenshots/dark.png) | [![Reading settings](docs/screenshots/settings.png)](docs/screenshots/settings.png) |
 
 ## Installation
 
-This repository contains the source code. If you do not have a package, [build the app](#build). The table lists the packages built for version 1.0.0.
+This repository contains the source code. If you do not have a package, [build the app](#build). The table lists the packages built for version 1.1.0.
 
 | Platform | Getting started | Verification |
 | --- | --- | --- |
 | macOS, Apple Silicon | Open the DMG and drag DjVu Reader to Applications | Ran on Apple Silicon |
-| Windows x64 | Run the EXE installer or extract the entire ZIP and open `DjVuReader.exe` | Both versions ran under Wine |
-| Linux x86-64 | Run the AppImage or install the Debian 13 package | Both packages ran in QEMU |
+| Windows x64 | Run the EXE installer or extract the entire ZIP and open `DjVuReader.exe` | Build and tests · Windows x64 |
+| Linux x86-64 | Run the AppImage or install the Debian 13 package | Build and tests · Debian 13 amd64 |
 
 The Windows installer is unsigned. The macOS application has an ad hoc signature and has not been notarized by Apple.
 
 **AppImage** requires glibc 2.39 or later and X11 or XWayland. From the directory containing the file, run
 
 ```sh
-chmod +x DjVuReader-1.0.0-x86_64.AppImage
-./DjVuReader-1.0.0-x86_64.AppImage
+chmod +x DjVuReader-1.1.0-x86_64.AppImage
+./DjVuReader-1.1.0-x86_64.AppImage
 ```
 
 **Debian 13** can install the package and its dependencies with
 
 ```sh
-sudo apt install ./djvureader_1.0.0-1_amd64.deb
+sudo apt install ./djvureader_1.1.0-1_amd64.deb
 ```
 
 ## Reading
@@ -57,7 +58,7 @@ Select a recent book to resume reading. **×** removes its history entry and lea
 
 ### Reading preferences in 1.1.0
 
-In a build from source, open **Настройки чтения** (reading settings) in the top right of the reader. The published 1.0.0 packages do not yet include this panel.
+Open **Настройки чтения** (reading settings) at the top right of the reader.
 
 - Select continuous scrolling, single pages or two-page spreads. Press `←` or `→` to navigate. In paged modes you can also use the bottom arrows or swipe horizontally at 100% zoom.
 - Choose Light, Night or Sepia in the library or reader. The theme applies across the app and persists after restarting. Brightness and contrast are saved per book. Rotation applies to the whole book. Automatic cropping reduces light margins while preserving page proportions.
@@ -154,7 +155,7 @@ ctest --test-dir build --output-on-failure
 - [reader](tests/test.cpp) checks rendering, numeric and named outline links, reading history, session recovery, missing files and corrupt documents.
 - [interface](tests/ui.cpp) simulates drag and drop, outline navigation and reopening a recent book. It also checks a narrow window and a book without an outline. Set `READER_SCREENSHOTS=1` before running CTest to save screenshots.
 
-Both suites passed on macOS for 1.1.0. Wine and QEMU results apply to 1.0.0. UI tests used Qt software rendering offscreen.
+Both suites passed on macOS, Windows and Linux with the Qt software renderer and offscreen UI tests.
 
 ## Limitations
 
@@ -162,7 +163,7 @@ Both suites passed on macOS for 1.1.0. Wine and QEMU results apply to 1.0.0. UI 
 
 ### Further testing
 
-Native Windows and Linux sessions, file pickers and trackpad gestures.
+Native file pickers and trackpad gestures.
 
 ## License
 

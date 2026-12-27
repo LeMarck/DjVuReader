@@ -187,6 +187,8 @@ private slots:
         auto fullButton=visualChild(window->contentItem(),"fullscreen");
         QVERIFY(fullButton);
         QTRY_VERIFY(fullButton->isVisible());
+        QTRY_VERIFY(window->geometry().size()==QSize(500,660));
+        QTRY_VERIFY(fullButton->mapToScene({fullButton->width(),0}).x()<=window->width());
         QTest::mouseClick(window,Qt::LeftButton,{},fullButton->mapToScene({15,15}).toPoint());
         QTRY_VERIFY(v->property("full").toBool());
         QVERIFY(!v->property("bars").toBool());

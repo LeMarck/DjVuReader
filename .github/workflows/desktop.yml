@@ -48,7 +48,22 @@ jobs:
       - name: Build, test and package
         shell: msys2 {0}
         run: bash packaging/windows.sh
+      - name: Test packaged Windows application
+        shell: pwsh
+        run: |
+          $env:PATH = "$env:SystemRoot\System32;$env:SystemRoot"
+          $exe = Resolve-Path 'win\DjVu Reader\DjVuReader.exe'
+          $book = Resolve-Path 'tests\book.djvu'
+          $app = Start-Process -FilePath $exe -ArgumentList $book -PassThru
+          try {
+            if ($app.WaitForExit(6000)) { throw "Early exit ($($app.ExitCode))" }
+            $app.Refresh()
+            if ($app.MainWindowTitle -notlike '*book.djvu*') { throw "Failed to open book" }
+          } finally {
+            if (!$app.HasExited) { $app.Kill() }
+          }
       - uses: actions/upload-artifact@v4
+        if: always()
         with:
           name: windows-x64
           path: release/*
