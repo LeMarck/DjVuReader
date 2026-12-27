@@ -142,7 +142,11 @@ static void tone(QImage &image,int mode,int brightness,int contrast){
 }
 
 QImage Pages::requestImage(const QString &id,QSize *size,const QSize &requested){
-    auto doc=std::atomic_load(&active);
+    std::shared_ptr<Document> doc;
+    {
+        QMutexLocker lock(&mutex);
+        doc=active;
+    }
     // serial/page/quarter-turns/trim/palette/brightness/contrast
     const auto parts=id.split('/');
     if(!doc || parts.value(0).toInt()!=doc->serial) return {};

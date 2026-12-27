@@ -7,6 +7,7 @@ int main(int argc,char **argv){
     QGuiApplication app(argc,argv);
     app.setOrganizationName("OpenReader");
     app.setApplicationName("DjVuReader");
+    app.setApplicationVersion(READER_VERSION);
     app.setApplicationDisplayName("DjVu Reader");
 #if defined(Q_OS_LINUX)
     app.setDesktopFileName("org.openreader.djvu");

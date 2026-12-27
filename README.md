@@ -7,7 +7,7 @@
 <p align="center"><strong>Русский</strong> · <a href="README.en.md">English</a></p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/version-1.1.0-197565" alt="Версия 1.1.0">
+  <img src="https://img.shields.io/badge/version-1.1.1-197565" alt="Версия 1.1.1">
   <img src="https://img.shields.io/badge/desktop-macOS%20%7C%20Windows%20%7C%20Linux-375569" alt="Платформы">
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-GPL--2.0--or--later-555555" alt="Лицензия GPL 2.0 или новее"></a>
 </p>
@@ -23,29 +23,41 @@ DjVu Reader открывает книги и сканы в формате DjVu �
 | [![Недавние книги с обложками и прогрессом](docs/screenshots/library.png)](docs/screenshots/library.png) | [![Открытая книга с панелью разделов](docs/screenshots/reader.png)](docs/screenshots/reader.png) |
 | [![Ночная тема](docs/screenshots/dark.png)](docs/screenshots/dark.png) | [![Настройки чтения](docs/screenshots/settings.png)](docs/screenshots/settings.png) |
 
+[Code signing policy](CODE_SIGNING.md) · [Конфиденциальность](PRIVACY.md) · [Безопасность](SECURITY.md) · [Выпуск версий](RELEASING.md)
+
 ## Установка
 
-В репозитории хранятся исходники. Если у вас нет готового пакета, перейдите к [сборке](#сборка). В таблице перечислены подготовленные пакеты версии 1.1.0.
+В репозитории хранятся исходники. Если у вас нет готового пакета, перейдите к [сборке](#сборка). В таблице перечислены подготовленные пакеты версии 1.1.1.
 
 | Платформа | Как запустить | Где проверено |
 | --- | --- | --- |
-| macOS, Apple Silicon | Откройте DMG и перетащите DjVu Reader в «Программы» | На Mac с Apple Silicon |
+| macOS 14.4+, Apple Silicon | Откройте DMG и перетащите DjVu Reader в «Программы» | На Mac с Apple Silicon |
 | Windows x64 | Запустите установщик EXE или распакуйте весь ZIP и откройте `DjVuReader.exe` | Сборка и тесты · Windows x64 |
 | Linux x86-64 | Запустите AppImage или установите DEB для Debian 13 | Сборка и тесты · Debian 13 amd64 |
 
 Установщик Windows без цифровой подписи. Приложение для macOS подписано локально и не проходило нотариальную проверку Apple.
 
+### Первый запуск
+
+Скачайте подходящий файл из [GitHub Releases](https://github.com/LeMarck/DjVuReader/releases/latest). Для другой версии замените номер в командах ниже. Если система предупреждает о неизвестном издателе, сверьте [контрольную сумму и происхождение файла](CODE_SIGNING.md). При расхождении остановите установку.
+
+- **macOS**. Запустите приложение из «Программ». Если macOS не может подтвердить разработчика, после проверки файла используйте [инструкцию Apple](https://support.apple.com/102445). Не отключайте Gatekeeper.
+- **Windows**. Запустите установщик или распакуйте ZIP в отдельную папку, сохранив DLL и подпапки рядом с EXE. SmartScreen может показать предупреждение. Не отключайте защиту системы.
+- **Linux**. Для Debian 13 удобнее DEB. При использовании AppImage разрешите запуск файла, как показано ниже.
+
+После запуска нажмите **Открыть файл** и выберите книгу DjVu. Интернет для чтения не нужен.
+
 **AppImage** требует glibc 2.39 или новее и X11 либо XWayland. В каталоге с файлом выполните
 
 ```sh
-chmod +x DjVuReader-1.1.0-x86_64.AppImage
-./DjVuReader-1.1.0-x86_64.AppImage
+chmod +x DjVuReader-1.1.1-x86_64.AppImage
+./DjVuReader-1.1.1-x86_64.AppImage
 ```
 
 **Debian 13** установит зависимости из репозиториев при выполнении команды
 
 ```sh
-sudo apt install ./djvureader_1.1.0-1_amd64.deb
+sudo apt install ./djvureader_1.1.1-1_amd64.deb
 ```
 
 ## Чтение
@@ -87,6 +99,8 @@ sudo apt install ./djvureader_1.1.0-1_amd64.deb
 Выполняйте команды из корня проекта. CMake собирает программу и тесты. Создание установщиков и AppImage требует отдельной упаковки.
 
 ### macOS
+
+Для сборки DMG с целевой версией macOS 14.4 установите Xcode, CMake и Ninja и выполните `bash packaging/macos.sh` на Mac с Apple Silicon. Скрипт проверяет минимальную версию macOS для каждого бинарного файла в пакете. При локальной разработке с Homebrew зависимости могут требовать более новую систему.
 
 Проверено с Qt 6.12.1, DjVuLibre 3.5.30 и Apple Clang 21.
 

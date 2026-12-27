@@ -23,13 +23,17 @@ private slots:
     }
     void display(){
         Pages p;
-        p.active=Document::open(book);
+        auto doc=Document::open(book);
+        p.setDocument(doc);
         auto image=[&](QString options){
             return p.requestImage("0/0/"+options,nullptr,{100,0});
         };
         auto normal=image("0/0/0");
         QVERIFY(!normal.isNull());
-        QCOMPARE(normal,p.active->render(0,100));
+        QCOMPARE(normal,doc->render(0,100));
+        p.setDocument({});
+        QVERIFY(image("0/0/0").isNull());
+        p.setDocument(doc);
         QCOMPARE(image("1/0/0").size(),QSize(101,67));
         QCOMPARE(image("2/0/0").pixel(99,149),normal.pixel(0,0));
         QVERIFY(p.requestImage("9/0",nullptr,{100,0}).isNull());
