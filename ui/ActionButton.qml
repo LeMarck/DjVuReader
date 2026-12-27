@@ -4,27 +4,47 @@ import QtQuick.Controls
 Button {
     id: control
     property bool primary: false
+    property bool selected: false
+    property string glyph: ""
     property string hint: ""
-    implicitHeight: 40
-    implicitWidth: Math.max(40,contentItem.implicitWidth+(primary?42:16))
+    property color ink: primary ? "white" : selected ? win.green : win.ink
+    implicitHeight: primary ? 40 : 34
+    implicitWidth: Math.max(34,contentItem.implicitWidth+(primary?32:14))
     hoverEnabled: true
+    padding: 0
     ToolTip.visible: hovered && hint.length>0
     ToolTip.text: hint
     ToolTip.delay: 450
     Accessible.name: hint || text
-    contentItem: Text {
-        text: control.text
-        font.pixelSize: control.text.length===1 ? 21 : 15
-        font.weight: Font.Medium
-        color: control.primary ? "white" : win.ink
-        horizontalAlignment: Text.AlignHCenter
-        verticalAlignment: Text.AlignVCenter
+    opacity: enabled ? (down?.78:1) : .4
+    HoverHandler { cursorShape: Qt.PointingHandCursor }
+    contentItem: Item {
+        implicitWidth: row.implicitWidth
+        Row {
+            id: row
+            anchors.centerIn: parent
+            spacing: 8
+            Glyph {
+                visible: name!==""
+                name: control.glyph
+                ink: control.ink
+                anchors.verticalCenter: parent.verticalCenter
+            }
+            Text {
+                visible: text!==""
+                text: control.text
+                font.pixelSize: control.primary?14:13
+                font.weight: Font.DemiBold
+                color: control.ink
+                anchors.verticalCenter: parent.verticalCenter
+            }
+        }
     }
     background: Rectangle {
-        radius: 11
-        color: control.primary ? (control.hovered?"#13564c":"#197565") :
-               control.hovered || control.down ? win.tint : "transparent"
-        opacity: control.enabled ? (control.down?.7:1) : .45
-        border.color: control.visualFocus ? win.green : "transparent"
+        radius: 9
+        color: control.primary ? win.sepia ? win.green : (control.hovered?"#06675b":"#087968") :
+               control.selected ? win.paper : control.hovered || control.down ? win.soft : "transparent"
+        border.color: control.visualFocus ? win.green : control.selected ? win.line : "transparent"
+        Behavior on color { ColorAnimation { duration: 110 } }
     }
 }

@@ -31,7 +31,6 @@ This repository contains the source code. If you do not have a package, [build t
 | macOS, Apple Silicon | Open the DMG and drag DjVu Reader to Applications | Ran on Apple Silicon |
 | Windows x64 | Run the EXE installer or extract the entire ZIP and open `DjVuReader.exe` | Both versions ran under Wine |
 | Linux x86-64 | Run the AppImage or install the Debian 13 package | Both packages ran in QEMU |
-| Android | Experimental source support. No APK available | Build and runtime unverified |
 
 The Windows installer is unsigned. The macOS application has an ad hoc signature and has not been notarized by Apple.
 
@@ -50,11 +49,22 @@ sudo apt install ./djvureader_1.0.0-1_amd64.deb
 
 ## Reading
 
-1. Click **Открыть** (Open) or drag a file into the library. You can also pass a file path as the first command-line argument.
-2. Scroll continuously, enter a page number at the bottom, or drag the slider. The **☰** button opens the outline when the document contains recognized internal page links.
+1. Click **Открыть файл** (Open) or drag a file into the library. You can also pass a file path as the first command-line argument.
+2. Scroll continuously, enter a page number at the bottom, or drag the slider. The **Содержание** button opens the outline when the document contains recognized internal page links.
 3. **Close the window while reading** to reopen the same book next time. Click **←** before closing to start in the library instead.
 
-Select a recent book to resume reading. **×** removes its history entry and leaves the original file on disk. Switch between light and dark themes in the library.
+Select a recent book to resume reading. **×** removes its history entry and leaves the original file on disk. In 1.1.0, search recent titles with `Ctrl+F` or `⌘F` on Mac.
+
+### Reading preferences in 1.1.0
+
+In a build from source, open **Настройки чтения** (reading settings) in the top right of the reader. The published 1.0.0 packages do not yet include this panel.
+
+- Select continuous scrolling, single pages or two-page spreads. Press `←` or `→` to navigate. In paged modes you can also use the bottom arrows or swipe horizontally at 100% zoom.
+- Choose Light, Night or Sepia in the library or reader. The theme applies across the app and persists after restarting. Brightness and contrast are saved per book. Rotation applies to the whole book. Automatic cropping reduces light margins while preserving page proportions.
+- Select **Лупа ×2** and move the pointer or your finger over the page. Auto-scroll moves through the document or turns pages at the chosen speed.
+- Click **Полный экран** (Full screen) on the top toolbar or press `F11`. Tap the page to reveal the controls. Press `F11` again to exit.
+
+Page settings and scrolling speed are saved per book. The magnifier and auto-scroll start disabled. Removing a book from history clears its settings. The original file stays unchanged.
 
 ## Controls
 
@@ -66,8 +76,8 @@ Select a recent book to resume reading. **×** removes its history entry and lea
 | Go to the first or last page | `Home` or `End` |
 | Jump to a page | Type a page number and press `Enter` |
 | Zoom from 100% to 400% | **−** and **+**, pinch, or `Ctrl` + mouse wheel on Windows and Linux |
-| Reset to fit width | Click the zoom percentage at the top |
-| Close the outline or return to the library | `Esc` |
+| Fit width or page | Click the zoom percentage at the top |
+| Dismiss a panel, stop a tool, leave full screen or return to the library | `Esc` |
 
 ## Build
 
@@ -135,19 +145,6 @@ cmake --install build --prefix dist
 
 </details>
 
-### Android
-
-The experimental arm64-v8a configuration requires a JDK, Android SDK, compatible NDK and matching desktop and Android Qt versions. Set `QT_HOST` and `QT_ANDROID` to the Qt installation directories. Set `DJVU_ANDROID` to the prefix containing DjVuLibre headers and the library for your ABI. Set the SDK and NDK paths. The example assumes that all dependencies of `libdjvulibre.so` are available on the device or built into the library.
-
-```sh
-"$QT_ANDROID/bin/qt-cmake" -S . -B build-android -G Ninja \
-  -DQT_HOST_PATH="$QT_HOST" -DANDROID_ABI=arm64-v8a \
-  -DANDROID_SDK_ROOT="$ANDROID_SDK_ROOT" -DANDROID_NDK_ROOT="$ANDROID_NDK_ROOT" \
-  -DDJVU_INCLUDE="$DJVU_ANDROID/include" -DDJVU_LIB="$DJVU_ANDROID/lib/libdjvulibre.so" \
-  -DBUILD_TESTING=OFF
-cmake --build build-android --target apk
-```
-
 ## Tests
 
 ```sh
@@ -157,16 +154,15 @@ ctest --test-dir build --output-on-failure
 - [reader](tests/test.cpp) checks rendering, numeric and named outline links, reading history, session recovery, missing files and corrupt documents.
 - [interface](tests/ui.cpp) simulates drag and drop, outline navigation and reopening a recent book. It also checks a narrow window and a book without an outline. Set `READER_SCREENSHOTS=1` before running CTest to save screenshots.
 
-Both suites passed on macOS, under Wine and in QEMU. UI tests used Qt software rendering offscreen.
+Both suites passed on macOS for 1.1.0. Wine and QEMU results apply to 1.0.0. UI tests used Qt software rendering offscreen.
 
 ## Limitations
 
 - The application data directory contains the history in `books.sqlite` and session settings in `session.ini`. Reopen a moved file at its new path. A crash can lose the most recent position changes.
-- On Android, the app copies `content://` documents into private storage. Reimport a file to see changes to the original. Removing its history entry leaves the copy in place. Bundle multi-file documents into one DjVu file before importing.
 
 ### Further testing
 
-Native Windows and Linux sessions, system file pickers, touch gestures and Android session recovery still need testing.
+Native Windows and Linux sessions, file pickers and trackpad gestures.
 
 ## License
 

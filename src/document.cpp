@@ -36,31 +36,10 @@ static void walk(miniexp_t items, const QHash<QString,int> &ids, Document &book,
     }
 }
 
-std::shared_ptr<Document> Document::open(QUrl url,QString folder){
+std::shared_ptr<Document> Document::open(QUrl url){
     auto b=std::make_shared<Document>();
     b->error="Файл недоступен. Выберите его заново.";
     QString path=url.toLocalFile();
-#ifdef Q_OS_ANDROID
-    // Keep an app-private copy across provider permission changes.
-    if(url.scheme()=="content"){
-        QFile source(url.toString());
-        if(!source.open(QIODevice::ReadOnly)) return b;
-        auto dir=folder+"/imports/"+QCryptographicHash::hash(url.toEncoded(),QCryptographicHash::Sha256).toHex();
-        QDir().mkpath(dir);
-        auto name=QFileInfo(source).fileName();
-        if(name.isEmpty() || name=="." || name=="..") name="Document.djvu";
-        path=dir+"/"+name;
-        QSaveFile file(path);
-        if(!file.open(QIODevice::WriteOnly)) return b;
-        while(!source.atEnd()){
-            auto chunk=source.read(1024*1024);
-            if(chunk.isEmpty() || file.write(chunk)!=chunk.size()) return b;
-        }
-        if(!file.commit()) return b;
-    }
-#else
-    Q_UNUSED(folder)
-#endif
     QFile input(path);
     if(!QFileInfo(path).isFile() || !input.open(QIODevice::ReadOnly)) return b;
     b->path=QFileInfo(path).absoluteFilePath();
@@ -122,10 +101,62 @@ QImage Document::render(int index,int width){
     ddjvu_format_release(fmt);
     return ok?image:QImage{};
 }
+
+// Keep the page aspect ratio so trimming cannot move the reading position.
+static QImage trimPaper(const QImage &image){
+    const int w=image.width(), h=image.height();
+    int left=w, top=h, right=-1, bottom=-1;
+    for(int y=0;y<h;++y){
+        auto row=image.constScanLine(y);
+        for(int x=0;x<w;++x){
+            auto p=row+3*x;
+            if(qGray(p[0],p[1],p[2])>=220) continue;
+            left=qMin(left,x); right=qMax(right,x);
+            top=qMin(top,y); bottom=y;
+        }
+    }
+    if(right<left) return image;
+    const double scale=qBound(.55,qMax(double(right-left+1)/w,double(bottom-top+1)/h)+.04,1.);
+    const int cw=qCeil(scale*w), ch=qCeil(scale*h);
+    return image.copy(qBound(0,(left+right+1-cw)/2,w-cw),
+                      qBound(0,(top+bottom+1-ch)/2,h-ch),cw,ch);
+}
+
+static void tone(QImage &image,int mode,int brightness,int contrast){
+    if(!mode && !brightness && !contrast) return;
+    uchar levels[256];
+    for(int i=0;i<256;++i)
+        levels[i]=qBound(0,128+(i-128)*(100+contrast)/100+brightness*255/100,255);
+    for(int y=0;y<image.height();++y){
+        auto p=image.scanLine(y);
+        for(int x=0;x<image.width();++x,p+=3){
+            for(int c=0;c<3;++c) p[c]=levels[mode==1?255-p[c]:p[c]];
+            if(mode==2){
+                int gray=qGray(p[0],p[1],p[2]);
+                p[0]=35+gray*215/255;
+                p[1]=25+gray*207/255;
+                p[2]=16+gray*181/255;
+            }
+        }
+    }
+}
+
 QImage Pages::requestImage(const QString &id,QSize *size,const QSize &requested){
     auto doc=std::atomic_load(&active);
-    if(!doc) return {};
-    auto result=doc->render(id.section('/',1,1).toInt(),requested.width());
+    // serial/page/quarter-turns/trim/palette/brightness/contrast
+    const auto parts=id.split('/');
+    if(!doc || parts.value(0).toInt()!=doc->serial) return {};
+    int page=parts.value(1).toInt(), turns=parts.value(2).toInt()%4;
+    if(page<0 || page>=doc->ratios.size()) return {};
+    bool trim=parts.value(3)=="1";
+    double width=requested.width()*(trim?1.35:1.);
+    if(turns%2) width/=doc->ratios[page].toDouble();
+    auto result=doc->render(page,qCeil(qMin(width,4096.)));
+    if(result.isNull()) return {};
+    if(trim) result=trimPaper(result);
+    tone(result,parts.value(4).toInt(),qBound(-50,parts.value(5).toInt(),50),
+         qBound(-75,parts.value(6).toInt(),100));
+    if(turns) result=result.transformed(QTransform().rotate(90*turns));
     if(size) *size=result.size();
     return result;
 }

@@ -1,4 +1,4 @@
-// Regenerate Windows, Linux and Android artwork from assets/ with "swift make-icon.swift".
+// Regenerate Windows and Linux artwork from assets/ with "swift make-icon.swift".
 // The macOS version is maintained separately in DjVuReader.icon with Icon Composer.
 import AppKit
 
@@ -23,19 +23,13 @@ func shadow(_ radius: CGFloat, _ down: CGFloat, _ alpha: CGFloat, draw: () -> Vo
 }
 
 // Draw in a 1024-point, top-left coordinate system.
-func drawIcon(_ pixels: Int, foreground: Bool) {
+func drawIcon(_ pixels: Int) {
     let a = NSAffineTransform()
     a.translateX(by: 0, yBy: CGFloat(pixels))
     let scale = CGFloat(pixels) / 1024
     a.scaleX(by: scale, yBy: -scale)
     a.concat()
-    if foreground {
-        let a = NSAffineTransform()
-        a.translateX(by: 128, yBy: 128)
-        a.scale(by: 0.75)
-        a.concat()
-    }
-    if !foreground {
+    do {
         let tile = NSBezierPath()
         tile.move(to: NSPoint(x: 512, y: 100))
         for turn in 0..<4 {
@@ -106,12 +100,12 @@ func drawIcon(_ pixels: Int, foreground: Bool) {
     gradient(ribbon,[0xffd26b,0xffac37,0xf0881d])
 }
 
-func render(_ n: Int, foreground: Bool = false) -> Data {
+func render(_ n: Int) -> Data {
     let rep = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: n, pixelsHigh: n, bitsPerSample: 8,
         samplesPerPixel: 4, hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0)!
     NSGraphicsContext.saveGraphicsState()
     NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: rep)
-    drawIcon(n, foreground: foreground)
+    drawIcon(n)
     NSGraphicsContext.restoreGraphicsState()
     return rep.representation(using: .png, properties: [:])!
 }
@@ -123,11 +117,6 @@ func save(_ data: Data, _ name: String) throws {
 }
 
 try save(render(512), "DjVuReader.png")
-for (density, size) in [("mdpi",48),("hdpi",72),("xhdpi",96),("xxhdpi",144),("xxxhdpi",192)] {
-    let res = "android/res"
-    try save(render(size), "\(res)/mipmap-\(density)/ic_launcher.png")
-    try save(render(size * 9 / 4, foreground: true), "\(res)/drawable-\(density)/book.png")
-}
 
 // ICO directory entries point at PNG data. A zero width denotes 256 pixels.
 func bytes(_ n: Int, count: Int) -> Data {

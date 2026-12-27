@@ -3,12 +3,23 @@
 #include <QSqlError>
 #include <QtConcurrent>
 
+static QString displayKey(const QString &path){
+    return "display/"+QCryptographicHash::hash(path.toUtf8(),QCryptographicHash::Sha256).toHex();
+}
+
+void Reader::saveDisplay(QVariantMap options){
+    if(book.isEmpty()) return;
+    auto key=displayKey(book["path"].toString());
+    if(settings.value(key).toMap()!=options) settings.setValue(key,options);
+}
+
 Reader::Reader(QString folder, Pages *pages)
     : root(folder), provider(pages),
       db(QSqlDatabase::addDatabase("QSQLITE", QUuid::createUuid().toString())),
       settings(root+"/session.ini",QSettings::IniFormat) {
     QDir().mkpath(root);
-    dark=settings.value("dark",false).toBool();
+    const int legacy=settings.value("dark",false).toBool()?1:0;
+    theme=qBound(0,settings.value("theme",legacy).toInt(),2);
     db.setDatabaseName(root+"/books.sqlite");
     if(!db.open()) error=db.lastError().text();
     else {
@@ -24,9 +35,10 @@ Reader::~Reader(){
     db={};
     QSqlDatabase::removeDatabase(name);
 }
-void Reader::setDark(bool value){
-    dark=value;
-    settings.setValue("dark",value);
+void Reader::setTheme(int value){
+    if(value<0 || value>2 || theme==value) return;
+    theme=value;
+    settings.setValue("theme",value);
     emit themeChanged();
 }
 QVariantList Reader::recent() const {
@@ -78,7 +90,9 @@ void Reader::open(QUrl url){
                     book=row.toMap();
                     book["outline"]=doc->outline;
                     book["ratios"]=doc->ratios;
-                    book["serial"]=++serial;
+                    doc->serial=++serial;
+                    book["serial"]=serial;
+                    book["display"]=settings.value(displayKey(doc->path)).toMap();
                     std::atomic_store(&provider->active,doc);
                     settings.setValue("last",doc->path);
                     break;
@@ -88,7 +102,7 @@ void Reader::open(QUrl url){
         settings.sync();
         emit changed();
     });
-    watcher->setFuture(QtConcurrent::run(Document::open,url,root));
+    watcher->setFuture(QtConcurrent::run(Document::open,url));
 }
 void Reader::save(int page,double fraction,double zoom,double horizontal){
     if(book.isEmpty() || page<0 || page>=book["total"].toInt()) return;
@@ -114,6 +128,7 @@ void Reader::forget(QString path){
     q.prepare("DELETE FROM books WHERE path=? RETURNING cover");
     q.addBindValue(path);
     if(q.exec() && q.next()){
+        settings.remove(displayKey(path));
         QFile::remove(QUrl(q.value(0).toString()).toLocalFile());
         q.finish();
     }

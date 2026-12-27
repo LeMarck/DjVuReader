@@ -8,10 +8,10 @@ int main(int argc,char **argv){
     app.setOrganizationName("OpenReader");
     app.setApplicationName("DjVuReader");
     app.setApplicationDisplayName("DjVu Reader");
-#if defined(Q_OS_LINUX) && !defined(Q_OS_ANDROID)
+#if defined(Q_OS_LINUX)
     app.setDesktopFileName("org.openreader.djvu");
 #endif
-#if !defined(Q_OS_MACOS) && !defined(Q_OS_ANDROID)
+#if !defined(Q_OS_MACOS)
     app.setWindowIcon(QIcon(":/icons/DjVuReader.png"));
 #endif
     QQuickStyle::setStyle("Basic");
