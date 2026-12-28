@@ -40,10 +40,31 @@
 
 ## Подготовка
 
-1. Укажите версию X.Y.Z в `project()` в CMakeLists.txt. Добавьте первой в CHANGELOG.md секцию `## X.Y.Z — Заголовок` с непустым описанием. Обновите оба README и при необходимости PNG в docs/screenshots.
+1. Укажите версию X.Y.Z в `project()` в CMakeLists.txt. Добавьте первой в CHANGELOG.md секцию `## X.Y.Z — Заголовок` с непустым описанием. Обновите [ссылки в обоих README](#ссылки-на-пакеты-в-readme) и при необходимости PNG в docs/screenshots.
 2. Выполните `PYTHONPATH=packaging python3 -m unittest discover -s tests -p 'test_*.py'`. Отправьте изменения в ветку, откройте pull request в main и проверьте результаты всех заданий, включая prepare. Просмотрите описание релиза в сводке.
 3. После слияния в main проверьте успешную сборку именно этого коммита, включая provenance. Право отправлять теги v* стоит ограничить сопровождающим через GitHub rulesets.
 4. Создайте и отправьте аннотированный тег вида vX.Y.Z для проверенного коммита main. Проверьте выбранный ID запуска в логе select. Несовпадение версии, отсутствие пакета или ошибка проверки блокирует создание черновика.
 5. Проверьте в черновике пять пакетов, архив скриншотов, SHA256SUMS.txt и описание. Сверьте [свидетельства GitHub](CODE_SIGNING.md), запустите скачанные пакеты и вручную опубликуйте релиз. Если черновик уже существует, сначала проверьте его содержимое. Автоматической перезаписи релизов нет.
 
 Обновления actions предлагает Dependabot. Перед слиянием сверяйте SHA, исходный проект, заметки к выпуску и совместимость среды выполнения.
+
+## Ссылки на пакеты в README
+
+После изменения версии в CMakeLists.txt выполните из корня проекта команду ниже. Она обновляет номера версий в таблицах загрузок и командах Linux на обоих языках. Перед коммитом сверьте имена файлов с `packaging/release.py`. Ссылки на новую версию заработают после публикации.
+
+```sh
+python3 - <<'PY'
+from pathlib import Path
+import re
+
+version = re.search(r'project\(DjVuReader\s+VERSION\s+(\d+\.\d+\.\d+)', Path('CMakeLists.txt').read_text())[1]
+for name in ('README.md', 'README.en.md'):
+    path = Path(name)
+    text = path.read_text(encoding='utf-8')
+    heading = 'Installation' if '.en.' in name else 'Установка'
+    start = text.index(f'\n## {heading}\n')
+    end = text.index('\n## ', start + 1)
+    old = re.search(r'/releases/download/v(\d+\.\d+\.\d+)/', text[start:end])[1]
+    path.write_text(text[:start] + text[start:end].replace(old, version) + text[end:], encoding='utf-8')
+PY
+```
