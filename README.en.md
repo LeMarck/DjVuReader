@@ -7,7 +7,7 @@
 <p align="center"><a href="README.md">Русский</a> · <strong>English</strong></p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/version-1.1.1-197565" alt="Version 1.1.1">
+  <img src="https://img.shields.io/badge/version-1.1.2-197565" alt="Version 1.1.2">
   <img src="https://img.shields.io/badge/desktop-macOS%20%7C%20Windows%20%7C%20Linux-375569" alt="Platforms">
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-GPL--2.0--or--later-555555" alt="GPL 2.0 or later"></a>
 </p>
@@ -27,7 +27,7 @@ DjVu Reader opens DjVu books and scans and remembers your page, scroll position 
 
 ## Installation
 
-This repository contains the source code. If you do not have a package, [build the app](#build). The table lists the packages built for version 1.1.1.
+This repository contains the source code. If you do not have a package, [build the app](#build). The table lists the packages built for version 1.1.2.
 
 | Platform | Getting started | Verification |
 | --- | --- | --- |
@@ -50,14 +50,14 @@ Choose **Открыть файл** (Open file) to read a local DjVu book. No int
 **AppImage** requires glibc 2.39 or later and X11 or XWayland. From the directory containing the file, run
 
 ```sh
-chmod +x DjVuReader-1.1.1-x86_64.AppImage
-./DjVuReader-1.1.1-x86_64.AppImage
+chmod +x DjVuReader-1.1.2-x86_64.AppImage
+./DjVuReader-1.1.2-x86_64.AppImage
 ```
 
 **Debian 13** can install the package and its dependencies with
 
 ```sh
-sudo apt install ./djvureader_1.1.1-1_amd64.deb
+sudo apt install ./djvureader_1.1.2-1_amd64.deb
 ```
 
 ## Reading

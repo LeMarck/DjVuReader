@@ -1,4 +1,4 @@
-# Privacy Policy · DjVu Reader 1.1.1
+# Privacy Policy · DjVu Reader 1.1.2
 
 ## Какие данные остаются на устройстве
 

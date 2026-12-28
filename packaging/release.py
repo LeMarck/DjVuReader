@@ -1,8 +1,8 @@
 """Validate the output of the three builders before handing it to GitHub."""
+import argparse
 import hashlib
 from pathlib import Path
 import re
-import sys
 import zipfile
 
 
@@ -24,7 +24,7 @@ def validate_version(text, tag):
     return version
 
 
-def assemble(root, tag=None):
+def assemble(root, tag=None, pr_run=None):
     version = validate_version((root / "CMakeLists.txt").read_text(), tag)
     notes = release_notes((root / "CHANGELOG.md").read_text(encoding="utf-8"), version)
     folder = root / "release"
@@ -32,7 +32,12 @@ def assemble(root, tag=None):
     names = [f"{prefix}-macOS-arm64.dmg", f"{prefix}-Windows-x64-Setup.exe",
              f"{prefix}-Windows-x64.zip", f"{prefix}-x86_64.AppImage",
              f"djvureader_{version}-1_amd64.deb"]
-    if {p.name for p in folder.iterdir()} != set(names):
+    screenshots = folder / f"{prefix}-screenshots.zip"
+    manifest = folder / "SHA256SUMS.txt"
+    expected = set(names)
+    if pr_run:
+        expected.update([screenshots.name, manifest.name])
+    if {p.name for p in folder.iterdir()} != expected:
         raise ValueError("Unexpected or missing package in release/")
     for path in folder.iterdir():
         if path.is_symlink() or not path.is_file() or path.stat().st_size == 0:
@@ -43,12 +48,22 @@ def assemble(root, tag=None):
     images = sorted((root / "docs/screenshots").glob("*.png"))
     if not images:
         raise ValueError("No screenshots")
-    with zipfile.ZipFile(folder / f"{prefix}-screenshots.zip", "w", zipfile.ZIP_DEFLATED) as z:
-        for image in images:
-            z.write(image, image.name)
+    if pr_run:
+        with zipfile.ZipFile(screenshots) as z:
+            if z.namelist() != [image.name for image in images] or any(
+                    z.read(image.name) != image.read_bytes() for image in images):
+                raise ValueError("Screenshots differ from the merged commit")
+    else:
+        with zipfile.ZipFile(screenshots, "w", zipfile.ZIP_DEFLATED) as z:
+            for image in images:
+                z.write(image, image.name)
     sums = "".join(f"{hashlib.sha256(p.read_bytes()).hexdigest()}  {p.name}\n"
-                   for p in sorted(folder.iterdir()))
-    (folder / "SHA256SUMS.txt").write_text(sums, encoding="utf-8")
+                   for p in sorted(folder.iterdir()) if p != manifest)
+    if pr_run:
+        if manifest.read_text(encoding="utf-8") != sums:
+            raise ValueError("PR package checksums differ from the manifest")
+    else:
+        manifest.write_text(sums, encoding="utf-8")
     repo = "https://github.com/LeMarck/DjVuReader"
     url = f"{repo}/releases/download/v{version}"
     docs = f"{repo}/blob/v{version}"
@@ -59,8 +74,14 @@ def assemble(root, tag=None):
             + f"\n\n[Установка]({docs}/README.md) · [English]({docs}/README.en.md)"
             + f" · [Code signing policy]({docs}/CODE_SIGNING.md) · [Privacy]({docs}/PRIVACY.md)"
             + f"\n\n[SHA-256]({url}/SHA256SUMS.txt) · [Скриншоты]({url}/{prefix}-screenshots.zip)\n")
+    if pr_run:
+        body += f"\n[Исходная сборка PR]({repo}/actions/runs/{int(pr_run)})\n"
     (root / "release-notes.md").write_text(body, encoding="utf-8")
 
 
 if __name__ == "__main__":
-    assemble(Path.cwd(), sys.argv[1] if len(sys.argv) > 1 else None)
+    parser = argparse.ArgumentParser()
+    parser.add_argument("tag", nargs="?")
+    parser.add_argument("--pr-run", type=int)
+    args = parser.parse_args()
+    assemble(Path.cwd(), args.tag, args.pr_run)
