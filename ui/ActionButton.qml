@@ -4,12 +4,13 @@ import QtQuick.Controls
 Button {
     id: control
     property bool primary: false
+    property bool secondary: false
     property bool selected: false
     property string glyph: ""
     property string hint: ""
     property color ink: primary ? "white" : selected ? win.green : win.ink
-    implicitHeight: primary ? 40 : 34
-    implicitWidth: Math.max(34,contentItem.implicitWidth+(primary?32:14))
+    implicitHeight: primary || secondary ? 40 : 34
+    implicitWidth: Math.max(34,contentItem.implicitWidth+(primary||secondary?32:14))
     hoverEnabled: true
     padding: 0
     ToolTip.visible: hovered && hint.length>0
@@ -33,7 +34,7 @@ Button {
             Text {
                 visible: text!==""
                 text: control.text
-                font.pixelSize: control.primary?14:13
+                font.pixelSize: control.primary||control.secondary?14:13
                 font.weight: Font.DemiBold
                 color: control.ink
                 anchors.verticalCenter: parent.verticalCenter
@@ -43,6 +44,7 @@ Button {
     background: Rectangle {
         radius: 9
         color: control.primary ? win.sepia ? win.green : (control.hovered?"#06675b":"#087968") :
+               control.secondary ? (control.hovered || control.down ? win.line : win.soft) :
                control.selected ? win.paper : control.hovered || control.down ? win.soft : "transparent"
         border.color: control.visualFocus ? win.green : control.selected ? win.line : "transparent"
         Behavior on color { ColorAnimation { duration: 110 } }

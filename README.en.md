@@ -7,7 +7,7 @@
 <p align="center"><a href="README.md">Русский</a> · <strong>English</strong></p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/version-1.1.2-197565" alt="Version 1.1.2">
+  <img src="https://img.shields.io/badge/version-1.1.3-197565" alt="Version 1.1.3">
   <img src="https://img.shields.io/badge/desktop-macOS%20%7C%20Windows%20%7C%20Linux-375569" alt="Platforms">
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-GPL--2.0--or--later-555555" alt="GPL 2.0 or later"></a>
 </p>
@@ -27,7 +27,7 @@ DjVu Reader opens DjVu books and scans and remembers your page, scroll position 
 
 ## Installation
 
-This repository contains the source code. If you do not have a package, [build the app](#build). The table lists the packages built for version 1.1.2.
+This repository contains the source code. If you do not have a package, [build the app](#build). The table lists the packages built for version 1.1.3.
 
 | Platform | Getting started | Verification |
 | --- | --- | --- |
@@ -50,15 +50,23 @@ Choose **Открыть файл** (Open file) to read a local DjVu book. No int
 **AppImage** requires glibc 2.39 or later and X11 or XWayland. From the directory containing the file, run
 
 ```sh
-chmod +x DjVuReader-1.1.2-x86_64.AppImage
-./DjVuReader-1.1.2-x86_64.AppImage
+chmod +x DjVuReader-1.1.3-x86_64.AppImage
+./DjVuReader-1.1.3-x86_64.AppImage
 ```
 
 **Debian 13** can install the package and its dependencies with
 
 ```sh
-sudo apt install ./djvureader_1.1.2-1_amd64.deb
+sudo apt install ./djvureader_1.1.3-1_amd64.deb
 ```
+
+## Updates
+
+Click the down arrow next to the library theme button to [check for updates](docs/screenshots/updates.png) on GitHub. Startup checks are optional and off by default. Reading works offline.
+
+Choose **Скачать и установить** (download and install) or **Позже** (later). Close other copies first. The reader downloads the package into a temporary directory, checks its size and SHA-256 against GitHub release metadata, installs it and restarts. You can cancel during the download. Approve system prompts if required.
+
+The updater replaces a writable macOS app from its DMG, runs the Windows installer or extracts the portable ZIP with system tar.exe, replaces a writable AppImage, or uses APT and polkit on Debian 13. Keep portable installations in a dedicated directory. Use **Скачать в браузере** for manual installation. If automatic installation is unavailable or fails, use the package or release page link. See [package verification](CODE_SIGNING.md). Install 1.1.3 manually when upgrading from 1.1.2 or earlier.
 
 ## Reading
 
@@ -94,7 +102,7 @@ Page settings and scrolling speed are saved per book. The magnifier and auto-scr
 
 ## Build
 
-Use CMake 3.22+, Ninja, a C++20 compiler, Qt 6.5+ and DjVuLibre with development headers. The application uses Qt Quick, QML, Quick Controls, Quick Dialogs, Concurrent and Qt SQL with its SQLite driver. The tests require Qt Test.
+Use CMake 3.22+, Ninja, a C++20 compiler, Qt 6.5+ and DjVuLibre with development headers. The application uses Qt Quick, QML, Quick Controls, Quick Dialogs, Qt Network, Concurrent and Qt SQL with its SQLite driver. The tests require Qt Test.
 
 Run the commands from the repository root. CMake builds the application and tests. Creating installers and the AppImage requires separate packaging steps.
 
@@ -166,6 +174,7 @@ cmake --install build --prefix dist
 ctest --test-dir build --output-on-failure
 ```
 
+- [updates](tests/updates.cpp) covers version checks, package selection and network errors without contacting GitHub.
 - [reader](tests/test.cpp) checks rendering, numeric and named outline links, reading history, session recovery, missing files and corrupt documents.
 - [interface](tests/ui.cpp) simulates drag and drop, outline navigation and reopening a recent book. It also checks a narrow window and a book without an outline. Set `READER_SCREENSHOTS=1` before running CTest to save screenshots.
 

@@ -5,6 +5,45 @@ import QtQuick.Dialogs
 ApplicationWindow {
     id: win
     required property var reader
+    required property var updates
+    readonly property bool updatePanelVisible: updatePanel.visible
+    property bool manualCheck: false
+    function showUpdates(){
+        manualCheck=true
+        notice.close()
+        updatePanel.open()
+        if(!updates.version) updates.check()
+    }
+    UpdatePanel { id: updatePanel }
+    Connections {
+        target: win.updates
+        function onChanged(){ if(win.updates.installing && view.item) view.item.persist() }
+        function onAvailable(){
+            if(!win.manualCheck && win.updates.automatic){
+                notice.open()
+                hideNotice.restart()
+            }
+        }
+    }
+    Timer { id: hideNotice; interval: 8000; onTriggered: notice.close() }
+    Pane {
+        id: notice
+        objectName: "updateNotice"
+        visible: false
+        z: 10
+        function open(){ visible=true }
+        function close(){ visible=false }
+        x: (win.width-width)/2; y: 62
+        padding: 6
+        background: Rectangle { radius: 12; color: win.paper; border.color: win.line }
+        Row {
+            ActionButton {
+                glyph: "update"; text: "Доступна версия "+win.updates.version
+                onClicked: win.showUpdates()
+            }
+            ActionButton { glyph: "close"; hint: "Позже"; onClicked: notice.close() }
+        }
+    }
     visible: true
     width: 960
     height: 740
@@ -53,9 +92,16 @@ ApplicationWindow {
         reader.back()
     }
     Shortcut { sequences: [ StandardKey.Open ]; enabled: !win.reading && !win.reader.busy; onActivated: win.choose() }
-    Shortcut { sequence: "Escape"; enabled: win.reading; onActivated: view.item.goBack() }
-    Shortcut { sequence: "Back"; enabled: win.reading; onActivated: view.item.goBack() }
-    onClosing: if(view.item) view.item.persist()
+    Shortcut { sequence: "Escape"; enabled: notice.visible; onActivated: notice.close() }
+    Shortcut { sequence: "Escape"; enabled: win.reading && !updatePanel.visible && !notice.visible; onActivated: view.item.goBack() }
+    Shortcut { sequence: "Back"; enabled: win.reading && !updatePanel.visible; onActivated: view.item.goBack() }
+    onClosing: close => {
+        if(updates.transferring){
+            close.accepted=false
+            return
+        }
+        if(view.item) view.item.persist()
+    }
     Connections {
         target: Qt.application
         function onStateChanged(){ if(view.item) view.item.persist() }

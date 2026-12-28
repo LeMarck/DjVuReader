@@ -34,6 +34,10 @@ Item {
                 c.stroke()
             }
             switch(name){
+            case "refresh":
+                c.beginPath(); c.arc(12,12,8,-1.7,3.4); c.stroke()
+                line(4,4,4,10,10,10); break
+            case "update": line(12,3,12,15); line(7,10,12,15,17,10); line(4,15,4,20,20,20,20,15); break
             case "search": circle(10,10,7); line(15,15,21,21); break
             case "folder":
                 line(3,19,3,5,10,5,12,8,20,8,20,11)

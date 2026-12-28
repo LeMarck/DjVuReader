@@ -30,6 +30,7 @@ test "$(plutil -extract CFBundleShortVersionString raw "$app/Contents/Info.plist
 codesign --force --deep --sign - "$app"
 codesign --verify --deep --strict "$app"
 unset QT_PLUGIN_PATH QML_IMPORT_PATH QML2_IMPORT_PATH
+"$binary" --check-tls
 profile=$(mktemp -d)
 HOME="$profile" CFFIXED_USER_HOME="$profile" DYLD_PRINT_LIBRARIES=1 "$binary" "$PWD/tests/book.djvu" 2>loaded.log &
 pid=$!
@@ -44,3 +45,5 @@ fi
 out="release/DjVuReader-$version-macOS-arm64.dmg"
 hdiutil create -quiet -volname 'DjVu Reader' -srcfolder image -format UDZO "$out"
 hdiutil verify -quiet "$out"
+# Exercise the exact DMG mount, signature, version and staging path used by the reader.
+sh src/install.sh mac "$PWD/$out" "$PWD/stage/Update Test.app" "$version"

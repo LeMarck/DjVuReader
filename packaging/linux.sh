@@ -16,17 +16,23 @@ Architecture: amd64
 Section: graphics
 Priority: optional
 Maintainer: DjVu Reader <build@localhost.invalid>
-Depends: libc6 (>= 2.38), libstdc++6 (>= 14), libgcc-s1, libdjvulibre21, libqt6core6t64 (>= 6.8.2), libqt6gui6, libqt6sql6, libqt6sql6-sqlite, libqt6qml6, libqt6quick6, libqt6quickcontrols2-6, qt6-qpa-plugins, qml6-module-qtquick, qml6-module-qtquick-controls, qml6-module-qtquick-layouts, qml6-module-qtquick-dialogs, qml6-module-qtqml, qml6-module-qtqml-models, qml6-module-qtqml-workerscript, qml6-module-qtquick-templates, qml6-module-qtquick-window, qml6-module-qt-labs-folderlistmodel
-Recommends: qt6-wayland, fonts-dejavu-core
+Depends: libc6 (>= 2.38), libstdc++6 (>= 14), libgcc-s1, libdjvulibre21, libqt6core6t64 (>= 6.8.2), libqt6gui6, libqt6network6, ca-certificates, libqt6sql6, libqt6sql6-sqlite, libqt6qml6, libqt6quick6, libqt6quickcontrols2-6, qt6-qpa-plugins, qml6-module-qtquick, qml6-module-qtquick-controls, qml6-module-qtquick-layouts, qml6-module-qtquick-dialogs, qml6-module-qtqml, qml6-module-qtqml-models, qml6-module-qtqml-workerscript, qml6-module-qtquick-templates, qml6-module-qtquick-window, qml6-module-qt-labs-folderlistmodel
+Recommends: pkexec, qt6-wayland, fonts-dejavu-core
 Description: Desktop DjVu viewer with reading history and automatic session recovery
 CONTROL
+install -Dm755 packaging/install-deb.sh deb/usr/lib/djvureader/install-deb
 debfile="release/djvureader_${version}-1_amd64.deb"
 dpkg-deb --root-owner-group --build deb "$debfile"
 dpkg-deb -x "$debfile" unpacked
 cmp build/DjVuReader unpacked/usr/bin/djvureader
+test -x unpacked/usr/lib/djvureader/install-deb
+sh -n unpacked/usr/lib/djvureader/install-deb
 
 mkdir AppDir
 cp -R deb/usr AppDir/
+rm AppDir/usr/lib/djvureader/install-deb
+mkdir -p AppDir/usr/share/djvureader
+touch AppDir/usr/share/djvureader/appimage
 cp "deb/usr/share/applications/$id.desktop" AppDir/
 cp assets/DjVuReader.png "AppDir/$id.png"
 ln -s "$id.png" AppDir/.DirIcon
@@ -35,7 +41,7 @@ mkdir -p AppDir/usr/{lib,plugins/platforms,plugins/sqldrivers}
 cp -R "$qt/qml" AppDir/usr/
 cp "$qt/plugins/platforms/"libq{xcb,offscreen}.so AppDir/usr/plugins/platforms/
 cp "$qt/plugins/sqldrivers/libqsqlite.so" AppDir/usr/plugins/sqldrivers/
-cp -R "$qt/plugins/xcbglintegrations" "$qt/plugins/imageformats" AppDir/usr/plugins/
+cp -R "$qt/plugins/xcbglintegrations" "$qt/plugins/imageformats" "$qt/plugins/tls" AppDir/usr/plugins/
 printf '[Paths]\nPrefix=..\nPlugins=plugins\nQmlImports=qml\n' >AppDir/usr/bin/qt.conf
 cat >AppDir/AppRun <<'RUN'
 #!/bin/sh
@@ -72,7 +78,10 @@ cat runtime app.squash >"$out"
 chmod +x "$out"
 "$out" --appimage-extract >/dev/null
 cmp squashfs-root/usr/bin/djvureader build/DjVuReader
+# The CI container has no FUSE, so use the AppImage extraction runtime.
+QT_QPA_PLATFORM=offscreen APPIMAGE_EXTRACT_AND_RUN=1 sh src/install.sh appimage "$out" "$PWD/Update Test.AppImage" "$version"
 for exe in unpacked/usr/bin/djvureader squashfs-root/AppRun; do
+    QT_QPA_PLATFORM=offscreen "$exe" --check-tls
     profile=$(mktemp -d)
     HOME="$profile" QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software "$exe" "$PWD/tests/book.djvu" &
     pid=$!
