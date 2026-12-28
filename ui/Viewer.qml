@@ -125,12 +125,13 @@ Item {
     }
     Timer {
         interval: 16; repeat: true
-        running: view.playing && !panel.visible && !toc.visible && !scroll.moving
+        running: view.playing && !win.updatePanelVisible && !panel.visible && !toc.visible && !scroll.moving
                  && Qt.application.state===Qt.ApplicationActive
         property real elapsed: 0
         onRunningChanged: elapsed=0
         onTriggered: view.advance(interval)
         id: motion
+        objectName: "autoScrollTimer"
     }
     function advance(ms){
         let limit=mode ? scroll.contentHeight-scroll.height

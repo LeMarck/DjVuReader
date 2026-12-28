@@ -1,4 +1,6 @@
 #include "reader.h"
+#include "updates.h"
+#include "release_reply.h"
 #include <QtTest>
 #include <QQmlApplicationEngine>
 #include <QQuickWindow>
@@ -14,12 +16,16 @@ class Ui : public QObject {
     }
 private slots:
     void flow(){
+        QCoreApplication::setApplicationVersion(READER_VERSION);
         QTemporaryDir dir;
         auto pages=new Pages;
         Reader reader(dir.path(),pages);
+        ReleaseNetwork network;
+        network.body=R"({"draft":false,"prerelease":false,"tag_name":"v9.0.0","body":"Тестовый выпуск"})";
+        Updates updates(dir.path(),&network);
         QQmlApplicationEngine engine;
         engine.addImageProvider("pages",pages);
-        engine.setInitialProperties({{"reader",QVariant::fromValue(&reader)}});
+        engine.setInitialProperties({{"reader",QVariant::fromValue(&reader)},{"updates",QVariant::fromValue(&updates)}});
         engine.load(QUrl::fromLocalFile(QFINDTESTDATA("../ui/Main.qml")));
         QCOMPARE(engine.rootObjects().size(),1);
         auto window=qobject_cast<QQuickWindow*>(engine.rootObjects().first());
@@ -30,6 +36,64 @@ private slots:
                 window->grabWindow().save(name+".png");
         };
         capture("home");
+        auto updateButton=visualChild(window->contentItem(),"updatesButton");
+        QVERIFY(updateButton);
+        QTest::mouseClick(window,Qt::LeftButton,{},updateButton->mapToScene({15,15}).toPoint());
+        QTRY_COMPARE(updates.version(),"9.0.0");
+        QCOMPARE(network.requests,1);
+        auto panel=window->findChild<QObject*>("updatePanel");
+        QVERIFY(panel && panel->property("visible").toBool());
+        auto automatic=visualChild(window->contentItem(),"autoUpdates");
+        QVERIFY(automatic);
+        QTest::mouseClick(window,Qt::LeftButton,{},automatic->mapToScene({12,12}).toPoint());
+        QTRY_VERIFY(updates.automatic());
+        auto dismiss=visualChild(window->contentItem(),"updateDismiss");
+        auto action=visualChild(window->contentItem(),"updateAction");
+        QVERIFY(dismiss && action);
+        QTRY_COMPARE(dismiss->height(),action->height());
+        QCOMPARE(dismiss->height(),40);
+        QVERIFY(action->x()-dismiss->x()-dismiss->width()>=9);
+        auto closeButton=visualChild(window->contentItem(),"closeUpdates");
+        QVERIFY(closeButton);
+        const auto size=window->size();
+        for(const auto &target : {size,QSize(480,500)}){
+            window->resize(target);
+            QTRY_COMPARE(window->size(),target);
+            // The close button must stay flush with the right edge of the padded content.
+            const auto right=[&]{ return (window->width()+panel->property("width").toReal())/2
+                                         -panel->property("rightPadding").toReal(); };
+            QTRY_VERIFY(qAbs(closeButton->mapToScene({closeButton->width(),0}).x()-right())<=1);
+            capture(target==size?"updates":"updates-small");
+        }
+        QTest::mouseClick(window,Qt::LeftButton,{},closeButton->mapToScene({15,15}).toPoint());
+        window->resize(size);
+        QTRY_COMPARE(window->size(),size);
+        QTRY_VERIFY(!panel->property("visible").toBool());
+        updates.setAutomatic(false);
+        network.body=R"({"draft":false,"prerelease":false,"tag_name":"v0.0.1"})";
+        QTest::mouseClick(window,Qt::LeftButton,{},updateButton->mapToScene({15,15}).toPoint());
+        QCOMPARE(network.requests,1);
+        auto refresh=visualChild(window->contentItem(),"refreshUpdates");
+        QVERIFY(refresh && refresh->isVisible());
+        network.status=429;
+        QTest::mouseClick(window,Qt::LeftButton,{},refresh->mapToScene({15,15}).toPoint());
+        QTRY_VERIFY(!updates.busy() && !updates.error().isEmpty());
+        QCOMPARE(updates.version(),"9.0.0");
+        network.status=200;
+        QTest::mouseClick(window,Qt::LeftButton,{},refresh->mapToScene({15,15}).toPoint());
+        QTRY_VERIFY(!updates.busy() && updates.version().isEmpty());
+        QTRY_VERIFY(panel->property("visible").toBool() && !updates.busy());
+        QCOMPARE(network.requests,3);
+        capture("current");
+        if(qEnvironmentVariableIsSet("READER_SCREENSHOTS")){
+            reader.setTheme(1);
+            capture("updates-night");
+            reader.setTheme(2);
+            capture("updates-sepia");
+            reader.setTheme(0);
+        }
+        QTest::keyClick(window,Qt::Key_Escape);
+        QTRY_VERIFY(!panel->property("visible").toBool());
         auto path=qEnvironmentVariable("READER_SAMPLE",QFINDTESTDATA("book.djvu"));
         QMimeData mime;
         mime.setUrls({QUrl::fromLocalFile(path)});
@@ -135,9 +199,12 @@ private slots:
         QTemporaryDir dir;
         auto pages=new Pages;
         Reader reader(dir.path(),pages);
+        ReleaseNetwork network;
+        network.body=R"({"draft":false,"prerelease":false,"tag_name":"v9.0.0"})";
+        Updates updates(dir.path(),&network);
         QQmlApplicationEngine engine;
         engine.addImageProvider("pages",pages);
-        engine.setInitialProperties({{"reader",QVariant::fromValue(&reader)}});
+        engine.setInitialProperties({{"reader",QVariant::fromValue(&reader)},{"updates",QVariant::fromValue(&updates)}});
         engine.load(QUrl::fromLocalFile(QFINDTESTDATA("../ui/Main.qml")));
         QCOMPARE(engine.rootObjects().size(),1);
         auto window=qobject_cast<QQuickWindow*>(engine.rootObjects().first());
@@ -150,6 +217,22 @@ private slots:
         auto scroll=v->findChild<QQuickItem*>("scroll");
         QVERIFY(scroll);
         v->setProperty("playing",true);
+        updates.setAutomatic(true);
+        updates.startup();
+        auto notice=window->findChild<QObject*>("updateNotice");
+        QTRY_VERIFY(notice && notice->property("visible").toBool());
+        QTest::keyClick(window,Qt::Key_Escape);
+        QTRY_VERIFY(!notice->property("visible").toBool());
+        QVERIFY(viewer() && v->property("playing").toBool());
+        QVERIFY(QMetaObject::invokeMethod(window,"showUpdates"));
+        auto motion=v->findChild<QObject*>("autoScrollTimer");
+        QVERIFY(motion && !motion->property("running").toBool());
+        QCOMPARE(network.requests,1);
+        auto later=visualChild(window->contentItem(),"updateDismiss");
+        QVERIFY(later);
+        QTest::mouseClick(window,Qt::LeftButton,{},later->mapToScene({15,15}).toPoint());
+        QTRY_VERIFY(!window->property("updatePanelVisible").toBool());
+        QVERIFY(v->property("playing").toBool());
         QVERIFY(QMetaObject::invokeMethod(v,"advance",Q_ARG(QVariant,1000)));
         QVERIFY(scroll->property("contentY").toDouble()>=40);
         v->setProperty("playing",false);

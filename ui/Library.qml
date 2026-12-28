@@ -42,7 +42,7 @@ Item {
                 id: search
                 objectName: "search"
                 visible: home.books.length>0
-                Layout.preferredWidth: home.compact?166:242
+                Layout.preferredWidth: home.compact?134:242
                 implicitHeight: 36
                 placeholderText: home.compact?"Поиск":"Найти книгу"
                 color: win.ink; placeholderTextColor: win.muted
@@ -55,6 +55,17 @@ Item {
                 ActionButton { anchors.right: parent.right; glyph: "close"; hint: "Очистить"; visible: search.text.length>0; onClicked: search.clear() }
                 onAccepted: if(home.results.length) home.api.open(home.results[0].url)
                 Keys.onEscapePressed: { clear(); home.forceActiveFocus() }
+            }
+            ActionButton {
+                objectName: "updatesButton"
+                glyph: "update"
+                hint: win.updates.version ? "Доступно обновление" : "Проверить обновления"
+                onClicked: win.showUpdates()
+                Rectangle {
+                    visible: !!win.updates.version
+                    width: 8; height: 8; radius: 4; color: win.green
+                    anchors.right: parent.right; anchors.top: parent.top
+                }
             }
             ActionButton {
                 id: themeButton

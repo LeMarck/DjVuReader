@@ -4,6 +4,7 @@ source packaging/build.sh
 dest="win/DjVu Reader"
 mkdir -p "$dest"
 strip build/DjVuReader.exe
+g++ -std=c++20 -O2 -s -static -municode -mwindows packaging/update_windows.cpp -o "$dest/ReaderUpdate.exe"
 cp build/DjVuReader.exe LICENSE "$dest/"
 printf '[Paths]\nPrefix=.\nPlugins=plugins\nQmlImports=qml\n' >"$dest/qt.conf"
 
@@ -16,7 +17,7 @@ plugins=${platform%/platforms/*}
 quick=$(qtfile declarative '/qml/QtQuick/qmldir$')
 qml=${quick%/QtQuick/qmldir}
 test -f "$platform" && test -f "$quick" || exit 1
-for plugin in platforms/qwindows sqldrivers/qsqlite imageformats/qjpeg imageformats/qsvg; do
+for plugin in platforms/qwindows tls/qschannelbackend sqldrivers/qsqlite imageformats/qjpeg imageformats/qsvg; do
     install -D "$plugins/$plugin.dll" "$dest/plugins/$plugin.dll"
 done
 mkdir -p "$dest/qml/Qt/labs"
@@ -40,6 +41,7 @@ while IFS= read -r -d '' binary; do
     bundle "$binary"
 done < <(find "$dest" -type f \( -iname '*.dll' -o -iname '*.exe' \) -print0)
 cp -R /ucrt64/share/licenses "$dest/licenses"
+(cd "$dest" && { find . -type f -print | sed 's|^./||'; printf '%s\n' package-files.txt; } | sort -u >package-files.txt)
 (cd win && zip -qr "../release/DjVuReader-$version-Windows-x64.zip" 'DjVu Reader')
 (cd "$dest" && find . -depth -mindepth 1 | while IFS= read -r file; do
     action=Delete

@@ -1,5 +1,11 @@
 # Code signing policy
 
+## Обновление из приложения
+
+Начиная с 1.1.3 приложение сверяет размер и SHA-256 загруженного пакета с метаданными официального релиза GitHub, полученными по HTTPS. Эта проверка опирается на доверие к GitHub и репозиторию. Она не удостоверяет личность издателя и не заменяет проверку свидетельств происхождения. Для независимой проверки перед установкой скачайте пакет в браузере и выполните команды ниже. Автоматический откат при любых ошибках установки или запуска не гарантируется.
+
+The in-app updater checks size and SHA-256 against official GitHub release metadata over HTTPS. This trusts GitHub and the repository. It does not authenticate the publisher or verify build attestations. For separate verification, use a browser download and follow the steps below. Rollback is not guaranteed for all installer or launch failures.
+
 [LeMarck](https://github.com/LeMarck) maintains the project, reviews contributions and approves publication. Official downloads are distributed through [GitHub Releases](https://github.com/LeMarck/DjVuReader/releases).
 
 ## Подписи сборок
