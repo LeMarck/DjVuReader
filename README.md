@@ -7,7 +7,7 @@
 <p align="center"><strong>Русский</strong> · <a href="README.en.md">English</a></p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/version-1.1.1-197565" alt="Версия 1.1.1">
+  <img src="https://img.shields.io/badge/version-1.1.2-197565" alt="Версия 1.1.2">
   <img src="https://img.shields.io/badge/desktop-macOS%20%7C%20Windows%20%7C%20Linux-375569" alt="Платформы">
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-GPL--2.0--or--later-555555" alt="Лицензия GPL 2.0 или новее"></a>
 </p>
@@ -27,7 +27,7 @@ DjVu Reader открывает книги и сканы в формате DjVu �
 
 ## Установка
 
-В репозитории хранятся исходники. Если у вас нет готового пакета, перейдите к [сборке](#сборка). В таблице перечислены подготовленные пакеты версии 1.1.1.
+В репозитории хранятся исходники. Если у вас нет готового пакета, перейдите к [сборке](#сборка). В таблице перечислены подготовленные пакеты версии 1.1.2.
 
 | Платформа | Как запустить | Где проверено |
 | --- | --- | --- |
@@ -50,14 +50,14 @@ DjVu Reader открывает книги и сканы в формате DjVu �
 **AppImage** требует glibc 2.39 или новее и X11 либо XWayland. В каталоге с файлом выполните
 
 ```sh
-chmod +x DjVuReader-1.1.1-x86_64.AppImage
-./DjVuReader-1.1.1-x86_64.AppImage
+chmod +x DjVuReader-1.1.2-x86_64.AppImage
+./DjVuReader-1.1.2-x86_64.AppImage
 ```
 
 **Debian 13** установит зависимости из репозиториев при выполнении команды
 
 ```sh
-sudo apt install ./djvureader_1.1.1-1_amd64.deb
+sudo apt install ./djvureader_1.1.2-1_amd64.deb
 ```
 
 ## Чтение

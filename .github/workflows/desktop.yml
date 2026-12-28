@@ -2,14 +2,36 @@ name: Desktop packages
 on:
   push:
     branches: [main]
-    tags: ['v*']
+  workflow_call:
   pull_request:
     branches: [main]
   workflow_dispatch:
 permissions:
   contents: read
 jobs:
+  plan:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read
+      pull-requests: read
+    outputs:
+      bundle: ${{ steps.plan.outputs.bundle }}
+      run_id: ${{ steps.plan.outputs.run_id }}
+      artifact: ${{ steps.plan.outputs.artifact }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - id: plan
+        name: Match the checked-out tree to a successful owner PR
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: python3 packaging/select_build.py --plan
   linux:
+    needs: plan
+    if: needs.plan.outputs.run_id == ''
     runs-on: ubuntu-latest
     container: debian:13
     timeout-minutes: 25
@@ -33,9 +55,11 @@ jobs:
           name: linux-x64
           path: release/*
           if-no-files-found: error
-          retention-days: 3
+          retention-days: 1
           compression-level: 0
   windows:
+    needs: plan
+    if: needs.plan.outputs.run_id == ''
     runs-on: windows-latest
     timeout-minutes: 30
     steps:
@@ -66,9 +90,11 @@ jobs:
           name: windows-x64
           path: release/*
           if-no-files-found: error
-          retention-days: 3
+          retention-days: 1
           compression-level: 0
   macos:
+    needs: plan
+    if: needs.plan.outputs.run_id == ''
     runs-on: macos-15
     timeout-minutes: 30
     steps:
@@ -86,26 +112,46 @@ jobs:
           name: macos-arm64
           path: release/*
           if-no-files-found: error
-          retention-days: 3
+          retention-days: 1
           compression-level: 0
   prepare:
     runs-on: ubuntu-latest
-    needs: [macos, windows, linux]
+    needs: [plan, macos, windows, linux]
+    if: >-
+      !cancelled() && needs.plan.result == 'success' &&
+      (needs.plan.outputs.run_id != '' ||
+       (needs.linux.result == 'success' && needs.windows.result == 'success' && needs.macos.result == 'success'))
+    permissions:
+      contents: read
+      actions: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-          fetch-depth: 0
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+      - name: Download platform packages
+        if: needs.plan.outputs.run_id == ''
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
+          pattern: "*64"
           path: release
           merge-multiple: true
-      - name: Validate release files and generate checksums
+      - name: Download matching PR bundle
+        if: needs.plan.outputs.run_id != ''
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: ${{ needs.plan.outputs.artifact }}
+          run-id: ${{ needs.plan.outputs.run_id }}
+          github-token: ${{ github.token }}
+          path: incoming
+          digest-mismatch: error
+      - name: Validate release files and checksums
+        env:
+          PR_RUN: ${{ needs.plan.outputs.run_id }}
         run: |
-          PYTHONPATH=packaging python3 -m unittest discover -s tests -p test_release.py
-          if [[ "$GITHUB_REF_TYPE" == tag ]]; then
-            git merge-base --is-ancestor HEAD origin/main
-            python3 packaging/release.py "$GITHUB_REF_NAME"
+          PYTHONPATH=packaging python3 -m unittest discover -s tests -p 'test_*.py'
+          if [[ -n "$PR_RUN" ]]; then
+            mv incoming/release release
+            python3 packaging/release.py --pr-run "$PR_RUN"
           else
             python3 packaging/release.py
           fi
@@ -113,37 +159,31 @@ jobs:
           cat release-notes.md >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: release-metadata
+          name: ${{ needs.plan.outputs.bundle }}
           path: |
             release-notes.md
-            release/*-screenshots.zip
-            release/SHA256SUMS.txt
-          retention-days: 3
+            release/*
+          retention-days: 7
+          compression-level: 0
           if-no-files-found: error
-  draft:
-    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v') && github.repository == 'LeMarck/DjVuReader'
+  provenance:
     needs: prepare
+    if: >-
+      !cancelled() && needs.prepare.result == 'success' &&
+      github.event_name == 'push' && github.repository == 'LeMarck/DjVuReader' &&
+      (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v'))
     runs-on: ubuntu-latest
     permissions:
-      contents: write
+      contents: read
       id-token: write
       attestations: write
     steps:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          pattern: "*64"
-          path: release
-          merge-multiple: true
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          name: release-metadata
+          name: release-bundle
       - run: cd release && sha256sum --check SHA256SUMS.txt
       - uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
         with:
-          subject-path: release/*
-      - name: Create draft for manual review
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          gh release create "$GITHUB_REF_NAME" release/* --repo "$GITHUB_REPOSITORY" \
-            --verify-tag --draft --title "DjVu Reader ${GITHUB_REF_NAME#v}" --notes-file release-notes.md
+          subject-path: |
+            release/*
+            release-notes.md

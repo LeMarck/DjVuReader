@@ -51,3 +51,25 @@ class ReleaseTests(unittest.TestCase):
         for text in ["## 1.2.30\nOther", "## 1.2.3\n", "## 1.2.3\nA\n## 1.2.3\nB"]:
             with self.assertRaises(ValueError):
                 release_notes(text, "1.2.3")
+
+    def test_promote_preserves_artifacts_and_regenerates_notes(self):
+        assemble(self.root)
+        before = {p.name: p.read_bytes() for p in self.out.iterdir()}
+        (self.root / "release-notes.md").write_text("stale")
+        assemble(self.root, pr_run=555)
+        self.assertEqual(before, {p.name: p.read_bytes() for p in self.out.iterdir()})
+        notes = (self.root / "release-notes.md").read_text()
+        self.assertIn("actions/runs/555", notes)
+        self.assertNotIn("stale", notes)
+
+    def test_promote_rejects_modified_package(self):
+        assemble(self.root)
+        next(self.out.glob("*.deb")).write_bytes(b"modified")
+        with self.assertRaisesRegex(ValueError, "checksums"):
+            assemble(self.root, pr_run=555)
+
+    def test_promote_rejects_stale_screenshots(self):
+        assemble(self.root)
+        (self.root / "docs/screenshots/reader.png").write_bytes(b"different")
+        with self.assertRaisesRegex(ValueError, "Screenshots"):
+            assemble(self.root, pr_run=555)
