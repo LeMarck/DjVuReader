@@ -7,58 +7,67 @@
 <p align="center"><strong>Русский</strong> · <a href="README.en.md">English</a></p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/version-1.1.3-197565" alt="Версия 1.1.3">
-  <img src="https://img.shields.io/badge/desktop-macOS%20%7C%20Windows%20%7C%20Linux-375569" alt="Платформы">
-  <a href="LICENSE"><img src="https://img.shields.io/badge/license-GPL--2.0--or--later-555555" alt="Лицензия GPL 2.0 или новее"></a>
+  <a href="https://github.com/LeMarck/DjVuReader/releases/latest"><img src="https://img.shields.io/github/v/release/LeMarck/DjVuReader?color=197565" alt="Последний выпуск"></a>
+  <a href="https://github.com/LeMarck/DjVuReader/actions/workflows/desktop.yml"><img src="https://github.com/LeMarck/DjVuReader/actions/workflows/desktop.yml/badge.svg?branch=main" alt="Сборка и тесты"></a>
+  <img src="https://img.shields.io/badge/desktop-macOS%20%7C%20Windows%20%7C%20Linux-375569" alt="macOS, Windows, Linux">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-GPL--2.0--or--later-555555" alt="GPL-2.0-or-later"></a>
 </p>
+
+**DjVu Reader — кроссплатформенное приложение для чтения книг и сканов в формате DjVu.** Откройте книгу и продолжайте с того же места. Для каждой книги сохраняются страница, положение на ней и масштаб.
+
+Читайте офлайн, без рекламы и регистрации. Интерфейс на русском языке.
 
 <p align="center"><a href="https://github.com/LeMarck/DjVuReader/releases/latest"><strong>Скачать последнюю версию</strong></a></p>
 
-DjVu Reader открывает книги и сканы в формате DjVu и запоминает, где вы остановились. Для каждой книги сохраняются страница, положение внутри неё и масштаб. Приложение работает локально, интерфейс на русском языке.
+[Возможности](#возможности) · [Установка](#установка) · [Обновления](#обновления) · [Быстрый старт](#быстрый-старт) · [Управление](#управление) · [Разработчикам](#разработчикам)
 
-[Установка](#установка) · [Чтение](#чтение) · [Управление](#управление) · [Сборка](#сборка) · [Тесты](#тесты) · [Ограничения](#ограничения)
+[![Книга с открытым оглавлением](docs/screenshots/reader.png)](docs/screenshots/reader.png)
 
-| Библиотека и прогресс чтения | Книга со встроенным оглавлением |
+## Возможности
+
+- **Библиотека.** Ищите книги по названию. Для каждой книги видны обложка и прогресс чтения.
+- **Режимы чтения.** Прокручивайте ленту, листайте по странице или смотрите развороты. Включите полный экран или автопрокрутку с удобной скоростью.
+- **Работа со сканами.** Поверните книгу, уберите светлые поля, настройте яркость и контраст. Для мелких деталей есть лупа ×2.
+- **Темы.** Выберите светлую тему, ночную тему или сепию для всего приложения. Выбранная тема сохраняется после перезапуска.
+
+## Скриншоты
+
+| Библиотека | Ночная тема |
 | --- | --- |
-| [![Недавние книги с обложками и прогрессом](docs/screenshots/library.png)](docs/screenshots/library.png) | [![Открытая книга с панелью разделов](docs/screenshots/reader.png)](docs/screenshots/reader.png) |
-| [![Ночная тема](docs/screenshots/dark.png)](docs/screenshots/dark.png) | [![Настройки чтения](docs/screenshots/settings.png)](docs/screenshots/settings.png) |
-
-[Code signing policy](CODE_SIGNING.md) · [Конфиденциальность](PRIVACY.md) · [Безопасность](SECURITY.md) · [Выпуск версий](RELEASING.md)
+| [![Библиотека](docs/screenshots/library.png)](docs/screenshots/library.png) | [![Ночная тема](docs/screenshots/dark.png)](docs/screenshots/dark.png) |
+| **Чтение** | **Сепия** |
+| [![Чтение](docs/screenshots/reading.png)](docs/screenshots/reading.png) | [![Сепия](docs/screenshots/sepia.png)](docs/screenshots/sepia.png) |
+| **Настройки чтения** | **Обновления** |
+| [![Настройки чтения](docs/screenshots/settings.png)](docs/screenshots/settings.png) | [![Обновления](docs/screenshots/updates.png)](docs/screenshots/updates.png) |
 
 ## Установка
 
-В репозитории хранятся исходники. Если у вас нет готового пакета, перейдите к [сборке](#сборка). В таблице перечислены подготовленные пакеты версии 1.1.3.
-
-| Платформа | Как запустить | Где проверено |
+| Платформа | Скачать 1.1.3 | Первый запуск |
 | --- | --- | --- |
-| macOS 14.4+, Apple Silicon | Откройте DMG и перетащите DjVu Reader в «Программы» | На Mac с Apple Silicon |
-| Windows x64 | Запустите установщик EXE или распакуйте весь ZIP и откройте `DjVuReader.exe` | Сборка и тесты · Windows x64 |
-| Linux x86-64 | Запустите AppImage или установите DEB для Debian 13 | Сборка и тесты · Debian 13 amd64 |
+| macOS 14.4+ · Apple Silicon | [DMG](https://github.com/LeMarck/DjVuReader/releases/download/v1.1.3/DjVuReader-1.1.3-macOS-arm64.dmg) | Перетащите приложение в «Программы» и откройте его оттуда. |
+| Windows x64 | [Установщик](https://github.com/LeMarck/DjVuReader/releases/download/v1.1.3/DjVuReader-1.1.3-Windows-x64-Setup.exe) · [Portable ZIP](https://github.com/LeMarck/DjVuReader/releases/download/v1.1.3/DjVuReader-1.1.3-Windows-x64.zip) | Запустите EXE или распакуйте весь ZIP в отдельную папку и откройте `DjVuReader.exe`. |
+| Linux x86-64 | [AppImage](https://github.com/LeMarck/DjVuReader/releases/download/v1.1.3/DjVuReader-1.1.3-x86_64.AppImage) | Разрешите запуск файла. Нужны glibc 2.39+ и X11 либо XWayland. |
+| Debian 13 amd64 | [DEB](https://github.com/LeMarck/DjVuReader/releases/download/v1.1.3/djvureader_1.1.3-1_amd64.deb) | Установите через APT вместе с зависимостями. |
 
-Установщик Windows без цифровой подписи. Приложение для macOS подписано локально и не проходило нотариальную проверку Apple.
+Установщик Windows не подписан. Для macOS используется локальная подпись без нотариальной проверки Apple. При предупреждении системы [проверьте контрольную сумму и происхождение пакета](CODE_SIGNING.md). При несовпадении остановите установку. Не отключайте защиту системы. Для macOS см. [инструкцию Apple](https://support.apple.com/102445).
 
-### Первый запуск
+<details>
+<summary>Команды для Linux из папки загрузок</summary>
 
-Скачайте подходящий файл из [GitHub Releases](https://github.com/LeMarck/DjVuReader/releases/latest). Для другой версии замените номер в командах ниже. Если система предупреждает о неизвестном издателе, сверьте [контрольную сумму и происхождение файла](CODE_SIGNING.md). При расхождении остановите установку.
-
-- **macOS**. Запустите приложение из «Программ». Если macOS не может подтвердить разработчика, после проверки файла используйте [инструкцию Apple](https://support.apple.com/102445). Не отключайте Gatekeeper.
-- **Windows**. Запустите установщик или распакуйте ZIP в отдельную папку, сохранив DLL и подпапки рядом с EXE. SmartScreen может показать предупреждение. Не отключайте защиту системы.
-- **Linux**. Для Debian 13 удобнее DEB. При использовании AppImage разрешите запуск файла, как показано ниже.
-
-После запуска нажмите **Открыть файл** и выберите книгу DjVu. Интернет для чтения не нужен.
-
-**AppImage** требует glibc 2.39 или новее и X11 либо XWayland. В каталоге с файлом выполните
+**AppImage**
 
 ```sh
 chmod +x DjVuReader-1.1.3-x86_64.AppImage
 ./DjVuReader-1.1.3-x86_64.AppImage
 ```
 
-**Debian 13** установит зависимости из репозиториев при выполнении команды
+**Debian 13**
 
 ```sh
 sudo apt install ./djvureader_1.1.3-1_amd64.deb
 ```
+
+</details>
 
 ## Обновления
 
@@ -77,24 +86,15 @@ sudo apt install ./djvureader_1.1.3-1_amd64.deb
 
 Встроенная проверка появилась в 1.1.3. С версии 1.1.2 или более ранней перейдите на 1.1.3 вручную.
 
-## Чтение
+## Быстрый старт
 
 1. Нажмите **Открыть файл** или перетащите файл в библиотеку. Можно также передать путь к книге первым аргументом командной строки.
 2. Прокручивайте страницы непрерывно. Чтобы перейти к нужному месту, нажмите **Содержание**, введите номер страницы внизу или переместите ползунок. Кнопка **Содержание** появляется, когда встроенное оглавление содержит распознанные ссылки на страницы.
 3. Чтобы продолжить с того же места при следующем запуске, **закройте окно с открытой книгой**. Если сначала нажать **←**, при следующем запуске откроется библиотека.
 
-Выберите книгу в списке недавних, чтобы восстановить позицию. Кнопка **×** убирает запись из истории, исходный файл остаётся на диске. В версии 1.1.0 для поиска по названиям используйте поле вверху или нажмите `Ctrl+F` (`⌘F` на Mac).
+Выберите книгу в списке недавних, чтобы восстановить позицию. Кнопка **×** убирает запись из истории, исходный файл остаётся на диске. Для поиска по названиям используйте поле вверху или нажмите `Ctrl+F` (`⌘F` на Mac).
 
-### Комфортное чтение в 1.1.0
-
-Откройте **Настройки чтения** в правом верхнем углу книги.
-
-- Выберите **Лента**, **Страница** или **Разворот**. Листайте клавишами `←` и `→`. В двух последних режимах также работают кнопки внизу и горизонтальный свайп при масштабе 100 %.
-- Выберите тему **Светлая**, **Ночь** или **Сепия** в библиотеке или в читалке. Тема действует на всё приложение и сохраняется после перезапуска. Яркость и контраст настраиваются отдельно для каждой книги. Поворот применяется ко всей книге. **Убрать поля** сокращает светлые поля каждой страницы с сохранением пропорций.
-- Нажмите **Лупа ×2** и ведите указателем или пальцем по странице. **Автопрокрутка** движется по ленте или перелистывает страницы с заданной скоростью.
-- Нажмите **Полный экран** на верхней панели или клавишу `F11`. Нажмите на страницу, чтобы показать панели. Для выхода снова нажмите `F11`.
-
-Параметры страницы и скорость сохраняются для каждой книги. Лупу и автопрокрутку нужно включать заново. Удаление книги из истории удаляет её настройки. Сам файл не меняется.
+В **Настройках чтения** выберите режим и настройте изображение. Параметры страницы и скорость сохраняются для каждой книги. Лупу и автопрокрутку нужно включать заново. При удалении записи из истории сбрасываются и настройки книги.
 
 ## Управление
 
@@ -108,94 +108,27 @@ sudo apt install ./djvureader_1.1.3-1_amd64.deb
 | Изменить масштаб от 100 до 400 % | **−** и **+**, жест двумя пальцами или `Ctrl` + колесо мыши на Windows и Linux |
 | Вернуть масштаб по ширине или вписать страницу | Нажмите на процент масштаба вверху |
 | Закрыть панель, остановить инструмент, выйти из полного экрана или вернуться в библиотеку | `Esc` |
+| Найти книгу в библиотеке | `Ctrl+F` или `⌘F` на Mac |
+| Листать страницы | `←` и `→`. В режимах «Страница» и «Разворот» при масштабе 100 % работает горизонтальный свайп |
+| Войти в полный экран или выйти из него | `F11`. Нажмите на страницу, чтобы показать панели |
 
-## Сборка
+## Конфиденциальность и безопасность
 
-Нужны CMake 3.22+, Ninja, компилятор C++20, Qt 6.5+ и DjVuLibre с заголовками. Приложение использует Qt Quick, QML, Quick Controls, Quick Dialogs, Qt Network, Concurrent и Qt SQL с драйвером SQLite. Для тестов нужен Qt Test.
+Книги остаются на устройстве. Приложение хранит историю в `books.sqlite` и настройки сеанса в `session.ini` в каталоге данных приложения. Если вы переместили книгу, откройте её по новому пути. При аварийном завершении последние изменения позиции могут потеряться.
 
-Выполняйте команды из корня проекта. CMake собирает программу и тесты. Создание установщиков и AppImage требует отдельной упаковки.
+[Конфиденциальность](PRIVACY.md) · [Подпись и проверка пакетов](CODE_SIGNING.md) · [Сообщить об уязвимости](SECURITY.md)
 
-### macOS
+## Планы и обратная связь
 
-Для сборки DMG с целевой версией macOS 14.4 установите Xcode, CMake и Ninja и выполните `bash packaging/macos.sh` на Mac с Apple Silicon. Скрипт проверяет минимальную версию macOS для каждого бинарного файла в пакете. При локальной разработке с Homebrew зависимости могут требовать более новую систему.
+В планах улучшить управление чтением, добавить поиск по тексту и расширить навигацию. Следующие направления — закладки, аннотации и локальное распознавание текста.
 
-Проверено с Qt 6.12.1, DjVuLibre 3.5.30 и Apple Clang 21.
+[История изменений](CHANGELOG.md) · [Предложить идею или сообщить об ошибке](https://github.com/LeMarck/DjVuReader/issues)
 
-```sh
-brew install cmake ninja qtbase qtdeclarative qtsvg djvulibre
-cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
-cmake --build build
-ctest --test-dir build --output-on-failure
-open build/DjVuReader.app
-cmake --install build --prefix "$PWD/dist"
-```
+## Разработчикам
 
-### Linux
+Приложение написано на C++20 с Qt Quick, QML и DjVuLibre. Для сборки нужны Qt 6.5+, CMake 3.22+ и Ninja.
 
-Для Debian 13 установите зависимости и соберите приложение. Для проверки пакетов использовалась Qt 6.8.2.
-
-```sh
-sudo apt install build-essential cmake ninja-build libdjvulibre-dev \
-  qt6-base-dev qt6-declarative-dev qt6-qpa-plugins libqt6sql6-sqlite \
-  qml6-module-qtqml qml6-module-qtqml-models qml6-module-qtqml-workerscript \
-  qml6-module-qtquick qml6-module-qtquick-controls qml6-module-qtquick-dialogs \
-  qml6-module-qtquick-layouts qml6-module-qtquick-templates \
-  qml6-module-qtquick-window qml6-module-qt-labs-folderlistmodel
-
-cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
-cmake --build build
-ctest --test-dir build --output-on-failure
-./build/DjVuReader
-```
-
-В [Ubuntu 24.04](https://packages.ubuntu.com/noble/qt6-base-dev) системная Qt 6.4.2 ниже требуемой версии. Установите Qt 6.5+ с перечисленными выше модулями и драйвером SQLite. Для конфигурации используйте `bin/qt-cmake` из этой установки вместо `cmake`. Компилятор, Ninja, CMake и `libdjvulibre-dev` можно установить через APT.
-
-### Windows
-
-Для сборки x64 использовались MinGW-w64 и библиотеки MSYS2 UCRT64 с Qt 6.12.1. Для локальной сборки в терминале UCRT64 используйте совместимые пакеты из одного окружения.
-
-```sh
-pacman -S --needed mingw-w64-ucrt-x86_64-{gcc,cmake,ninja,qt6-base,qt6-declarative,djvulibre}
-cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
-cmake --build build
-ctest --test-dir build --output-on-failure
-./build/DjVuReader.exe
-```
-
-<details>
-<summary>Альтернатива для MSVC x64</summary>
-
-В Developer PowerShell для Visual Studio 2022 укажите свои пути к Qt и DjVuLibre, собранным для MSVC. Добавьте каталог с DLL DjVuLibre и её зависимостями в `PATH`. Этот вариант не проверялся.
-
-```powershell
-$env:PATH = "C:\Qt\6.8.3\msvc2022_64\bin;C:\djvu\bin;$env:PATH"
-qt-cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DDJVU_INCLUDE=C:/djvu/include -DDJVU_LIB=C:/djvu/lib/libdjvulibre.lib
-cmake --build build
-ctest --test-dir build --output-on-failure
-cmake --install build --prefix dist
-```
-
-</details>
-
-## Тесты
-
-```sh
-ctest --test-dir build --output-on-failure
-```
-
-- [updates](tests/updates.cpp) проверяет выбор пакета, версии и ошибки сети без подключения к GitHub.
-- [reader](tests/test.cpp) проверяет рендеринг, оглавление с числовыми и именованными ссылками, историю, возобновление чтения, отсутствующие и повреждённые файлы.
-- [interface](tests/ui.cpp) имитирует перетаскивание, переход по оглавлению и повторное открытие из истории. Проверяет узкое окно и книгу без оглавления. Для сохранения снимков задайте `READER_SCREENSHOTS=1` перед запуском CTest.
-
-Оба набора тестов прошли на macOS, Windows и Linux. Для тестов интерфейса использована программная отрисовка Qt без вывода окна на экран.
-
-## Ограничения
-
-- История хранится в `books.sqlite`, настройки сеанса в `session.ini` в каталоге данных приложения. После перемещения файла откройте его по новому пути. При аварийном завершении последние изменения позиции могут потеряться.
-
-### Что ещё предстоит проверить
-
-Системный диалог выбора файлов и жесты трекпада.
+[Сборка](docs/BUILDING.md) · [Тесты](docs/TESTING.md) · [Выпуск версий](RELEASING.md)
 
 ## Лицензия
 
