@@ -7,50 +7,73 @@ ProgressBar {
     required property string phase
     required property int downloaded
     // On Windows the helper owns the animation from 75% onward.
-    property bool externalInstaller: Qt.platform.os==="windows"
+    property bool externalInstaller: Qt.platform.os === "windows"
     readonly property string label: {
-        switch(phase){
-        case "Verifying": return "Проверяем пакет…"
-        case "Installing": return "Устанавливаем обновление…"
-        case "Restarting": return "Перезапускаем приложение…"
-        case "Complete": return "Обновление установлено"
-        default: return "Скачиваем обновление…"
+        switch (phase) {
+        case "Verifying":
+            return "Проверяем пакет…";
+        case "Installing":
+            return "Устанавливаем обновление…";
+        case "Restarting":
+            return "Перезапускаем приложение…";
+        case "Complete":
+            return "Обновление установлено";
+        default:
+            return "Скачиваем обновление…";
         }
     }
     Accessible.name: label
     padding: 0
     implicitHeight: 6
     // File size is known. Later stages ease towards their limit until confirmed.
-    function advance(){
-        motion.stop()
-        if(!phase){ value=0; return }
-        let target=.70*downloaded/100
-        if(phase==="Verifying") target=.74
-        if(phase==="Installing") target=.75
-        if(phase==="Restarting") target=.95
-        if(phase==="Complete") target=1
-        motion.to=Math.max(value,target)
-        motion.duration=phase==="Downloading" ? 100 : 150
-        motion.easing.type=Easing.Linear
-        motion.start()
+    function advance() {
+        motion.stop();
+        if (!phase) {
+            value = 0;
+            return;
+        }
+        let target = .70 * downloaded / 100;
+        if (phase === "Verifying")
+            target = .74;
+        if (phase === "Installing")
+            target = .75;
+        if (phase === "Restarting")
+            target = .95;
+        if (phase === "Complete")
+            target = 1;
+        motion.to = Math.max(value, target);
+        motion.duration = phase === "Downloading" ? 100 : 150;
+        motion.easing.type = Easing.Linear;
+        motion.start();
     }
     onPhaseChanged: advance()
-    onDownloadedChanged: if(phase==="Downloading") advance()
+    onDownloadedChanged: if (phase === "Downloading")
+        advance()
     NumberAnimation {
         id: motion
-        target: bar; property: "value"
+        target: bar
+        property: "value"
         onFinished: {
-            if(bar.phase==="Installing" && bar.externalInstaller) return
-            if((bar.phase==="Installing" && to===.75) || (bar.phase==="Restarting" && to===.95)){
-                to=bar.phase==="Installing" ? .94 : .99
-                duration=bar.phase==="Installing" ? 30000 : 10000
-                easing.type=Easing.OutCubic
-                start()
+            if (bar.phase === "Installing" && bar.externalInstaller)
+                return;
+            if ((bar.phase === "Installing" && to === .75) || (bar.phase === "Restarting" && to === .95)) {
+                to = bar.phase === "Installing" ? .94 : .99;
+                duration = bar.phase === "Installing" ? 30000 : 10000;
+                easing.type = Easing.OutCubic;
+                start();
             }
         }
     }
-    background: Rectangle { radius: 3; color: win.line }
+    background: Rectangle {
+        radius: 3
+        color: win.line
+    }
     contentItem: Item {
-        Rectangle { width: parent.width*bar.position; height: parent.height; radius: 3; color: win.green }
+        Rectangle {
+            width: parent.width * bar.position
+            height: parent.height
+            radius: 3
+            color: win.green
+        }
     }
 }

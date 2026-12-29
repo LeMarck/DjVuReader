@@ -10,43 +10,51 @@ Canvas {
     readonly property url tile: Qt.resolvedUrl("library-pattern.svg")
     // Supersample thin lines even on a standard-density screen.
     readonly property real density: 2
-    width: parent.width*density
-    height: parent.height*density
+    width: parent.width * density
+    height: parent.height * density
     transformOrigin: Item.TopLeft
-    scale: 1/density
+    scale: 1 / density
     smooth: true
     antialiasing: true
     readonly property bool narrow: parent.width < 550
     readonly property color ink: night ? "#98f2d4" : "#006857"
     opacity: dragging ? (night ? .51 : .53) : (night ? .34 : .38)
-    Behavior on opacity { NumberAnimation { duration: 180 } }
+    Behavior on opacity {
+        NumberAnimation {
+            duration: 180
+        }
+    }
     property bool loaded: false
     Component.onCompleted: loadImage(tile)
-    onImageLoaded: { loaded=isImageLoaded(tile); requestPaint() }
+    onImageLoaded: {
+        loaded = isImageLoaded(tile);
+        requestPaint();
+    }
     onCanvasSizeChanged: requestPaint()
     onCompactChanged: requestPaint()
     onInkChanged: requestPaint()
     onPaint: {
-        if(!isImageLoaded(tile)) return
-        const c=getContext("2d")
-        c.reset()
-        const wBox=width/density, hBox=height/density
-        c.scale(density,density)
-        c.roundedRect(0,0,wBox,hBox,20,20)
-        c.clip()
-        const h=compact ? 148 : 184
-        const w=h*520/184
-        const top=(hBox-h)/2
-        for(let x=wBox-w;x+w>0;x-=w)
-            for(let y=top>0 ? top-h : top;y<hBox;y+=h)
-                c.drawImage(tile,x,y,w,h)
-        const fade=c.createLinearGradient(narrow ? wBox*.31 : 0,0,wBox,0)
-        fade.addColorStop(.28,Qt.rgba(ink.r,ink.g,ink.b,0))
-        fade.addColorStop(.40,Qt.rgba(ink.r,ink.g,ink.b,.067))
-        fade.addColorStop(.57,Qt.rgba(ink.r,ink.g,ink.b,.69))
-        fade.addColorStop(.79,ink)
-        c.globalCompositeOperation="source-in"
-        c.fillStyle=fade
-        c.fillRect(0,0,wBox,hBox)
+        if (!isImageLoaded(tile))
+            return;
+        const c = getContext("2d");
+        c.reset();
+        const wBox = width / density, hBox = height / density;
+        c.scale(density, density);
+        c.roundedRect(0, 0, wBox, hBox, 20, 20);
+        c.clip();
+        const h = compact ? 148 : 184;
+        const w = h * 520 / 184;
+        const top = (hBox - h) / 2;
+        for (let x = wBox - w; x + w > 0; x -= w)
+            for (let y = top > 0 ? top - h : top; y < hBox; y += h)
+                c.drawImage(tile, x, y, w, h);
+        const fade = c.createLinearGradient(narrow ? wBox * .31 : 0, 0, wBox, 0);
+        fade.addColorStop(.28, Qt.rgba(ink.r, ink.g, ink.b, 0));
+        fade.addColorStop(.40, Qt.rgba(ink.r, ink.g, ink.b, .067));
+        fade.addColorStop(.57, Qt.rgba(ink.r, ink.g, ink.b, .69));
+        fade.addColorStop(.79, ink);
+        c.globalCompositeOperation = "source-in";
+        c.fillStyle = fade;
+        c.fillRect(0, 0, wBox, hBox);
     }
 }

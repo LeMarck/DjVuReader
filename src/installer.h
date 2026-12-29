@@ -35,6 +35,7 @@ signals:
     void verified();
     void changed();
     void finished(QString error);
+
 private:
     void install();
     void readChunk();

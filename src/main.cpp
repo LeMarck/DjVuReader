@@ -17,10 +17,11 @@
 #include <QSslSocket>
 #include <QQmlApplicationEngine>
 #include <QQuickStyle>
-int main(int argc,char **argv){
-    QGuiApplication app(argc,argv);
-    const bool preflight=app.arguments().value(1)=="--check-tls";
-    if(preflight && !QSslSocket::supportsSsl()) return 1;
+int main(int argc, char **argv) {
+    QGuiApplication app(argc, argv);
+    const bool preflight = app.arguments().value(1) == "--check-tls";
+    if (preflight && !QSslSocket::supportsSsl())
+        return 1;
     app.setOrganizationName("OpenReader");
     app.setApplicationName("DjVuReader");
     app.setApplicationVersion(READER_VERSION);
@@ -33,51 +34,64 @@ int main(int argc,char **argv){
 #endif
     QQuickStyle::setStyle("Basic");
     std::unique_ptr<QTemporaryDir> temporary;
-    if(preflight){
-        temporary=std::make_unique<QTemporaryDir>();
-        if(!temporary->isValid()) return 1;
+    if (preflight) {
+        temporary = std::make_unique<QTemporaryDir>();
+        if (!temporary->isValid())
+            return 1;
     }
-    const auto folder=temporary ? temporary->path() : QStandardPaths::writableLocation(QStandardPaths::AppDataLocation);
-    auto pages=new Pages;
-    Reader reader(folder,pages);
+    const auto folder =
+        temporary ? temporary->path() : QStandardPaths::writableLocation(QStandardPaths::AppDataLocation);
+    auto pages = new Pages;
+    Reader reader(folder, pages);
     Updates updates(folder);
     QQmlApplicationEngine engine;
-    engine.addImageProvider("pages",pages);
-    engine.setInitialProperties({{"visible",false},{"reader",QVariant::fromValue(&reader)},{"updates",QVariant::fromValue(&updates)}});
-    engine.loadFromModule("Book","Main");
-    if(engine.rootObjects().isEmpty()) return 1;
-    if(preflight) return reader.error.isEmpty() ? 0 : 1;
-    auto window=qobject_cast<QQuickWindow*>(engine.rootObjects().first());
-    if(!window) return 1;
+    engine.addImageProvider("pages", pages);
+    engine.setInitialProperties({{"visible", false},
+                                 {"reader", QVariant::fromValue(&reader)},
+                                 {"updates", QVariant::fromValue(&updates)}});
+    engine.loadFromModule("Book", "Main");
+    if (engine.rootObjects().isEmpty())
+        return 1;
+    if (preflight)
+        return reader.error.isEmpty() ? 0 : 1;
+    auto window = qobject_cast<QQuickWindow *>(engine.rootObjects().first());
+    if (!window)
+        return 1;
 #ifdef Q_OS_MACOS
     app.setQuitOnLastWindowClosed(false);
 #endif
-    new WindowState(window,folder);
-    if(argc==3 && app.arguments()[1]=="--updated"){
+    new WindowState(window, folder);
+    if (argc == 3 && app.arguments()[1] == "--updated") {
         // A process launch alone does not mean that Qt displayed a working window.
-        const QString id=app.arguments()[2];
-        QObject::connect(window,&QQuickWindow::frameSwapped,&app,[id]{
+        const QString id = app.arguments()[2];
+        QObject::connect(
+            window, &QQuickWindow::frameSwapped, &app,
+            [id] {
 #ifdef Q_OS_WIN
-            const auto name=(QStringLiteral("Local\\DjVuReaderReady-")+QString::number(id.toUInt())).toStdWString();
-            if(HANDLE ready=OpenEventW(EVENT_MODIFY_STATE,FALSE,name.c_str())){
-                SetEvent(ready);
-                CloseHandle(ready);
-            }
+                const auto name =
+                    (QStringLiteral("Local\\DjVuReaderReady-") + QString::number(id.toUInt())).toStdWString();
+                if (HANDLE ready = OpenEventW(EVENT_MODIFY_STATE, FALSE, name.c_str())) {
+                    SetEvent(ready);
+                    CloseHandle(ready);
+                }
 #else
-            if(!QRegularExpression("^[0-9a-f]{32}$").match(id).hasMatch()) return;
-            QLocalSocket ready;
-            ready.connectToServer("DjVuReaderReady-"+id);
-            ready.waitForConnected(2000);
+                if (!QRegularExpression("^[0-9a-f]{32}$").match(id).hasMatch())
+                    return;
+                QLocalSocket ready;
+                ready.connectToServer("DjVuReaderReady-" + id);
+                ready.waitForConnected(2000);
 #endif
-        },Qt::SingleShotConnection);
+            },
+            Qt::SingleShotConnection);
         reader.resume();
-    } else if(argc>1 && QFileInfo::exists(app.arguments()[1]))
+    } else if (argc > 1 && QFileInfo::exists(app.arguments()[1]))
         reader.open(QUrl::fromLocalFile(QFileInfo(app.arguments()[1]).absoluteFilePath()));
-    else reader.resume();
+    else
+        reader.resume();
     window->show();
-    QTimer::singleShot(0,&app,[folder,&app]{
-        if(!UpdateFiles::clean(folder))
-            QTimer::singleShot(5000,&app,[folder]{ UpdateFiles::clean(folder); });
+    QTimer::singleShot(0, &app, [folder, &app] {
+        if (!UpdateFiles::clean(folder))
+            QTimer::singleShot(5000, &app, [folder] { UpdateFiles::clean(folder); });
     });
     updates.startup();
     return app.exec();

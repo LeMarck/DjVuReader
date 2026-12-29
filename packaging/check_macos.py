@@ -1,4 +1,5 @@
 """Check the arm64 deployment target of every Mach-O in an app bundle."""
+
 import plistlib
 import re
 import subprocess
@@ -37,7 +38,8 @@ def check_dependencies(main, binaries):
     for loader, output in binaries.items():
         names = re.findall(
             r"cmd LC_(?:LOAD|LOAD_WEAK|REEXPORT|LOAD_UPWARD)_DYLIB\s+cmdsize \d+\s+name (.*?) \(offset \d+\)",
-            output)
+            output,
+        )
         for name in names:
             if name.startswith(("/System/Library/", "/usr/lib/")):
                 continue
@@ -62,18 +64,24 @@ def check(app, target, strip_sdk_rpaths=False):
         with path.open("rb") as stream:
             # Thin and universal Mach-O magic numbers, in either byte order.
             magic = stream.read(4)
-        if not any(int.from_bytes(magic, order) in (0xfeedface, 0xfeedfacf, 0xcafebabe, 0xcafebabf)
-                   for order in ("little", "big")):
+        if not any(
+            int.from_bytes(magic, order) in (0xFEEDFACE, 0xFEEDFACF, 0xCAFEBABE, 0xCAFEBABF)
+            for order in ("little", "big")
+        ):
             continue
         command = ["otool", "-arch", "arm64", "-l", str(path)]
         output = subprocess.check_output(command, text=True)
         if strip_sdk_rpaths:
             # Qt plugins moved from the SDK can retain obsolete relative search paths.
             for entry in run_paths(output):
-                if entry.startswith("@loader_path/") and not expand_path(entry, path, main).is_relative_to(app.resolve()):
+                if entry.startswith("@loader_path/") and not expand_path(entry, path, main).is_relative_to(
+                    app.resolve()
+                ):
                     subprocess.run(["install_name_tool", "-delete_rpath", entry, str(path)], check=True)
                     output = subprocess.check_output(command, text=True)
-        match = re.search(r"cmd LC_BUILD_VERSION\s+cmdsize \d+\s+platform (?:1|MACOS)\s+minos ([\d.]+)", output)
+        match = re.search(
+            r"cmd LC_BUILD_VERSION\s+cmdsize \d+\s+platform (?:1|MACOS)\s+minos ([\d.]+)", output
+        )
         if not match:
             raise ValueError(f"No macOS arm64 deployment target in {path}")
         minimum = match[1]
