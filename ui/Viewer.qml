@@ -383,7 +383,7 @@ Item {
             ReadingButton { glyph: "minus"; enabled: view.effectiveZoom>.5; hint: "Уменьшить"; onClicked: view.adjust(1/1.2) }
             ReadingButton { text: view.fitRatio?"Лист":Math.round(view.effectiveZoom*100)+"%"; hint: view.mode?"Вписать страницу":"По ширине"; onClicked: view.mode ? view.magnify(1) : view.fitWidth() }
             ReadingButton { objectName: "zoomInButton"; glyph: "plus"; enabled: view.effectiveZoom<4; hint: "Увеличить"; onClicked: view.adjust(1.2) }
-            ActionButton { objectName: "fullscreen"; glyph: "full"; hint: view.full?"Выйти из полного экрана · F11":"Полный экран · F11"; onClicked: win.toggleFull() }
+            ActionButton { objectName: "fullscreen"; glyph: "full"; hint: (view.full?"Выйти из полного экрана":"Полный экран") + (Qt.platform.os==="osx"?" · ⌃⌘F":" · F11"); onClicked: win.toggleFull() }
             ActionButton { objectName: "display"; glyph: "switches"; hint: "Настройки чтения"; onClicked: panel.open() }
         }
     }

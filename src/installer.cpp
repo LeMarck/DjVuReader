@@ -95,23 +95,28 @@ void Installer::start(QNetworkAccessManager *manager, const Release &release){
         emit finished("Автоматическая установка недоступна.");
         return;
     }
-    lock=std::make_unique<QLockFile>(QStandardPaths::writableLocation(QStandardPaths::AppDataLocation)+"/update.lock");
+    connect(this,&Installer::verified,this,&Installer::install);
+    fetch(manager,release,QStandardPaths::writableLocation(QStandardPaths::AppDataLocation));
+}
+
+void Installer::fetch(QNetworkAccessManager *manager, const Release &release, const QString &folder){
+    if(folder.isEmpty() || !release.verifiable() || release.download.isEmpty()){
+        emit finished("Нет проверяемого пакета для этой версии.");
+        return;
+    }
+    lock=std::make_unique<QLockFile>(folder+"/update.lock");
     lock->setStaleLockTime(0);
     if(!lock->tryLock()){
         emit finished("Обновление уже выполняется или каталог недоступен.");
         return;
     }
-    connect(this,&Installer::verified,this,&Installer::install);
-    fetch(manager,release);
-}
-
-void Installer::fetch(QNetworkAccessManager *manager, const Release &release){
-    info=release;
-    if(!directory.isValid() || !info.verifiable() || info.download.isEmpty()){
-        emit finished("Нет проверяемого пакета для этой версии.");
+    directory=UpdateFiles::create(folder);
+    if(!directory){
+        emit finished("Не удалось создать каталог обновления.");
         return;
     }
-    file.setFileName(directory.filePath(info.download.fileName()));
+    info=release;
+    file.setFileName(directory->filePath("update."+QFileInfo(info.download.fileName()).suffix()));
     if(!file.open(QIODevice::WriteOnly | QIODevice::NewOnly)){
         emit finished("Не удалось создать временный файл.");
         return;
@@ -196,7 +201,7 @@ void Installer::install(){
     const QString failure="Установка не завершена. Закройте другие копии приложения или установите пакет вручную.";
 #ifdef Q_OS_WIN
     // Run outside the application directory so Windows can replace the loaded DLLs.
-    const QString helper=directory.filePath("ReaderUpdate.exe");
+    const QString helper=directory->filePath("ReaderUpdate.exe");
     QStringList args{QString::number(QCoreApplication::applicationPid()),
                      info.packageType==Package::Setup?"setup":"zip",QDir::toNativeSeparators(file.fileName()),
                      QDir::toNativeSeparators(destination)};
@@ -211,7 +216,7 @@ void Installer::install(){
     args<<id;
     if(dark) args<<"--dark";
     if(!painted || !proceed || !stop || !QFile::copy(QCoreApplication::applicationDirPath()+"/ReaderUpdate.exe",helper)
-       || !QProcess::startDetached(helper,args,directory.path())){
+       || !QProcess::startDetached(helper,args,directory->path())){
         emit finished(failure);
         return;
     }
@@ -223,7 +228,7 @@ void Installer::install(){
             emit finished(failure);
             return;
         }
-        directory.setAutoRemove(false);
+        directory->setAutoRemove(false);
         QCoreApplication::exit(0);
     });
     watch->setFuture(QtConcurrent::run([painted]{
@@ -244,7 +249,7 @@ void Installer::install(){
     }
     env.insert("PATH","/usr/bin:/bin:/usr/sbin:/sbin");
     process->setProcessEnvironment(env);
-    process->setWorkingDirectory(directory.path());
+    process->setWorkingDirectory(directory->path());
     // Stop waiting for the staging shell, never kill a privileged package manager.
     const int limitMs=info.packageType==Package::Debian ? 600000 : 180000;
     QTimer::singleShot(limitMs,process,[process]{

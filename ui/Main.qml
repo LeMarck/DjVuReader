@@ -75,7 +75,9 @@ ApplicationWindow {
             showFullScreen()
         }
     }
-    Shortcut { sequence: "F11"; enabled: win.reading && !updatePanel.visible; onActivated: win.toggleFull() }
+    Shortcut { sequences: [ StandardKey.Close ]; enabled: Qt.platform.os==="osx"; onActivated: win.close() }
+    Shortcut { sequence: "Ctrl+M"; enabled: Qt.platform.os==="osx"; onActivated: win.showMinimized() }
+    Shortcut { sequence: Qt.platform.os==="osx" ? "Meta+Ctrl+F" : "F11"; enabled: (win.reading || Qt.platform.os==="osx") && !updatePanel.visible; onActivated: win.toggleFull() }
     function leave(){
         if(visibility===Window.FullScreen) toggleFull()
         if(view.item) view.item.persist()
@@ -89,7 +91,10 @@ ApplicationWindow {
             close.accepted=false
             return
         }
-        if(view.item) view.item.persist()
+        if(view.item){
+            view.item.playing=false
+            view.item.persist()
+        }
     }
     Connections {
         target: Qt.application

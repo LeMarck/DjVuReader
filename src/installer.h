@@ -1,5 +1,6 @@
 #pragma once
 #include "updates.h"
+#include "updatefiles.h"
 #include <QCryptographicHash>
 #include <QFile>
 #include <QLockFile>
@@ -24,7 +25,7 @@ public:
     void start(QNetworkAccessManager *manager, const Release &release);
     void cancel();
     bool wasCancelled() const { return cancelled; }
-    void fetch(QNetworkAccessManager *manager, const Release &release);
+    void fetch(QNetworkAccessManager *manager, const Release &release, const QString &folder);
     bool dark = false;
     int progress = 0;
     enum Phase { Downloading, Verifying, Installing, Restarting, Complete };
@@ -39,7 +40,7 @@ private:
     void readChunk();
     std::unique_ptr<QLockFile> lock;
     std::unique_ptr<QTemporaryDir> stage;
-    QTemporaryDir directory;
+    UpdateFiles::Job directory;
     QFile file;
     QCryptographicHash hash{QCryptographicHash::Sha256};
     QPointer<QNetworkReply> reply;

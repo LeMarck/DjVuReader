@@ -1,5 +1,8 @@
 #include "reader.h"
+#include "windowstate.h"
 #include "updates.h"
+#include "updatefiles.h"
+#include <QTimer>
 #include <QGuiApplication>
 #include <QIcon>
 #include <memory>
@@ -40,14 +43,18 @@ int main(int argc,char **argv){
     Updates updates(folder);
     QQmlApplicationEngine engine;
     engine.addImageProvider("pages",pages);
-    engine.setInitialProperties({{"visible",!preflight},{"reader",QVariant::fromValue(&reader)},{"updates",QVariant::fromValue(&updates)}});
+    engine.setInitialProperties({{"visible",false},{"reader",QVariant::fromValue(&reader)},{"updates",QVariant::fromValue(&updates)}});
     engine.loadFromModule("Book","Main");
     if(engine.rootObjects().isEmpty()) return 1;
     if(preflight) return reader.error.isEmpty() ? 0 : 1;
+    auto window=qobject_cast<QQuickWindow*>(engine.rootObjects().first());
+    if(!window) return 1;
+#ifdef Q_OS_MACOS
+    app.setQuitOnLastWindowClosed(false);
+#endif
+    new WindowState(window,folder);
     if(argc==3 && app.arguments()[1]=="--updated"){
         // A process launch alone does not mean that Qt displayed a working window.
-        auto window=qobject_cast<QQuickWindow*>(engine.rootObjects().first());
-        if(!window) return 1;
         const QString id=app.arguments()[2];
         QObject::connect(window,&QQuickWindow::frameSwapped,&app,[id]{
 #ifdef Q_OS_WIN
@@ -67,6 +74,11 @@ int main(int argc,char **argv){
     } else if(argc>1 && QFileInfo::exists(app.arguments()[1]))
         reader.open(QUrl::fromLocalFile(QFileInfo(app.arguments()[1]).absoluteFilePath()));
     else reader.resume();
+    window->show();
+    QTimer::singleShot(0,&app,[folder,&app]{
+        if(!UpdateFiles::clean(folder))
+            QTimer::singleShot(5000,&app,[folder]{ UpdateFiles::clean(folder); });
+    });
     updates.startup();
     return app.exec();
 }

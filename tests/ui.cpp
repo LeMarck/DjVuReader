@@ -1,4 +1,5 @@
 #include "reader.h"
+#include "windowstate.h"
 #include "updates.h"
 #include "release_reply.h"
 #include <QtTest>
@@ -41,6 +42,43 @@ class Ui : public QObject {
         return nullptr;
     }
 private slots:
+    void geometry(){
+        const QMargins borders(5,30,5,5);
+        const QSize minimum(480,500);
+        QCOMPARE(WindowState::fit({80,40,700,600},{-1600,25,1600,950},borders,minimum),
+                 QRect(-1515,95,700,600));
+        QCOMPARE(WindowState::fit({1800,410,1700,920},{0,25,1280,800},borders,minimum),
+                 QRect(5,55,1270,765));
+        QCOMPARE(WindowState::fit({-300,-400,200,300},{0,0,900,700},borders,minimum),
+                 QRect(5,30,480,500));
+        QCOMPARE(WindowState::fit({0,0,960,740},{0,0,910,485},borders,minimum),
+                 QRect(5,30,900,450));
+        const QList<WindowState::Display> displays={{"LCD",{0,0}},{"LCD",{-1600,0}}};
+        QCOMPARE(WindowState::choose(displays,{"LCD",{-1600,0}}),1);
+        QCOMPARE(WindowState::choose(displays,{"LCD",{1500,0}}),0);
+        QCOMPARE(WindowState::choose(displays,{"removed",{0,0}}),-1);
+        QTemporaryDir dir;
+        {
+            QWindow w;
+            new WindowState(&w,dir.path());
+            w.show();
+            w.resize(540,510);
+            QTRY_COMPARE(w.size(),QSize(540,510));
+            QTRY_COMPARE(QSettings(dir.filePath("session.ini"),QSettings::IniFormat)
+                         .value("window/normal").toRect().size(),w.size());
+            w.hide();
+        }
+        QWindow next;
+        new WindowState(&next,dir.path());
+        QCOMPARE(next.size(),QSize(540,510));
+#ifdef Q_OS_MACOS
+        next.show();
+        QVERIFY(next.close());
+        next.resize(320,300);
+        emit qGuiApp->applicationStateChanged(Qt::ApplicationActive);
+        QTRY_COMPARE(next.size(),QSize(540,510));
+#endif
+    }
     void flow(){
         QCoreApplication::setApplicationVersion(READER_VERSION);
         QTemporaryDir dir;
@@ -597,8 +635,49 @@ private slots:
         QCOMPARE(fullProgress->width(),v->width());
         QTest::keyClick(window,Qt::Key_Escape);
         QVERIFY(!v->property("panelsHidden").toBool() && v->property("full").toBool());
+#ifdef Q_OS_MACOS
+        QVERIFY(fullButton->property("hint").toString().endsWith("⌃⌘F"));
         QTest::keyClick(window,Qt::Key_F11);
+        QVERIFY(v->property("full").toBool());
+        QTest::keyClick(window,Qt::Key_F,Qt::MetaModifier|Qt::ControlModifier);
+#else
+        QVERIFY(fullButton->property("hint").toString().endsWith("F11"));
+        QTest::keyClick(window,Qt::Key_F11);
+#endif
         QTRY_VERIFY(!v->property("full").toBool());
+#ifdef Q_OS_MACOS
+        new WindowState(window,dir.path());
+        QTest::keyClick(window,Qt::Key_M,Qt::ControlModifier);
+        QTRY_COMPARE(window->visibility(),QWindow::Minimized);
+        window->showNormal();
+        QTRY_VERIFY(window->isActive());
+        const int requests=network.requests;
+        const int page=v->property("page").toInt();
+        v->setProperty("playing",true);
+        for(int i=0;i<3;++i){
+            if(i==1) QTest::keyClick(window,Qt::Key_W,Qt::ControlModifier);
+            else window->close();
+            QTRY_VERIFY(!window->isVisible());
+            QVERIFY(!v->property("playing").toBool());
+            emit qGuiApp->applicationStateChanged(Qt::ApplicationActive);
+            QTRY_VERIFY(window->isVisible());
+            QTRY_VERIFY(window->isActive());
+            QCOMPARE(viewer(),v);
+            QCOMPARE(v->property("page").toInt(),page);
+            QCOMPARE(network.requests,requests);
+        }
+        QMetaObject::invokeMethod(window,"leave");
+        QVERIFY(window->close());
+        emit qGuiApp->applicationStateChanged(Qt::ApplicationActive);
+        QVERIFY(window->isVisible() && !window->property("reading").toBool());
+        QTRY_VERIFY(!viewer());
+        QTRY_VERIFY(window->isActive());
+        QTest::keyClick(window,Qt::Key_F,Qt::MetaModifier|Qt::ControlModifier);
+        QTRY_COMPARE(window->visibility(),QWindow::FullScreen);
+        QTest::keyClick(window,Qt::Key_F,Qt::MetaModifier|Qt::ControlModifier);
+        QTRY_COMPARE(window->visibility(),QWindow::Windowed);
+        QCOMPARE(network.requests,requests);
+#endif
     }
 };
 QTEST_MAIN(Ui)
