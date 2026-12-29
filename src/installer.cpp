@@ -1,5 +1,4 @@
 #include "installer.h"
-#include <utility>
 #include <QCoreApplication>
 #include <QDir>
 #include <QNetworkAccessManager>
@@ -53,7 +52,7 @@ static bool exchange(const QString &a, const QString &b) {
 #endif
 
 QString Installer::target(Package package) {
-    [[maybe_unused]] const QString exe = QCoreApplication::applicationFilePath();
+    [[maybe_unused]] QString exe = QCoreApplication::applicationFilePath();
     [[maybe_unused]] const QDir bin = QCoreApplication::applicationDirPath();
     switch (package) {
 #if defined(Q_OS_MACOS)
@@ -193,27 +192,6 @@ void Installer::cancel() {
         cancelled = true;
         reply->abort();
     }
-}
-
-void awaitRestart(QLocalServer *server, LaunchResult result, int timeoutMs,
-                  std::function<void(RestartResult)> resolve) {
-    // libc++ owns the captured callable until Qt releases the last copy of the lambda.
-    // NOLINTNEXTLINE(clang-analyzer-cplusplus.NewDeleteLeaks)
-    auto finish = [server, resolve = std::move(resolve)](RestartResult outcome) {
-        if (!server->isListening())
-            return;
-        server->close();
-        resolve(outcome);
-    };
-    // A first frame is stronger evidence than the launcher's exit status.
-    if (server->hasPendingConnections())
-        return finish(RestartResult::Confirmed);
-    if (result == LaunchResult::Failed)
-        return finish(RestartResult::Failed);
-    QObject::connect(
-        server, &QLocalServer::newConnection, server, [finish] { finish(RestartResult::Confirmed); },
-        Qt::SingleShotConnection);
-    QTimer::singleShot(timeoutMs, server, [finish] { finish(RestartResult::Unconfirmed); });
 }
 
 void Installer::install() {

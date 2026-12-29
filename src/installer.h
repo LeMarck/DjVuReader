@@ -10,12 +10,29 @@
 #include <QNetworkReply>
 
 #include <QLocalServer>
-#include <functional>
+#include <QTimer>
+#include <utility>
 
 enum class LaunchResult { Failed, Started, TimedOut };
 enum class RestartResult { Failed, Confirmed, Unconfirmed };
-void awaitRestart(QLocalServer *server, LaunchResult result, int timeoutMs,
-                  std::function<void(RestartResult)> resolve);
+template <typename Callback>
+void awaitRestart(QLocalServer *server, LaunchResult result, int timeoutMs, Callback resolve) {
+    auto finish = [server, resolve = std::move(resolve)](RestartResult outcome) {
+        if (!server->isListening())
+            return;
+        server->close();
+        resolve(outcome);
+    };
+    // A first frame is stronger evidence than the launcher's exit status.
+    if (server->hasPendingConnections())
+        return finish(RestartResult::Confirmed);
+    if (result == LaunchResult::Failed)
+        return finish(RestartResult::Failed);
+    QObject::connect(
+        server, &QLocalServer::newConnection, server, [finish] { finish(RestartResult::Confirmed); },
+        Qt::SingleShotConnection);
+    QTimer::singleShot(timeoutMs, server, [finish] { finish(RestartResult::Unconfirmed); });
+}
 
 class Installer : public QObject {
     Q_OBJECT
