@@ -11,19 +11,20 @@ struct Document {
     QImage cover;
     QVariantList scans;
     QVariantMap properties(int page);
-    int serial=0;
-    static std::shared_ptr<Document> open(QUrl url);
+    int serial = 0;
+    static std::shared_ptr<Document> open(const QUrl &url);
     QImage render(int page, int width);
 };
 
 class Pages : public QQuickImageProvider {
 public:
     Pages() : QQuickImageProvider(Image, ForceAsynchronousImageLoading) {}
-    void setDocument(std::shared_ptr<Document> doc){
+    void setDocument(std::shared_ptr<Document> doc) {
         QMutexLocker lock(&mutex);
         active.swap(doc);
     }
     QImage requestImage(const QString &, QSize *, const QSize &) override;
+
 private:
     QMutex mutex;
     std::shared_ptr<Document> active;
@@ -38,35 +39,36 @@ class Reader : public QObject {
     Q_PROPERTY(bool systemDark READ systemDark NOTIFY systemDarkChanged)
     Q_PROPERTY(int theme MEMBER theme WRITE setTheme NOTIFY themeChanged)
 public:
-    Reader(QString folder, Pages *pages);
-    ~Reader();
+    Reader(const QString &folder, Pages *pages);
+    ~Reader() override;
     QVariantList recent() const;
     QVariantMap book;
     QString error;
-    bool busy=false;
-    int theme=2;
+    bool busy = false;
+    int theme = 2;
     bool systemDark() const;
     Q_INVOKABLE void inspect(int page);
     Q_INVOKABLE void watchGestures(QObject *window);
-    bool eventFilter(QObject *,QEvent *) override;
+    bool eventFilter(QObject *, QEvent *) override;
     void setTheme(int value);
     Q_INVOKABLE void resume();
-    Q_INVOKABLE void open(QUrl url);
-    Q_INVOKABLE void save(int page,double fraction,double zoom,double horizontal);
-    Q_INVOKABLE void saveDisplay(QVariantMap options);
+    Q_INVOKABLE void open(const QUrl &url);
+    Q_INVOKABLE void save(int page, double fraction, double zoom, double horizontal);
+    Q_INVOKABLE void saveDisplay(const QVariantMap &options);
     Q_INVOKABLE void back();
-    Q_INVOKABLE void forget(QString path);
+    Q_INVOKABLE void forget(const QString &path);
 signals:
     void changed();
     void themeChanged();
     void systemDarkChanged();
     void smartZoom(QPointF position);
-    void inspected(int page,QVariantMap details);
+    void inspected(int page, QVariantMap details);
+
 private:
     std::weak_ptr<Document> current;
     QString root;
     Pages *provider;
     QSqlDatabase db;
     QSettings settings;
-    int serial=0;
+    int serial = 0;
 };

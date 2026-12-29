@@ -4,7 +4,7 @@ source packaging/build.sh
 dest="win/DjVu Reader"
 mkdir -p "$dest"
 strip build/DjVuReader.exe
-g++ -std=c++20 -O2 -s -static -municode -mwindows packaging/update_windows.cpp -lgdi32 -o "$dest/ReaderUpdate.exe"
+g++ -Wall -Wextra -Wpedantic -std=c++20 -O2 -s -static -municode -mwindows packaging/update_windows.cpp -lgdi32 -o "$dest/ReaderUpdate.exe"
 cp build/DjVuReader.exe LICENSE "$dest/"
 printf '[Paths]\nPrefix=.\nPlugins=plugins\nQmlImports=qml\n' >"$dest/qt.conf"
 
@@ -46,7 +46,9 @@ cp -R /ucrt64/share/licenses "$dest/licenses"
 (cd "$dest" && find . -depth -mindepth 1 | while IFS= read -r file; do
     action=Delete
     if test -d "$file"; then action=RMDir; fi
-    printf '%s "$INSTDIR\\%s"\n' "$action" "${file#./}" | tr / '\\'
+    # Leave $INSTDIR literal for NSIS to expand at uninstall time.
+    # shellcheck disable=SC2016
+    printf '%s "$INSTDIR\\%s"\n' "$action" "${file#./}" | tr / '\134'
 done) >files.nsh
 cp packaging/windows.nsi install.nsi
 "/c/Program Files (x86)/NSIS/makensis.exe" -V2 -INPUTCHARSET UTF8 "-DVERSION=$version" install.nsi

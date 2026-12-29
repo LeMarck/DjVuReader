@@ -1,9 +1,10 @@
 """Validate the output of the three builders before handing it to GitHub."""
+
 import argparse
 import hashlib
-from pathlib import Path
 import re
 import zipfile
+from pathlib import Path
 
 
 def release_notes(changelog, version):
@@ -29,9 +30,13 @@ def assemble(root, tag=None, pr_run=None):
     notes = release_notes((root / "CHANGELOG.md").read_text(encoding="utf-8"), version)
     folder = root / "release"
     prefix = f"DjVuReader-{version}"
-    names = [f"{prefix}-macOS-arm64.dmg", f"{prefix}-Windows-x64-Setup.exe",
-             f"{prefix}-Windows-x64.zip", f"{prefix}-x86_64.AppImage",
-             f"djvureader_{version}-1_amd64.deb"]
+    names = [
+        f"{prefix}-macOS-arm64.dmg",
+        f"{prefix}-Windows-x64-Setup.exe",
+        f"{prefix}-Windows-x64.zip",
+        f"{prefix}-x86_64.AppImage",
+        f"djvureader_{version}-1_amd64.deb",
+    ]
     screenshots = folder / f"{prefix}-screenshots.zip"
     manifest = folder / "SHA256SUMS.txt"
     expected = set(names)
@@ -51,14 +56,18 @@ def assemble(root, tag=None, pr_run=None):
     if pr_run:
         with zipfile.ZipFile(screenshots) as z:
             if z.namelist() != [image.name for image in images] or any(
-                    z.read(image.name) != image.read_bytes() for image in images):
+                z.read(image.name) != image.read_bytes() for image in images
+            ):
                 raise ValueError("Screenshots differ from the merged commit")
     else:
         with zipfile.ZipFile(screenshots, "w", zipfile.ZIP_DEFLATED) as z:
             for image in images:
                 z.write(image, image.name)
-    sums = "".join(f"{hashlib.sha256(p.read_bytes()).hexdigest()}  {p.name}\n"
-                   for p in sorted(folder.iterdir()) if p != manifest)
+    sums = "".join(
+        f"{hashlib.sha256(p.read_bytes()).hexdigest()}  {p.name}\n"
+        for p in sorted(folder.iterdir())
+        if p != manifest
+    )
     if pr_run:
         if manifest.read_text(encoding="utf-8") != sums:
             raise ValueError("PR package checksums differ from the manifest")
@@ -67,13 +76,27 @@ def assemble(root, tag=None, pr_run=None):
     repo = "https://github.com/LeMarck/DjVuReader"
     url = f"{repo}/releases/download/v{version}"
     docs = f"{repo}/blob/v{version}"
-    links = [f"[{label}]({url}/{name})" for label, name in zip(
-        ["macOS (Apple Silicon)", "Windows x64 (EXE)", "Windows x64 (ZIP)",
-         "Linux x86-64 (AppImage)", "Debian 13 (DEB)"], names)]
-    body = (notes + "\n\n## Скачать\n\n" + "\n".join("- " + link for link in links)
-            + f"\n\n[Установка]({docs}/README.md) · [English]({docs}/README.en.md)"
-            + f" · [Code signing policy]({docs}/CODE_SIGNING.md) · [Privacy]({docs}/PRIVACY.md)"
-            + f"\n\n[SHA-256]({url}/SHA256SUMS.txt) · [Скриншоты]({url}/{prefix}-screenshots.zip)\n")
+    links = [
+        f"[{label}]({url}/{name})"
+        for label, name in zip(
+            [
+                "macOS (Apple Silicon)",
+                "Windows x64 (EXE)",
+                "Windows x64 (ZIP)",
+                "Linux x86-64 (AppImage)",
+                "Debian 13 (DEB)",
+            ],
+            names,
+        )
+    ]
+    body = (
+        notes
+        + "\n\n## Скачать\n\n"
+        + "\n".join("- " + link for link in links)
+        + f"\n\n[Установка]({docs}/README.md) · [English]({docs}/README.en.md)"
+        + f" · [Code signing policy]({docs}/CODE_SIGNING.md) · [Privacy]({docs}/PRIVACY.md)"
+        + f"\n\n[SHA-256]({url}/SHA256SUMS.txt) · [Скриншоты]({url}/{prefix}-screenshots.zip)\n"
+    )
     if pr_run:
         body += f"\n[Исходная сборка PR]({repo}/actions/runs/{int(pr_run)})\n"
     (root / "release-notes.md").write_text(body, encoding="utf-8")

@@ -1,8 +1,8 @@
 import hashlib
-from pathlib import Path
-from tempfile import TemporaryDirectory
 import unittest
 import zipfile
+from pathlib import Path
+from tempfile import TemporaryDirectory
 
 from release import assemble, release_notes, validate_version
 
