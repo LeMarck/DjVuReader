@@ -42,12 +42,12 @@
 
 ## Установка
 
-| Платформа | Скачать 1.1.4 | Первый запуск |
+| Платформа | Скачать 1.1.5 | Первый запуск |
 | --- | --- | --- |
-| macOS 14.4+ · Apple Silicon | [DMG](https://github.com/LeMarck/DjVuReader/releases/download/v1.1.4/DjVuReader-1.1.4-macOS-arm64.dmg) | Перетащите приложение в «Программы» и откройте его оттуда. |
-| Windows x64 | [Установщик](https://github.com/LeMarck/DjVuReader/releases/download/v1.1.4/DjVuReader-1.1.4-Windows-x64-Setup.exe) · [Portable ZIP](https://github.com/LeMarck/DjVuReader/releases/download/v1.1.4/DjVuReader-1.1.4-Windows-x64.zip) | Запустите EXE или распакуйте весь ZIP в отдельную папку и откройте `DjVuReader.exe`. |
-| Linux x86-64 | [AppImage](https://github.com/LeMarck/DjVuReader/releases/download/v1.1.4/DjVuReader-1.1.4-x86_64.AppImage) | Разрешите запуск файла. Нужны glibc 2.39+ и X11 либо XWayland. |
-| Debian 13 amd64 | [DEB](https://github.com/LeMarck/DjVuReader/releases/download/v1.1.4/djvureader_1.1.4-1_amd64.deb) | Установите через APT вместе с зависимостями. |
+| macOS 14.4+ · Apple Silicon | [DMG](https://github.com/LeMarck/DjVuReader/releases/download/v1.1.5/DjVuReader-1.1.5-macOS-arm64.dmg) | Перетащите приложение в «Программы» и откройте его оттуда. |
+| Windows x64 | [Установщик](https://github.com/LeMarck/DjVuReader/releases/download/v1.1.5/DjVuReader-1.1.5-Windows-x64-Setup.exe) · [Portable ZIP](https://github.com/LeMarck/DjVuReader/releases/download/v1.1.5/DjVuReader-1.1.5-Windows-x64.zip) | Запустите EXE или распакуйте весь ZIP в отдельную папку и откройте `DjVuReader.exe`. |
+| Linux x86-64 | [AppImage](https://github.com/LeMarck/DjVuReader/releases/download/v1.1.5/DjVuReader-1.1.5-x86_64.AppImage) | Разрешите запуск файла. Нужны glibc 2.39+ и X11 либо XWayland. |
+| Debian 13 amd64 | [DEB](https://github.com/LeMarck/DjVuReader/releases/download/v1.1.5/djvureader_1.1.5-1_amd64.deb) | Установите через APT вместе с зависимостями. |
 
 Установщик Windows не подписан. Для macOS используется локальная подпись без нотариальной проверки Apple. При предупреждении системы [проверьте контрольную сумму и происхождение пакета](CODE_SIGNING.md). При несовпадении остановите установку. Не отключайте защиту системы. Для macOS см. [инструкцию Apple](https://support.apple.com/102445).
 
@@ -57,23 +57,23 @@
 **AppImage**
 
 ```sh
-chmod +x DjVuReader-1.1.4-x86_64.AppImage
-./DjVuReader-1.1.4-x86_64.AppImage
+chmod +x DjVuReader-1.1.5-x86_64.AppImage
+./DjVuReader-1.1.5-x86_64.AppImage
 ```
 
 **Debian 13**
 
 ```sh
-sudo apt install ./djvureader_1.1.4-1_amd64.deb
+sudo apt install ./djvureader_1.1.5-1_amd64.deb
 ```
 
 </details>
 
 ## Обновления
 
-Нажмите кнопку со стрелкой вниз рядом с выбором темы в библиотеке. В [окне обновлений](docs/screenshots/updates.png) можно проверить последнюю стабильную версию на GitHub и включить проверку при запуске. По умолчанию она выключена. Для чтения интернет не нужен.
+При каждом запуске DjVu Reader в фоне проверяет, доступна ли новая стабильная версия на GitHub. С версии 1.1.5 проверка работает у всех, даже если раньше вы её отключили. Чтобы проверить вручную, откройте [окно обновлений](docs/screenshots/updates.png) стрелкой вниз рядом с выбором темы в библиотеке. Для чтения интернет не нужен.
 
-Если доступна новая версия, выберите **Скачать и установить** или **Позже**. Приложение загружает пакет во временную папку, сверяет размер и SHA-256 с данными GitHub и перезапускается. Загрузку можно отменить до начала установки. Перед установкой закройте другие копии программы. При запросе подтвердите действие в ОС.
+Если доступна новая версия, откроется окно с описанием изменений. **Позже** закрывает окно. Если обновление по-прежнему доступно, приложение снова предложит его при следующем запуске. Вернуться к обновлению вручную можно в любой момент. Только после нажатия **Скачать и установить** приложение загружает пакет во временную папку, сверяет размер и SHA-256 с данными GitHub и перезапускается. Единая шкала показывает ход загрузки, проверки, установки и перезапуска. Загрузку можно отменить до начала проверки пакета. Перед установкой закройте другие копии программы. При запросе подтвердите действие в ОС.
 
 | Сборка | Как устанавливается обновление |
 | --- | --- |

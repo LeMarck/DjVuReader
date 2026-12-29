@@ -27,7 +27,7 @@ cmake --install build --prefix "$PWD/dist"
 
 ```sh
 sudo apt install build-essential cmake ninja-build libdjvulibre-dev \
-  qt6-base-dev qt6-declarative-dev qt6-qpa-plugins libqt6sql6-sqlite \
+  qt6-base-dev qt6-declarative-dev qt6-qpa-plugins qt6-svg-plugins libqt6sql6-sqlite \
   qml6-module-qtqml qml6-module-qtqml-models qml6-module-qtqml-workerscript \
   qml6-module-qtquick qml6-module-qtquick-controls qml6-module-qtquick-dialogs \
   qml6-module-qtquick-layouts qml6-module-qtquick-templates \
@@ -46,7 +46,7 @@ ctest --test-dir build --output-on-failure
 Для сборки x64 использовались MinGW-w64 и библиотеки MSYS2 UCRT64 с Qt 6.12.1. Для локальной сборки в терминале UCRT64 используйте совместимые пакеты из одного окружения.
 
 ```sh
-pacman -S --needed mingw-w64-ucrt-x86_64-{gcc,cmake,ninja,qt6-base,qt6-declarative,djvulibre}
+pacman -S --needed mingw-w64-ucrt-x86_64-{gcc,cmake,ninja,qt6-base,qt6-declarative,qt6-svg,djvulibre}
 cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
 cmake --build build
 ctest --test-dir build --output-on-failure

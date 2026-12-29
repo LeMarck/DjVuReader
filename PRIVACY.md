@@ -1,4 +1,4 @@
-# Privacy Policy · DjVu Reader 1.1.4
+# Privacy Policy · DjVu Reader 1.1.5
 
 ## Какие данные остаются на устройстве
 
@@ -7,14 +7,14 @@ DjVu Reader открывает выбранные вами документы л
 | Файл | Содержимое |
 | --- | --- |
 | `books.sqlite` | Пути и имена файлов, число страниц, время открытия, позиция, масштаб и путь к обложке |
-| `session.ini` | Выбор автопроверки обновлений, тема, настройки отображения и путь для восстановления последнего сеанса |
+| `session.ini` | Тема, настройки отображения и путь для восстановления последнего сеанса |
 | `*.png` в папке данных приложения | Миниатюры первых страниц |
 
 Эти данные хранятся без отдельного шифрования приложения. Для конфиденциальных документов учитывайте доступ к вашей учётной записи и резервным копиям.
 
 ## Проверка обновлений
 
-При открытии окна без сохранённого нового выпуска или по команде «Проверить ещё раз» приложение обращается по HTTPS к [GitHub Releases API](https://api.github.com/repos/LeMarck/DjVuReader/releases/latest). Если вы включили «Проверять на GitHub при запуске», такой же запрос выполняется при запуске. По умолчанию автоматическая проверка выключена. Отключить её можно в том же окне.
+При открытии окна без сохранённого нового выпуска или по команде «Проверить ещё раз» приложение обращается по HTTPS к [GitHub Releases API](https://api.github.com/repos/LeMarck/DjVuReader/releases/latest). С версии 1.1.5 приложение также выполняет этот запрос при каждом запуске. Автопроверка обязательна для всех установок. Предыдущая настройка удаляется.
 
 GitHub видит IP-адрес и заголовки запроса, включая имя приложения DjVuReader. Сравнение версий и выбор пакета происходят на устройстве. Документы, их пути, история, настройки и установленная версия в запрос не включаются. По команде «Скачать и установить» программа загружает выбранный пакет с GitHub и его серверов раздачи файлов. По имени файла видны платформа и запрошенная версия. Во временных каталогах могут оставаться файлы установки и восстановления. При установке DEB системный менеджер пакетов может обратиться к настроенным репозиториям. Вариант ручной загрузки открывает браузер.
 
@@ -34,6 +34,6 @@ GitHub видит IP-адрес и заголовки запроса, включ
 
 The reader works offline without an account, ads, analytics or crash uploads. It does not send documents or reading history to the developer. The data folder listed above stores file names and paths, page counts, last-opened times, positions, zoom, cover locations, first-page thumbnails, display preferences and the last session. The app does not separately encrypt these files.
 
-The app requests the latest stable release from GitHub over HTTPS when you check for updates. Reopening an available update shows the cached result until you request a refresh. Startup checks are off by default. You can enable or disable them in that panel. The preference is stored in session.ini. GitHub receives your IP address and request headers including the DjVuReader user agent. Version comparison and package selection happen locally. The request excludes your installed version, files, paths, history and settings. Choosing download and install retrieves a temporary package from GitHub and its content delivery servers. The URL identifies the requested platform and version. Temporary installation and recovery files may remain on disk. APT may contact configured repositories to resolve dependencies. Manual downloads open in the browser. [GitHub Privacy Statement](https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement).
+The app requests the latest stable release from GitHub over HTTPS when you check for updates. Reopening an available update shows the cached result until you request a refresh. Since 1.1.5, the app also checks on every startup. This applies to everyone. The previous opt-out setting is removed. GitHub receives your IP address and request headers including the DjVuReader user agent. Version comparison and package selection happen locally. The request excludes your installed version, files, paths, history and settings. Choosing download and install retrieves a temporary package from GitHub and its content delivery servers. The URL identifies the requested platform and version. Temporary installation and recovery files may remain on disk. APT may contact configured repositories to resolve dependencies. Manual downloads open in the browser. [GitHub Privacy Statement](https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement).
 
 Use × in the library to remove an entry, its display settings and thumbnail. The original book stays on disk. To reset all settings and history, quit the app and remove the data folder above after moving any personal documents out of it. System backups, recent file lists, network storage, OS security checks and GitHub downloads are outside the app's control.

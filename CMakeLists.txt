@@ -2,7 +2,7 @@ cmake_minimum_required(VERSION 3.22)
 if(CMAKE_HOST_APPLE AND NOT DEFINED CMAKE_OSX_DEPLOYMENT_TARGET AND NOT DEFINED ENV{MACOSX_DEPLOYMENT_TARGET})
     set(CMAKE_OSX_DEPLOYMENT_TARGET "14.4" CACHE STRING "Minimum macOS version")
 endif()
-project(DjVuReader VERSION 1.1.4 LANGUAGES CXX)
+project(DjVuReader VERSION 1.1.5 LANGUAGES CXX)
 file(WRITE "${CMAKE_CURRENT_BINARY_DIR}/version.txt" "${PROJECT_VERSION}\n")
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -22,7 +22,13 @@ target_link_libraries(reader PUBLIC Qt6::Quick Qt6::Sql Qt6::Concurrent Qt6::Net
 qt_add_executable(DjVuReader MACOSX_BUNDLE WIN32 src/main.cpp)
 target_compile_definitions(DjVuReader PRIVATE READER_VERSION="${PROJECT_VERSION}")
 target_link_libraries(DjVuReader PRIVATE reader Qt6::QuickControls2)
-qt_add_qml_module(DjVuReader URI Book QML_FILES ui/Main.qml ui/UpdatePanel.qml ui/Library.qml ui/Viewer.qml ui/ActionButton.qml ui/ReadingPanel.qml ui/BookInfo.qml ui/Glyph.qml ui/BookArt.qml)
+if(APPLE)
+    # macdeployqt skips the SVG image plugin unless it detects QtSvg.
+    find_package(Qt6 REQUIRED COMPONENTS Svg)
+    target_link_libraries(DjVuReader PRIVATE Qt6::Svg)
+endif()
+qt_add_qml_module(DjVuReader URI Book QML_FILES ui/Main.qml ui/UpdatePanel.qml ui/Library.qml ui/Viewer.qml ui/ActionButton.qml ui/ReadingPanel.qml ui/BookInfo.qml ui/Glyph.qml ui/LibraryPattern.qml ui/UpdateProgress.qml
+    RESOURCES ui/library-pattern.svg)
 set_target_properties(DjVuReader PROPERTIES
     MACOSX_BUNDLE_GUI_IDENTIFIER org.openreader.djvu
     MACOSX_BUNDLE_BUNDLE_NAME "DjVu Reader"

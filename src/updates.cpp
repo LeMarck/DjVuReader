@@ -10,6 +10,7 @@
 #include <QNetworkReply>
 #include <QRegularExpression>
 #include <QTimer>
+#include <QMetaEnum>
 #ifdef Q_OS_WIN
 #include <windows.h>
 #endif
@@ -89,18 +90,11 @@ Updates::Updates(const QString &folder, QNetworkAccessManager *network)
     Installer::target(Release::package());
 }
 
-bool Updates::automatic() const {
-    return settings.value("updates/automatic",false).toBool();
-}
-
-void Updates::setAutomatic(bool enabled){
-    if(automatic()==enabled) return;
-    settings.setValue("updates/automatic",enabled);
-    emit automaticChanged();
-}
-
 void Updates::startup(){
-    if(automatic()) check();
+    // Remove settings left by older versions and preview builds.
+    settings.remove("updates/automatic");
+    settings.remove("updates/lastAttempt");
+    check();
 }
 
 void Updates::check(){
@@ -145,18 +139,23 @@ bool Updates::canInstall() const {
     return release.verifiable() && !Installer::target(release.packageType).isEmpty();
 }
 
-bool Updates::installing() const { return installer && installer->installing; }
+bool Updates::installing() const { return installer && installer->phase!=Installer::Downloading; }
+QString Updates::phase() const {
+    return installer ? QString::fromLatin1(QMetaEnum::fromType<Installer::Phase>().valueToKey(installer->phase)) : QString();
+}
 int Updates::progress() const { return installer ? installer->progress : 0; }
 
-void Updates::install(){
+void Updates::install(bool dark){
     if(checking || transferring() || !canInstall()) return;
     release.error.clear();
     installer=new Installer(this);
+    installer->dark=dark;
     connect(installer,&Installer::changed,this,&Updates::changed);
     connect(installer,&Installer::finished,this,[this](const QString &error){
+        const bool cancelled=installer->wasCancelled();
         installer->deleteLater();
         installer=nullptr;
-        release.error=error;
+        release.error=cancelled ? QStringLiteral("Загрузка отменена.") : error;
         emit changed();
     });
     emit changed();

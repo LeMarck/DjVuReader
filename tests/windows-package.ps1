@@ -36,10 +36,57 @@ function Test-ReaderUpdate([string]$Path, [string]$Kind, [string]$Package) {
     Copy-Item (Join-Path (Split-Path $Path) 'ReaderUpdate.exe') $helper
     $payload = Join-Path $work (Split-Path $Package -Leaf)
     Copy-Item $Package $payload
-    $arguments = '0 {0} "{1}" "{2}" --test' -f $Kind, $payload, $Path
     $personal = Join-Path (Split-Path $Path) 'personal.djvu'
     Copy-Item $book $personal
-    $update = Start-Process $helper -WorkingDirectory $work -ArgumentList $arguments -PassThru
+    $token = [guid]::NewGuid().ToString('N')
+    $painted = [System.Threading.EventWaitHandle]::new($false, 'ManualReset', "Local\DjVuReaderProgress-$token")
+    $proceed = [System.Threading.EventWaitHandle]::new($false, 'ManualReset', "Local\DjVuReaderProceed-$token")
+    $stop = [System.Threading.EventWaitHandle]::new($false, 'ManualReset', "Local\DjVuReaderStop-$token")
+    # Exercise both ways to abort before any files can be replaced.
+    $probe = Start-Process $Path -ArgumentList ('"{0}"' -f $book) -PassThru
+    try {
+        $argsForProbe = '{0} {1} "{2}" "{3}" {4} --test' -f $probe.Id, $Kind, $payload, $Path, $token
+        $rejected = Start-Process $helper -WorkingDirectory $work -ArgumentList $argsForProbe -PassThru
+        if (!$painted.WaitOne(15000)) { throw 'No progress window during rejection test' }
+        if ($Kind -eq 'zip') {
+            $probe.Kill()
+            $probe.WaitForExit()
+        } else {
+            if (!$stop.Set()) { throw 'Cannot cancel the update' }
+        }
+        if (!$rejected.WaitForExit(5000) -or $rejected.ExitCode -ne 3 -or (Test-Path (Join-Path $work 'backup'))) {
+            throw 'Missing authorization must abort the update'
+        }
+        $null = $painted.Reset()
+        $null = $stop.Reset()
+    } finally {
+        if (!$probe.HasExited) { $probe.Kill(); $probe.WaitForExit() }
+    }
+    $reader = Start-Process $Path -ArgumentList ('"{0}"' -f $book) -PassThru
+    try {
+        for ($i = 0; $i -lt 60; $i++) {
+            if ($reader.WaitForExit(250)) { throw "Early exit before update" }
+            $reader.Refresh()
+            if ($reader.MainWindowTitle -like '*book.djvu*') { break }
+        }
+        if ($reader.MainWindowTitle -notlike '*book.djvu*') { throw 'Reader window missing' }
+        $arguments = '{0} {1} "{2}" "{3}" {4} --test' -f $reader.Id, $Kind, $payload, $Path, $token
+        $update = Start-Process $helper -WorkingDirectory $work -ArgumentList $arguments -PassThru
+        if (!$painted.WaitOne(15000)) { throw "Helper did not signal readiness for $Kind" }
+        $update.Refresh()
+        if ($update.MainWindowHandle -eq [IntPtr]::Zero -or $update.WaitForExit(500) -or $reader.HasExited) {
+            throw "Missing progress window while waiting for $Kind"
+        }
+        if (!$proceed.Set()) { throw "Cannot authorize update" }
+        if ($update.WaitForExit(500) -or (Test-Path (Join-Path $work 'backup'))) {
+            throw "Helper must wait for the reader to exit"
+        }
+    } finally {
+        $painted.Dispose()
+        $proceed.Dispose()
+        $stop.Dispose()
+        if (!$reader.HasExited) { $reader.Kill(); $reader.WaitForExit() }
+    }
     if (!$update.WaitForExit(180000)) { throw "Update timed out for $Kind" }
     if ($update.ExitCode -ne 0) { throw "Update failed for $Kind ($($update.ExitCode))" }
     $restarted = Get-Process -Name DjVuReader | Where-Object { $_.Path -eq $Path }

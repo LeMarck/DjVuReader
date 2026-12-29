@@ -22,7 +22,6 @@ struct Release {
 
 class Updates : public QObject {
     Q_OBJECT
-    Q_PROPERTY(bool automatic READ automatic WRITE setAutomatic NOTIFY automaticChanged)
     Q_PROPERTY(bool busy READ busy NOTIFY changed)
     Q_PROPERTY(QString version READ version NOTIFY changed)
     Q_PROPERTY(QString notes READ notes NOTIFY changed)
@@ -30,12 +29,11 @@ class Updates : public QObject {
     Q_PROPERTY(bool canInstall READ canInstall NOTIFY changed)
     Q_PROPERTY(bool transferring READ transferring NOTIFY changed)
     Q_PROPERTY(bool installing READ installing NOTIFY changed)
+    Q_PROPERTY(QString phase READ phase NOTIFY changed)
     Q_PROPERTY(int progress READ progress NOTIFY changed)
     Q_PROPERTY(bool direct READ direct NOTIFY changed)
 public:
     explicit Updates(const QString &folder, QNetworkAccessManager *network = nullptr);
-    bool automatic() const;
-    void setAutomatic(bool enabled);
     bool busy() const { return checking; }
     QString version() const { return release.version; }
     QString notes() const { return release.notes; }
@@ -44,15 +42,15 @@ public:
     bool canInstall() const;
     bool transferring() const { return installer!=nullptr; }
     bool installing() const;
+    QString phase() const;
     int progress() const;
     void startup();
-    Q_INVOKABLE void install();
+    Q_INVOKABLE void install(bool dark);
     Q_INVOKABLE void cancel();
     Q_INVOKABLE void check();
     Q_INVOKABLE bool download();
 signals:
     void changed();
-    void automaticChanged();
     void available();
 private:
     QSettings settings;

@@ -31,6 +31,13 @@ Popup {
             }
             Item { Layout.fillWidth: true }
             ActionButton {
+                objectName: "cancelDownload"
+                visible: panel.api.transferring && !panel.api.installing
+                text: "Отменить"
+                ink: win.green
+                onClicked: panel.api.cancel()
+            }
+            ActionButton {
                 objectName: "refreshUpdates"
                 visible: panel.newer && !panel.api.transferring
                 enabled: !panel.api.busy
@@ -40,44 +47,78 @@ Popup {
             ActionButton { objectName: "closeUpdates"; visible: !panel.api.transferring; glyph: "close"; hint: "Закрыть"; onClicked: panel.close() }
         }
         Text {
+            objectName: "updateStatus"
             Layout.fillWidth: true
             wrapMode: Text.Wrap
             color: win.ink; font.pixelSize: 15; font.weight: Font.DemiBold
-            text: panel.api.installing ? "Устанавливаем обновление…"
-                  : panel.api.transferring ? "Загрузка обновления · "+panel.api.progress+" %"
+            text: panel.api.transferring ? transfer.label
                   : panel.api.busy ? "Проверяем обновления…"
-                  : panel.api.error || (panel.newer ? "Доступна версия "+panel.api.version
-                                                     : "Установлена последняя версия")
+                  : panel.newer ? "Доступна версия "+panel.api.version+(panel.api.error ? "\n"+panel.api.error : "")
+                  : panel.api.error || "Установлена последняя версия"
         }
-        ScrollView {
+        Flickable {
             id: scroll
+            objectName: "releaseNotes"
             Layout.fillWidth: true
             visible: panel.newer && !panel.api.transferring && !!panel.api.notes
-            Layout.preferredHeight: Math.min(changes.implicitHeight,Math.max(58,win.height-420),180)
+            Layout.preferredHeight: Math.min(contentHeight,Math.max(58,win.height-420),180)
             clip: true
-            contentWidth: availableWidth
-            Text {
+            contentWidth: width
+            contentHeight: changes.implicitHeight
+            boundsBehavior: Flickable.StopAtBounds
+            onVisibleChanged: if(visible) contentY=0
+            ScrollBar.vertical: ScrollBar {
+                objectName: "notesScrollBar"
+                policy: scroll.contentHeight>scroll.height ? ScrollBar.AlwaysOn : ScrollBar.AlwaysOff
+            }
+            Column {
                 id: changes
-                width: scroll.availableWidth-14
-                text: panel.api.notes
-                textFormat: Text.PlainText
-                wrapMode: Text.Wrap
-                color: win.ink; font.pixelSize: 14
+                readonly property string notes: panel.api.notes
+                width: scroll.width-16
+                spacing: 9
+                Repeater {
+                    // Keep release text plain, even if a remote entry contains markup.
+                    model: {
+                        const lines=changes.notes.trim().split(/\n+/)
+                        // Bound the number of delegates while keeping the entire text.
+                        if(lines.length>200) lines.push(lines.splice(199).join("\n"))
+                        return lines
+                    }
+                    delegate: Row {
+                        objectName: "noteEntry"
+                        required property string modelData
+                        readonly property bool bullet: /^\s*[-*•]\s+/.test(modelData)
+                        width: changes.width
+                        spacing: 8
+                        Text {
+                            visible: parent.bullet
+                            text: "•"; color: win.green; font.pixelSize: 15
+                        }
+                        Text {
+                            width: parent.width-(parent.bullet ? 16 : 0)
+                            text: parent.modelData.replace(/^\s*[-*•]\s+/,"")
+                            textFormat: Text.PlainText
+                            wrapMode: Text.Wrap
+                            color: win.ink; font.pixelSize: 14
+                        }
+                    }
+                }
             }
         }
         Text {
             Layout.fillWidth: true; wrapMode: Text.Wrap
             visible: panel.newer
-            text: panel.api.canInstall ? "После проверки пакета приложение перезапустится. Система может запросить подтверждение."
+            text: (panel.api.transferring || panel.api.canInstall) ? "После проверки пакета приложение перезапустится. Система может запросить подтверждение."
                   : panel.api.direct ? "Автоустановка недоступна для этой копии. Можно скачать пакет в браузере."
                                      : "Подходящий пакет не найден. Выберите сборку на странице выпуска."
             color: win.muted; font.pixelSize: 13
         }
-        ProgressBar {
+        UpdateProgress {
+            id: transfer
             Layout.fillWidth: true
             visible: panel.api.transferring
-            indeterminate: panel.api.installing
-            value: panel.api.progress / 100
+            phase: panel.api.phase
+            downloaded: panel.api.progress
         }
         ActionButton {
             visible: panel.api.canInstall && !panel.api.transferring && !panel.api.busy
@@ -85,58 +126,25 @@ Popup {
             ink: win.green
             onClicked: if(panel.api.download()) panel.close()
         }
-        Rectangle { Layout.fillWidth: true; height: 1; color: win.line }
-        Switch {
-            id: startup
-            objectName: "autoUpdates"
-            Layout.fillWidth: true
-            implicitHeight: 36
-            padding: 0
-            visible: !panel.api.transferring
-            text: "Проверять на GitHub при запуске"
-            checked: panel.api.automatic
-            onToggled: panel.api.automatic=checked
-            contentItem: Text {
-                text: startup.text; color: win.ink; font.pixelSize: 14
-                verticalAlignment: Text.AlignVCenter
-                rightPadding: 56
-            }
-            indicator: Rectangle {
-                implicitWidth: 42; implicitHeight: 24; radius: 12
-                x: startup.width-width
-                y: (startup.height-height)/2
-                color: startup.checked ? ("#087968") : win.night?"#566568":"#b3c0c3"
-                border.color: startup.visualFocus ? win.ink : "transparent"
-                border.width: 2
-                Behavior on color { ColorAnimation { duration: 120 } }
-                Rectangle {
-                    width: 18; height: 18; radius: 9; color: "white"
-                    y: 3; x: 3+startup.visualPosition*(parent.width-width-6)
-                    Behavior on x { enabled: !startup.down; NumberAnimation { duration: 120 } }
-                }
-            }
-            HoverHandler { cursorShape: Qt.PointingHandCursor }
-        }
         RowLayout {
+            visible: !panel.api.transferring
             Layout.alignment: Qt.AlignRight
             Layout.topMargin: 4
             spacing: 10
             ActionButton {
                 objectName: "updateDismiss"
                 secondary: true
-                visible: !panel.api.installing
-                text: panel.api.transferring ? "Отменить" : panel.newer?"Позже":"Закрыть"
-                onClicked: panel.api.transferring ? panel.api.cancel() : panel.close()
+                text: panel.newer?"Позже":"Закрыть"
+                onClicked: panel.close()
             }
             ActionButton {
                 objectName: "updateAction"
                 primary: true
-                visible: !panel.api.transferring
                 enabled: !panel.api.busy && !win.reader.busy
                 text: panel.api.canInstall ? "Скачать и установить" : panel.newer ? (panel.api.direct?"Скачать":"Открыть GitHub") : "Проверить ещё раз"
                 onClicked: {
                     if(!panel.newer) panel.api.check()
-                    else if(panel.api.canInstall) panel.api.install()
+                    else if(panel.api.canInstall) panel.api.install(win.night)
                     else if(panel.api.download()) panel.close()
                 }
             }

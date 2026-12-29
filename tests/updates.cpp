@@ -2,6 +2,7 @@
 #include "installer.h"
 #include "release_reply.h"
 #include <QtTest>
+#include <QLocalSocket>
 
 class UpdateTests : public QObject {
     Q_OBJECT
@@ -15,6 +16,26 @@ class UpdateTests : public QObject {
         }).toJson(QJsonDocument::Compact);
     }
 private slots:
+    void restart(){
+        for(auto result : {LaunchResult::Failed,LaunchResult::Started,LaunchResult::TimedOut}){
+            for(bool signal : {false,true}){
+                QLocalServer server;
+                QVERIFY(server.listen(QUuid::createUuid().toString(QUuid::Id128)));
+                QLocalSocket client;
+                if(signal && result!=LaunchResult::Started){
+                    client.connectToServer(server.serverName());
+                    QTRY_VERIFY(server.hasPendingConnections());
+                }
+                QList<RestartResult> outcomes;
+                awaitRestart(&server,result,signal?3000:10,[&](RestartResult r){ outcomes.append(r); });
+                if(signal && result==LaunchResult::Started) client.connectToServer(server.serverName());
+                QTRY_COMPARE(outcomes.size(),1);
+                QCOMPARE(outcomes.first(),signal ? RestartResult::Confirmed :
+                    result==LaunchResult::Failed ? RestartResult::Failed : RestartResult::Unconfirmed);
+                QVERIFY(!server.isListening());
+            }
+        }
+    }
     void versions(){
         const auto data = response();
         const auto newer = Release::parse(data,"1.9.9",Package::Other);
@@ -72,26 +93,60 @@ private slots:
         info.size=6;
         info.digest=QCryptographicHash::hash("reader",QCryptographicHash::Sha256);
         Installer job(nullptr);
+        QList<Installer::Phase> phases;
+        connect(&job,&Installer::changed,this,[&]{ phases.append(job.phase); });
         QSignalSpy verified(&job,&Installer::verified);
         QSignalSpy done(&job,&Installer::finished);
         job.fetch(&net,info);
         if(cancel) job.cancel();
         QTRY_COMPARE(verified.count()+done.count(),1);
         QCOMPARE(verified.count(),valid?1:0);
-        if(valid) QCOMPARE(job.progress,100);
+        QCOMPARE(phases.contains(Installer::Installing),valid);
+        if(valid){
+            QCOMPARE(job.progress,100);
+            QCOMPARE(phases,QList<Installer::Phase>({Installer::Downloading,Installer::Verifying,Installer::Installing}));
+        }
         else QCOMPARE(done.first().first().toString().isEmpty(),cancel);
+    }
+    void everyStartup(){
+        QTemporaryDir dir;
+        QSettings prefs(dir.filePath("session.ini"),QSettings::IniFormat);
+        prefs.setValue("updates/lastAttempt",QDateTime::currentSecsSinceEpoch());
+        QCoreApplication::setApplicationVersion("1.1.4");
+        ReleaseNetwork net;
+        net.body=response();
+        // Reopen the same profile immediately after an offline launch and
+        // again after dismissing the offer without installing.
+        for(int launch=1;launch<=3;++launch){
+            net.status=launch==1 ? 0 : 200;
+            Updates u(dir.path(),&net);
+            QSignalSpy offered(&u,&Updates::available);
+            u.startup();
+            QTRY_VERIFY(!u.busy());
+            QCOMPARE(net.requests,launch);
+            QCOMPARE(offered.count(),launch==1 ? 0 : 1);
+            QVERIFY(!u.transferring());
+            QVERIFY(!prefs.contains("updates/lastAttempt"));
+        }
+    }
+    void previousPreference(){
+        for(bool enabled : {false,true}){
+            QTemporaryDir dir;
+            QSettings prefs(dir.filePath("session.ini"),QSettings::IniFormat);
+            prefs.setValue("updates/automatic",enabled);
+            ReleaseNetwork net;
+            Updates u(dir.path(),&net);
+            u.startup();
+            QTRY_VERIFY(!u.busy());
+            QCOMPARE(net.requests,1);
+            QVERIFY(!prefs.contains("updates/automatic"));
+        }
     }
     void requests(){
         QTemporaryDir dir;
         ReleaseNetwork net;
         net.body = response();
         QCoreApplication::setApplicationVersion("1.1.3");
-        {
-            Updates u(dir.path(),&net);
-            u.startup();
-            QCOMPARE(net.requests,0);
-            u.setAutomatic(true);
-        }
         Updates u(dir.path(),&net);
         QSignalSpy offered(&u,&Updates::available);
         u.startup();

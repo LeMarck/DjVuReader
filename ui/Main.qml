@@ -8,9 +8,19 @@ ApplicationWindow {
     required property var updates
     readonly property bool updatePanelVisible: updatePanel.visible
     property bool manualCheck: false
+    property bool pendingOffer: false
+    Timer {
+        interval: 0
+        running: win.pendingOffer && !win.reader.busy && !picker.visible
+                 && (!win.reading || (view.item && view.item.ready))
+        onTriggered: {
+            win.pendingOffer=false
+            if(!win.manualCheck && win.updates.version) updatePanel.open()
+        }
+    }
     function showUpdates(){
         manualCheck=true
-        notice.close()
+        pendingOffer=false
         updatePanel.open()
         if(!updates.version) updates.check()
     }
@@ -19,29 +29,8 @@ ApplicationWindow {
         target: win.updates
         function onChanged(){ if(win.updates.installing && view.item) view.item.persist() }
         function onAvailable(){
-            if(!win.manualCheck && win.updates.automatic){
-                notice.open()
-                hideNotice.restart()
-            }
-        }
-    }
-    Timer { id: hideNotice; interval: 8000; onTriggered: notice.close() }
-    Pane {
-        id: notice
-        objectName: "updateNotice"
-        visible: false
-        z: 10
-        function open(){ visible=true }
-        function close(){ visible=false }
-        x: (win.width-width)/2; y: 62
-        padding: 6
-        background: Rectangle { radius: 12; color: win.paper; border.color: win.line }
-        Row {
-            ActionButton {
-                glyph: "update"; text: "Доступна версия "+win.updates.version
-                onClicked: win.showUpdates()
-            }
-            ActionButton { glyph: "close"; hint: "Позже"; onClicked: notice.close() }
+            // A user who closed a pending manual check has already dismissed it.
+            if(!win.manualCheck && !updatePanel.visible) win.pendingOffer=true
         }
     }
     visible: true
@@ -86,15 +75,14 @@ ApplicationWindow {
             showFullScreen()
         }
     }
-    Shortcut { sequence: "F11"; enabled: win.reading; onActivated: win.toggleFull() }
+    Shortcut { sequence: "F11"; enabled: win.reading && !updatePanel.visible; onActivated: win.toggleFull() }
     function leave(){
         if(visibility===Window.FullScreen) toggleFull()
         if(view.item) view.item.persist()
         reader.back()
     }
-    Shortcut { sequences: [ StandardKey.Open ]; enabled: !win.reading && !win.reader.busy; onActivated: win.choose() }
-    Shortcut { sequence: "Escape"; enabled: notice.visible; onActivated: notice.close() }
-    Shortcut { sequence: "Escape"; enabled: win.reading && !updatePanel.visible && !notice.visible; onActivated: view.item.goBack() }
+    Shortcut { sequences: [ StandardKey.Open ]; enabled: !win.reading && !win.reader.busy && !updatePanel.visible; onActivated: win.choose() }
+    Shortcut { sequence: "Escape"; enabled: win.reading && !updatePanel.visible; onActivated: view.item.goBack() }
     Shortcut { sequence: "Back"; enabled: win.reading && !updatePanel.visible; onActivated: view.item.goBack() }
     onClosing: close => {
         if(updates.transferring){

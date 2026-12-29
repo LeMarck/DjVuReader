@@ -4,7 +4,7 @@ source packaging/build.sh
 dest="win/DjVu Reader"
 mkdir -p "$dest"
 strip build/DjVuReader.exe
-g++ -std=c++20 -O2 -s -static -municode -mwindows packaging/update_windows.cpp -o "$dest/ReaderUpdate.exe"
+g++ -std=c++20 -O2 -s -static -municode -mwindows packaging/update_windows.cpp -lgdi32 -o "$dest/ReaderUpdate.exe"
 cp build/DjVuReader.exe LICENSE "$dest/"
 printf '[Paths]\nPrefix=.\nPlugins=plugins\nQmlImports=qml\n' >"$dest/qt.conf"
 

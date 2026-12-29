@@ -8,6 +8,14 @@
 #include <QTemporaryDir>
 #include <QNetworkReply>
 
+#include <QLocalServer>
+#include <functional>
+
+enum class LaunchResult { Failed, Started, TimedOut };
+enum class RestartResult { Failed, Confirmed, Unconfirmed };
+void awaitRestart(QLocalServer *server, LaunchResult result, int timeoutMs,
+                  std::function<void(RestartResult)> resolve);
+
 class Installer : public QObject {
     Q_OBJECT
 public:
@@ -15,9 +23,13 @@ public:
     static QString target(Release::Package package);
     void start(QNetworkAccessManager *manager, const Release &release);
     void cancel();
+    bool wasCancelled() const { return cancelled; }
     void fetch(QNetworkAccessManager *manager, const Release &release);
+    bool dark = false;
     int progress = 0;
-    bool installing = false;
+    enum Phase { Downloading, Verifying, Installing, Restarting, Complete };
+    Q_ENUM(Phase)
+    Phase phase = Downloading;
 signals:
     void verified();
     void changed();

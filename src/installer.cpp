@@ -5,9 +5,13 @@
 #include <QProcess>
 #include <QStandardPaths>
 #include <QTimer>
+#include <QFutureWatcher>
+#include <QtConcurrent/QtConcurrentRun>
 #include <QLocalServer>
 #include <QUuid>
-#if defined(Q_OS_LINUX)
+#if defined(Q_OS_WIN)
+#include <windows.h>
+#elif defined(Q_OS_LINUX)
 #include <sys/syscall.h>
 #include <fcntl.h>
 #include <unistd.h>
@@ -135,14 +139,19 @@ void Installer::fetch(QNetworkAccessManager *manager, const Release &release){
             emit finished("Не удалось загрузить обновление. Проверьте сеть и свободное место.");
             return;
         }
-        if(!file.flush() || file.size()!=info.size || hash.result()!=info.digest){
-            emit finished("Размер или SHA-256 не совпадает. Установка отменена.");
-            return;
-        }
-        file.close();
-        installing=true;
+        phase=Verifying;
         emit changed();
-        emit verified();
+        // Let the download animation settle before switching to installation.
+        QTimer::singleShot(240,this,[this]{
+            if(!file.flush() || file.size()!=info.size || hash.result()!=info.digest){
+                emit finished("Размер или SHA-256 не совпадает. Установка отменена.");
+                return;
+            }
+            file.close();
+            phase=Installing;
+            emit changed();
+            emit verified();
+        });
     });
 }
 
@@ -161,10 +170,26 @@ void Installer::readChunk(){
 }
 
 void Installer::cancel(){
-    if(reply && !installing){
+    if(reply && phase==Downloading){
         cancelled=true;
         reply->abort();
     }
+}
+
+void awaitRestart(QLocalServer *server, LaunchResult result, int timeoutMs,
+                  std::function<void(RestartResult)> resolve){
+    auto finish=[server,resolve](RestartResult outcome){
+        if(!server->isListening()) return;
+        server->close();
+        resolve(outcome);
+    };
+    // A first frame is stronger evidence than the launcher's exit status.
+    if(server->hasPendingConnections()) return finish(RestartResult::Confirmed);
+    if(result==LaunchResult::Failed) return finish(RestartResult::Failed);
+    QObject::connect(server,&QLocalServer::newConnection,server,[finish]{
+        finish(RestartResult::Confirmed);
+    },Qt::SingleShotConnection);
+    QTimer::singleShot(timeoutMs,server,[finish]{ finish(RestartResult::Unconfirmed); });
 }
 
 void Installer::install(){
@@ -172,16 +197,38 @@ void Installer::install(){
 #ifdef Q_OS_WIN
     // Run outside the application directory so Windows can replace the loaded DLLs.
     const QString helper=directory.filePath("ReaderUpdate.exe");
-    if(!QFile::copy(QCoreApplication::applicationDirPath()+"/ReaderUpdate.exe",helper)
-       || !QProcess::startDetached(helper,{QString::number(QCoreApplication::applicationPid()),
-          info.packageType==Package::Setup?"setup":"zip",QDir::toNativeSeparators(file.fileName()),
-          QDir::toNativeSeparators(destination)},directory.path())){
+    QStringList args{QString::number(QCoreApplication::applicationPid()),
+                     info.packageType==Package::Setup?"setup":"zip",QDir::toNativeSeparators(file.fileName()),
+                     QDir::toNativeSeparators(destination)};
+    const auto id=QUuid::createUuid().toString(QUuid::Id128);
+    const auto eventFor=[&id](const QString &prefix){
+        const auto name=(prefix+id).toStdWString();
+        return std::shared_ptr<void>(CreateEventW(nullptr,TRUE,FALSE,name.c_str()),CloseHandle);
+    };
+    auto painted=eventFor("Local\\DjVuReaderProgress-");
+    auto proceed=eventFor("Local\\DjVuReaderProceed-");
+    auto stop=eventFor("Local\\DjVuReaderStop-");
+    args<<id;
+    if(dark) args<<"--dark";
+    if(!painted || !proceed || !stop || !QFile::copy(QCoreApplication::applicationDirPath()+"/ReaderUpdate.exe",helper)
+       || !QProcess::startDetached(helper,args,directory.path())){
         emit finished(failure);
         return;
     }
-    directory.setAutoRemove(false);
-    emit finished({});
-    QCoreApplication::quit();
+    // A later, unrelated reader exit must never authorize a timed-out update.
+    auto watch=new QFutureWatcher<bool>(this);
+    connect(watch,&QFutureWatcher<bool>::finished,this,[this,watch,proceed,stop,failure]{
+        if(!watch->result() || !SetEvent(proceed.get())){
+            SetEvent(stop.get());
+            emit finished(failure);
+            return;
+        }
+        directory.setAutoRemove(false);
+        QCoreApplication::exit(0);
+    });
+    watch->setFuture(QtConcurrent::run([painted]{
+        return WaitForSingleObject(painted.get(),15000)==WAIT_OBJECT_0;
+    }));
 #else
     QString candidate;
     if(info.packageType!=Package::Debian){
@@ -237,34 +284,44 @@ void Installer::install(){
             emit finished(failure);
             return;
         }
-        QProcess restart;
-        restart.setProcessEnvironment(env);
-        restart.setWorkingDirectory(QDir::homePath());
-        if(info.packageType==Package::Mac){
-            restart.setProgram("/usr/bin/open");
-            restart.setArguments({"-n",destination,"--args","--updated",id});
-            restart.start();
-        } else {
-            restart.setProgram(destination);
+        phase=Restarting;
+        emit changed();
+        // The new window may signal readiness before the launcher exits.
+        auto launch=new QFutureWatcher<LaunchResult>(this);
+        connect(launch,&QFutureWatcher<LaunchResult>::finished,this,[this,launch,ready,candidate,failure]{
+            awaitRestart(ready,launch->result(),30000,[this,candidate,failure](RestartResult outcome){
+                if(outcome==RestartResult::Failed){
+                    if(!candidate.isEmpty() && !exchange(candidate,destination)) stage->setAutoRemove(false);
+                    emit finished(failure);
+                } else if(outcome==RestartResult::Unconfirmed){
+                    if(stage) stage->setAutoRemove(false);
+                    emit finished("Новое окно не подтвердило запуск. Проверьте установку вручную.");
+                } else {
+                    phase=Complete;
+                    emit changed();
+                    QTimer::singleShot(250,this,[]{ QCoreApplication::exit(0); });
+                }
+            });
+        });
+        launch->setFuture(QtConcurrent::run([env,id,path=destination,dir=QDir::homePath(),mac=info.packageType==Package::Mac]{
+            QProcess restart;
+            restart.setProcessEnvironment(env);
+            restart.setWorkingDirectory(dir);
+            if(mac){
+                restart.start("/usr/bin/open",{"-n",path,"--args","--updated",id});
+                if(!restart.waitForFinished(10000)){
+                    if(restart.error()!=QProcess::Timedout) return LaunchResult::Failed;
+                    restart.kill();
+                    restart.waitForFinished(1000);
+                    return LaunchResult::TimedOut;
+                }
+                return restart.exitStatus()==QProcess::NormalExit && restart.exitCode()==0
+                    ? LaunchResult::Started : LaunchResult::Failed;
+            }
+            restart.setProgram(path);
             restart.setArguments({"--updated",id});
-        }
-        const bool ok=info.packageType==Package::Mac
-            ? restart.waitForFinished(10000) && restart.exitStatus()==QProcess::NormalExit && restart.exitCode()==0
-            : restart.startDetached();
-        if(!ok){
-            if(!candidate.isEmpty() && !exchange(candidate,destination)) stage->setAutoRemove(false);
-            emit finished(failure);
-            return;
-        }
-        connect(ready,&QLocalServer::newConnection,this,[this]{
-            emit finished({});
-            QCoreApplication::quit();
-        });
-        QTimer::singleShot(30000,ready,[this,ready]{
-            ready->close();
-            if(stage) stage->setAutoRemove(false);
-            emit finished("Новое окно не подтвердило запуск. Проверьте установку вручную.");
-        });
+            return restart.startDetached() ? LaunchResult::Started : LaunchResult::Failed;
+        }));
     });
     QFile script(":/installer/install.sh");
     if(!script.open(QIODevice::ReadOnly)){ emit finished(failure); return; }
