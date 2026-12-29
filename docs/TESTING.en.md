@@ -21,7 +21,7 @@ Run `python3 tools/quality.py` from the repository root. It checks the working c
 Install the [build dependencies](BUILDING.en.md), Python 3.9+, Git and the following tools on your `PATH`. Set `CMAKE_PREFIX_PATH` for custom Qt installations. See [Code quality](../.github/workflows/quality.yml) for the Debian 13 setup.
 
 - LLVM 19 with `clang-format` and `clang-tidy`. Formatting includes the Windows helper. Analysis uses the host configuration for application and test sources in `src` and `tests`.
-- Qt 6.8.2 `qmlformat` and `qmllint` with the Qt Quick modules and Quick plugin. Check with `qmllint --list-plugins`. Use this tool version for consistent formatting even if you build with another Qt version. Unqualified access to outer QML context names is informational. Other warnings fail the check.
+- Qt 6.8.2 `qmlformat` and `qmllint` with the Qt Quick modules and Quick plugin. Check with `qmllint --list-plugins`. Use this tool version for consistent formatting even if you build with another Qt version. All `unqualified` diagnostics, including access to outer QML context names, appear at the `info` level in the terminal and CI logs even when the check passes. Other warnings fail the check.
 - Ruff 0.11.12, ShellCheck and actionlint 1.7.9 for Python, shell scripts and GitHub Actions.
 
 Run `python3 tools/quality.py --format` to format C++, QML and Python and sort Python imports. Review `git diff` and rerun the check. Run `bash tests/quality.sh` to verify that an intentional error fails the check in an isolated temporary repository.

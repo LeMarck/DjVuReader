@@ -80,15 +80,8 @@ def main():
     plugins = subprocess.check_output(["qmllint", "--list-plugins"], stderr=subprocess.STDOUT, text=True)
     if not any(line.split()[:1] == ["Quick"] for line in plugins.splitlines()):
         sys.exit("Install the Quick plugin for qmllint (Debian: qt6-qmllint-plugins).")
-    # The window id is provided by the surrounding QML context.
-    lint = subprocess.run(
-        ["qmllint", "--unqualified", "info", "-W", "0", *tracked("*.qml")],
-        stdout=subprocess.PIPE,
-        stderr=subprocess.STDOUT,
-    )
-    if lint.returncode:
-        sys.stderr.buffer.write(lint.stdout)
-        sys.exit("qmllint failed")
+    # Keep unqualified diagnostics visible even when the check passes.
+    run("qmllint", "--unqualified", "info", "-W", "0", *tracked("*.qml"))
     analyze_cpp()
 
 

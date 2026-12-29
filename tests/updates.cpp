@@ -36,7 +36,8 @@ private slots:
                     QTRY_VERIFY(server.hasPendingConnections());
                 }
                 QList<RestartResult> outcomes;
-                awaitRestart(&server, result, signal ? 3000 : 10,
+                constexpr int confirmationTimeoutMs = 3000;
+                awaitRestart(&server, result, signal ? confirmationTimeoutMs : 10,
                              [&](RestartResult r) { outcomes.append(r); });
                 if (signal && result == LaunchResult::Started)
                     client.connectToServer(server.serverName());
@@ -45,6 +46,11 @@ private slots:
                                            : result == LaunchResult::Failed ? RestartResult::Failed
                                                                             : RestartResult::Unconfirmed);
                 QVERIFY(!server.isListening());
+                if (signal && result == LaunchResult::Started) {
+                    // Keep the server alive while the pending timeout fires after confirmation.
+                    QTest::qWait(confirmationTimeoutMs + 200);
+                    QCOMPARE(outcomes.size(), 1);
+                }
             }
         }
     }
