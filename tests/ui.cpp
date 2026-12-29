@@ -4,6 +4,7 @@
 #include <QtTest>
 #include <QQmlApplicationEngine>
 #include <QQuickWindow>
+#include <QStyleHints>
 #include <QQuickItem>
 
 class Ui : public QObject {
@@ -35,6 +36,9 @@ private slots:
             if(qEnvironmentVariableIsSet("READER_SCREENSHOTS"))
                 window->grabWindow().save(name+".png");
         };
+        QCOMPARE(reader.theme,2);
+        QCOMPARE(window->property("night").toBool(),reader.systemDark());
+        reader.setTheme(0);
         capture("home");
         auto updateButton=visualChild(window->contentItem(),"updatesButton");
         QVERIFY(updateButton);
@@ -89,7 +93,7 @@ private slots:
             reader.setTheme(1);
             capture("updates-night");
             reader.setTheme(2);
-            capture("updates-sepia");
+            capture("updates-system");
             reader.setTheme(0);
         }
         QTest::keyClick(window,Qt::Key_Escape);
@@ -147,7 +151,7 @@ private slots:
         reader.setTheme(1);
         capture("dark");
         reader.setTheme(2);
-        capture("warm");
+        capture("system");
         reader.setTheme(0);
         QTest::mouseClick(window,Qt::LeftButton,{},first->mapToScene({80,30}).toPoint());
         QTRY_VERIFY(!reader.busy);
@@ -160,14 +164,39 @@ private slots:
         reader.open(QUrl::fromLocalFile(QFINDTESTDATA("single.djvu")));
         QTRY_VERIFY(!reader.busy);
         QTRY_VERIFY(viewer() && viewer()->property("ready").toBool());
-        QVERIFY(!window->findChild<QQuickItem*>("contents")->isVisible());
+        auto nav=window->findChild<QQuickItem*>("contents");
+        QVERIFY(nav && nav->isVisible());
+        QTest::mouseClick(window,Qt::LeftButton,{},nav->mapToScene({15,15}).toPoint());
+        QTRY_VERIFY(window->findChild<QQuickItem*>("pageNumber")->hasActiveFocus());
+        auto fileName=viewer()->findChild<QQuickItem*>("fileName");
+        auto infoButton=viewer()->findChild<QQuickItem*>("infoButton");
+        QVERIFY(fileName && infoButton);
+        fileName->setProperty("text",QString(200,'A')+".djvu");
+        QTRY_VERIFY(fileName->property("truncated").toBool());
+        QVERIFY(infoButton->isVisible());
+        QVERIFY(infoButton->x()+infoButton->width()<=infoButton->parentItem()->width());
         capture("compact");
+        QTest::keyClick(window,Qt::Key_F8);
+        QTest::mouseMove(window,{250,window->height()-4});
+        QTRY_VERIFY(nav->isVisible());
+        QTest::mouseClick(window,Qt::LeftButton,{},nav->mapToScene({15,15}).toPoint());
+        QTRY_VERIFY(window->findChild<QQuickItem*>("pageNumber")->hasActiveFocus());
+        QTest::keyClick(window,Qt::Key_Return);
+        QTest::mouseMove(window,{250,300});
+        QTRY_VERIFY(!nav->isVisible());
+        QVERIFY(viewer()->property("panelsHidden").toBool());
+        auto singleProgress=viewer()->findChild<QQuickItem*>("readingProgress");
+        QVERIFY(singleProgress && !singleProgress->isVisible());
+        QTest::keyClick(window,Qt::Key_Escape);
         auto display=window->findChild<QQuickItem*>("display");
         QVERIFY(display);
         QTest::mouseClick(window,Qt::LeftButton,{},display->mapToScene({15,15}).toPoint());
         capture("compact-panel");
         QVERIFY(window->findChild<QObject*>("readingPanel")->property("opened").toBool());
-        auto night=visualChild(window->contentItem(),"choiceНочь");
+        auto trimToggle=visualChild(window->contentItem(),"trimToggle");
+        QVERIFY(trimToggle && trimToggle->isVisible());
+        QVERIFY(!visualChild(window->contentItem(),"progressToggle"));
+        auto night=visualChild(window->contentItem(),"choiceТёмная");
         QVERIFY(night);
         QTest::mouseClick(window,Qt::LeftButton,{},night->mapToScene({15,15}).toPoint());
         QCOMPARE(viewer()->property("tone").toInt(),1);
@@ -186,14 +215,21 @@ private slots:
         QTest::mouseClick(window,Qt::LeftButton,{},button->mapToScene({15,15}).toPoint());
         capture("theme-menu");
         QTRY_VERIFY(visualChild(window->contentItem(),"theme2"));
-        auto sepia=visualChild(window->contentItem(),"theme2");
-        QTest::mouseClick(window,Qt::LeftButton,{},sepia->mapToScene({15,15}).toPoint());
+        auto systemChoice=visualChild(window->contentItem(),"theme2");
+        QTest::mouseClick(window,Qt::LeftButton,{},systemChoice->mapToScene({15,15}).toPoint());
         QTRY_COMPARE(reader.theme,2);
         reader.open(QUrl::fromLocalFile(path));
         QTRY_VERIFY(!reader.busy);
         QTRY_VERIFY(viewer() && viewer()->property("ready").toBool());
-        QCOMPARE(viewer()->property("tone").toInt(),2);
-        capture("sepia");
+        QCOMPARE(viewer()->property("tone").toInt(),int(reader.systemDark()));
+        window->resize(960,740);
+        QTest::qWait(100);
+        QTest::keyClick(window,Qt::Key_I,Qt::ControlModifier);
+        auto info=window->findChild<QObject*>("bookInfo");
+        QVERIFY(info);
+        QTRY_VERIFY(info->property("visible").toBool());
+        QTRY_VERIFY(info->property("details").toMap().contains("width"));
+        capture("properties");
     }
     void comfort(){
         QTemporaryDir dir;
@@ -216,7 +252,138 @@ private slots:
         auto v=viewer();
         auto scroll=v->findChild<QQuickItem*>("scroll");
         QVERIFY(scroll);
-        v->setProperty("playing",true);
+        auto hints=QGuiApplication::styleHints();
+        QSignalSpy changes(&reader,&Reader::systemDarkChanged);
+        // Offscreen platforms may ignore color scheme overrides.
+        const auto scheme=reader.systemDark()?Qt::ColorScheme::Light:Qt::ColorScheme::Dark;
+#if QT_VERSION >= QT_VERSION_CHECK(6, 8, 0)
+        hints->setColorScheme(scheme);
+#endif
+        if(changes.isEmpty()) hints->colorSchemeChanged(scheme);
+        QVERIFY(!changes.isEmpty());
+        QCOMPARE(v->property("tone").toInt(),int(reader.systemDark()));
+        for(int theme:{0,1}){
+            reader.setTheme(theme);
+            hints->colorSchemeChanged(scheme);
+            QCOMPARE(v->property("tone").toInt(),theme);
+        }
+        reader.setTheme(2);
+#if QT_VERSION >= QT_VERSION_CHECK(6, 8, 0)
+        hints->unsetColorScheme();
+#endif
+        QCOMPARE(v->property("tone").toInt(),int(reader.systemDark()));
+        auto click=[&](QString name){
+            auto button=visualChild(window->contentItem(),name);
+            QVERIFY(button && button->isVisible());
+            QTest::mouseClick(window,Qt::LeftButton,{},button->mapToScene({12,15}).toPoint());
+        };
+        auto header=v->findChild<QQuickItem*>("readingHeader");
+        auto footer=v->findChild<QQuickItem*>("readingFooter");
+        auto progress=v->findChild<QQuickItem*>("readingProgress");
+        auto title=v->findChild<QQuickItem*>("fileName");
+        auto infoButton=v->findChild<QQuickItem*>("infoButton");
+        QVERIFY(header && footer && progress && title && infoButton);
+        QVERIFY(!progress->isVisible());
+        QCOMPARE(infoButton->x(),title->width()+2);
+        click("infoButton");
+        auto properties=window->findChild<QObject*>("bookInfo");
+        QVERIFY(properties);
+        QTRY_VERIFY(properties->property("visible").toBool());
+        QTest::keyClick(window,Qt::Key_Escape);
+        QTRY_VERIFY(!properties->property("visible").toBool());
+        const QPoint center(480,370);
+        QTest::mouseClick(window,Qt::LeftButton,{},center);
+        QTRY_VERIFY(!header->isVisible() && !footer->isVisible());
+        QVERIFY(progress->isVisible());
+        QCOMPARE(progress->height(),2.);
+        QCOMPARE(progress->y()+progress->height(),v->height());
+        QCOMPARE(progress->width(),v->width()/3);
+        QVERIFY(progress->opacity()>0 && progress->opacity()<1);
+        const auto hiddenSize=scroll->size();
+        QTest::mouseMove(window,{480,4});
+        QTRY_VERIFY(header->isVisible() && !footer->isVisible());
+        QVERIFY(progress->isVisible());
+        QTest::mouseMove(window,{480,window->height()-4});
+        QTRY_VERIFY(!header->isVisible() && footer->isVisible());
+        QVERIFY(!progress->isVisible());
+        QCOMPARE(scroll->size(),hiddenSize);
+        QTest::mouseMove(window,center);
+        QTRY_VERIFY(!footer->isVisible());
+        QVERIFY(progress->isVisible());
+        QTest::mouseClick(window,Qt::LeftButton,{},center);
+        QTRY_VERIFY(header->isVisible() && footer->isVisible());
+        QTest::keyClick(window,Qt::Key_F8);
+        QVERIFY(!header->isVisible() && !footer->isVisible());
+        QTest::keyClick(window,Qt::Key_F6);
+        QVERIFY(header->isVisible() && footer->isVisible());
+        QTest::keyClick(window,Qt::Key_F8);
+        QTest::keyClick(window,Qt::Key_Escape);
+        QVERIFY(header->isVisible() && footer->isVisible());
+        QTest::keyClick(window,Qt::Key_0,Qt::ControlModifier);
+        for(int n=0;n<6;++n) QTest::keyClick(window,Qt::Key_Minus,Qt::ControlModifier);
+        QCOMPARE(v->property("zoom").toDouble(),.5);
+        QTest::keyClick(window,Qt::Key_End);
+        QCOMPARE(v->property("page").toInt(),2);
+        QTest::keyClick(window,Qt::Key_2,Qt::ControlModifier);
+        const double fitted=v->property("sheetWidth").toDouble();
+        QVERIFY(fitted*1.5<=scroll->height());
+        QTest::keyClick(window,Qt::Key_Minus,Qt::ControlModifier);
+        QVERIFY(v->property("sheetWidth").toDouble()<=fitted);
+        window->resize(960,840);
+        QTRY_VERIFY(v->property("sheetWidth").toDouble()>fitted);
+        QCOMPARE(v->property("page").toInt(),2);
+        QTest::keyClick(window,Qt::Key_F8);
+        QCOMPARE(v->property("page").toInt(),2);
+        QTest::keyClick(window,Qt::Key_F8);
+        window->resize(960,740);
+        QTRY_VERIFY(qAbs(v->property("sheetWidth").toDouble()-fitted)<1);
+        QCOMPARE(v->property("page").toInt(),2);
+        QTest::keyClick(window,Qt::Key_Home);
+        QTest::keyClick(window,Qt::Key_1,Qt::ControlModifier);
+        QCOMPARE(v->property("zoom").toDouble(),1.);
+        QTest::keyClick(window,Qt::Key_Equal,Qt::ControlModifier);
+        QVERIFY(v->property("zoom").toDouble()>1.);
+        scroll->setProperty("contentY",350.);
+        const QPointF pos(360,300);
+        for(double value:{1.,0.}){
+            QNativeGestureEvent gesture(Qt::SmartZoomNativeGesture,QPointingDevice::primaryPointingDevice(),
+                                        2,pos,pos,pos,value,QPointF());
+            QCoreApplication::sendEvent(window,&gesture);
+            QCOMPARE(v->property("zoom").toDouble(),value==1 ? 1. : 1.2);
+        }
+        QVERIFY(qAbs(scroll->property("contentY").toDouble()-350)<1);
+        QTest::mouseDClick(window,Qt::LeftButton,{},pos.toPoint());
+        QTRY_COMPARE(v->property("zoom").toDouble(),1.);
+        QTest::qWait(QGuiApplication::styleHints()->mouseDoubleClickInterval()+20);
+        QTest::mouseDClick(window,Qt::LeftButton,{},pos.toPoint());
+        QTRY_COMPARE(v->property("zoom").toDouble(),1.2);
+        QVERIFY(qAbs(scroll->property("contentY").toDouble()-350)<1);
+        QVERIFY(header->isVisible() && footer->isVisible());
+        const int pointerY=qRound(pos.y()-scroll->y());
+        auto anchor=[&]{ return (scroll->property("contentY").toDouble()+pointerY)/v->property("sheetWidth").toDouble(); };
+        const double before=anchor();
+        QWheelEvent wheel(pos,window->mapToGlobal(pos.toPoint()),{},QPoint(0,120),Qt::NoButton,
+                          Qt::ControlModifier,Qt::NoScrollPhase,false);
+        QCoreApplication::sendEvent(window,&wheel);
+        QVERIFY(v->property("zoom").toDouble()>1.2);
+        QVERIFY(qAbs(anchor()-before)<.002);
+        QTest::keyClick(window,Qt::Key_0,Qt::ControlModifier);
+        QTest::keyClick(window,Qt::Key_Home);
+        auto lens=visualChild(window->contentItem(),"lensButton");
+        QVERIFY(lens);
+        QCOMPARE(lens->property("glyph").toString(),QStringLiteral("loupe"));
+        click("zoomInButton");
+        QVERIFY(scroll->hasActiveFocus());
+        QTest::keyClick(window,Qt::Key_Right);
+        QCOMPARE(v->property("page").toInt(),1);
+        QTest::keyClick(window,Qt::Key_Home);
+        QTest::keyClick(window,Qt::Key_0,Qt::ControlModifier);
+        click("lensButton");
+        QVERIFY(scroll->hasActiveFocus());
+        QVERIFY(v->property("loupe").toBool());
+        click("playButton");
+        QVERIFY(scroll->hasActiveFocus());
+        QVERIFY(!v->property("loupe").toBool() && v->property("playing").toBool());
         updates.setAutomatic(true);
         updates.startup();
         auto notice=window->findChild<QObject*>("updateNotice");
@@ -237,12 +404,33 @@ private slots:
         QVERIFY(scroll->property("contentY").toDouble()>=40);
         v->setProperty("playing",false);
         QVERIFY(QMetaObject::invokeMethod(v,"configure",Q_ARG(QVariant,1),Q_ARG(QVariant,0),Q_ARG(QVariant,1)));
+        for(int layout:{2,1}){
+            QVERIFY(QMetaObject::invokeMethod(v,"configure",Q_ARG(QVariant,layout),Q_ARG(QVariant,0),Q_ARG(QVariant,4)));
+            scroll->setProperty("contentY",scroll->property("contentHeight").toDouble()-scroll->height());
+            scroll->setProperty("contentX",scroll->property("contentWidth").toDouble()-scroll->width());
+            for(bool hidden:{true,false}){
+                QTest::keyClick(window,Qt::Key_F8);
+                QCOMPARE(v->property("panelsHidden").toBool(),hidden);
+                QTRY_COMPARE(scroll->property("contentY").toDouble(),scroll->property("contentHeight").toDouble()-scroll->height());
+                QCOMPARE(scroll->property("contentX").toDouble(),scroll->property("contentWidth").toDouble()-scroll->width());
+            }
+        }
+        window->resize(1440,500);
+        QTRY_COMPARE(scroll->width(),1440.);
+        QTest::keyClick(window,Qt::Key_1,Qt::ControlModifier);
+        QCOMPARE(v->property("sheetWidth").toDouble(),v->property("available").toDouble());
+        QTest::keyClick(window,Qt::Key_0,Qt::ControlModifier);
+        window->resize(960,740);
+        QTRY_COMPARE(scroll->width(),960.);
         QTest::keyClick(window,Qt::Key_Right);
         QCOMPARE(v->property("page").toInt(),1);
         QVERIFY(QMetaObject::invokeMethod(v,"configure",Q_ARG(QVariant,2),Q_ARG(QVariant,1),Q_ARG(QVariant,1)));
         QCOMPARE(v->property("first").toInt(),0);
         QTest::keyClick(window,Qt::Key_PageDown);
         QCOMPARE(v->property("first").toInt(),2);
+        QTest::keyClick(window,Qt::Key_1,Qt::ControlModifier);
+        QCOMPARE(v->property("sheetWidth").toDouble(),v->property("available").toDouble());
+        QTest::keyClick(window,Qt::Key_0,Qt::ControlModifier);
         v->setProperty("playing",true);
         QVERIFY(QMetaObject::invokeMethod(v,"advance",Q_ARG(QVariant,20000)));
         QVERIFY(!v->property("playing").toBool());
@@ -263,7 +451,7 @@ private slots:
         QCOMPARE(v->property("page").toInt(),2);
         QCOMPARE(v->property("mode").toInt(),2);
         QCOMPARE(v->property("turns").toInt(),1);
-        QCOMPARE(v->property("tone").toInt(),2);
+        QCOMPARE(v->property("tone").toInt(),int(reader.systemDark()));
         QCOMPARE(v->property("brightness").toInt(),12);
         QCOMPARE(v->property("contrast").toInt(),-10);
         QCOMPARE(v->property("speed").toInt(),75);
@@ -278,8 +466,13 @@ private slots:
         QTRY_VERIFY(fullButton->mapToScene({fullButton->width(),0}).x()<=window->width());
         QTest::mouseClick(window,Qt::LeftButton,{},fullButton->mapToScene({15,15}).toPoint());
         QTRY_VERIFY(v->property("full").toBool());
-        QVERIFY(!v->property("bars").toBool());
-        QMetaObject::invokeMethod(v,"goBack");
+        QVERIFY(v->property("panelsHidden").toBool());
+        auto fullProgress=v->findChild<QQuickItem*>("readingProgress");
+        QVERIFY(fullProgress && fullProgress->isVisible());
+        QCOMPARE(fullProgress->width(),v->width());
+        QTest::keyClick(window,Qt::Key_Escape);
+        QVERIFY(!v->property("panelsHidden").toBool() && v->property("full").toBool());
+        QTest::keyClick(window,Qt::Key_F11);
         QTRY_VERIFY(!v->property("full").toBool());
     }
 };

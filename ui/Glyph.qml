@@ -34,11 +34,19 @@ Item {
                 c.stroke()
             }
             switch(name){
+            case "system":
+                line(3,4,21,4,21,16,3,16,3,4); line(12,16,12,20); line(8,20,16,20); break
+            case "info": circle(12,12,9); line(12,11,12,16); line(12,7,12,7.5); break
+            case "speed": line(6,10,12,16,18,10); break
             case "refresh":
                 c.beginPath(); c.arc(12,12,8,-1.7,3.4); c.stroke()
                 line(4,4,4,10,10,10); break
             case "update": line(12,3,12,15); line(7,10,12,15,17,10); line(4,15,4,20,20,20,20,15); break
-            case "search": circle(10,10,7); line(15,15,21,21); break
+            case "search":
+            case "loupe":
+                circle(10,10,7); line(15,15,21,21)
+                if(name==="loupe"){ line(7,10,13,10); line(10,7,10,13) }
+                break
             case "folder":
                 line(3,19,3,5,10,5,12,8,20,8,20,11)
                 line(3,19,6,11,22,11,19,19,3,19); break

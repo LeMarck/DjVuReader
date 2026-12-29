@@ -2,6 +2,9 @@
 #include <QSqlQuery>
 #include <QSqlError>
 #include <QtConcurrent>
+#include <QGuiApplication>
+#include <QStyleHints>
+#include <QNativeGestureEvent>
 
 static QString displayKey(const QString &path){
     return "display/"+QCryptographicHash::hash(path.toUtf8(),QCryptographicHash::Sha256).toHex();
@@ -18,9 +21,16 @@ Reader::Reader(QString folder, Pages *pages)
       db(QSqlDatabase::addDatabase("QSQLITE", QUuid::createUuid().toString())),
       settings(root+"/session.ini",QSettings::IniFormat) {
     QDir().mkpath(root);
-    const int legacy=settings.value("dark",false).toBool()?1:0;
-    theme=qBound(0,settings.value("theme",legacy).toInt(),2);
+    // 0 and 1 retain explicit choices. The former sepia slot now follows the OS.
     db.setDatabaseName(root+"/books.sqlite");
+    // Older versions never wrote the default Light setting.
+    const int legacy=settings.contains("dark") ? int(settings.value("dark").toBool())
+                                               : (QFileInfo::exists(db.databaseName()) ? 0 : 2);
+    if(qobject_cast<QGuiApplication*>(QCoreApplication::instance()))
+        connect(QGuiApplication::styleHints(),&QStyleHints::colorSchemeChanged,
+                this,&Reader::systemDarkChanged);
+    theme=qBound(0,settings.value("theme",legacy).toInt(),2);
+    if(!settings.contains("theme")) settings.setValue("theme",theme);
     if(!db.open()) error=db.lastError().text();
     else {
         QSqlQuery create(db);
@@ -35,6 +45,35 @@ Reader::~Reader(){
     db={};
     QSqlDatabase::removeDatabase(name);
 }
+bool Reader::systemDark() const {
+    return qobject_cast<QGuiApplication*>(QCoreApplication::instance()) &&
+           QGuiApplication::styleHints()->colorScheme()==Qt::ColorScheme::Dark;
+}
+
+void Reader::watchGestures(QObject *window){
+    if(window) window->installEventFilter(this);
+}
+
+bool Reader::eventFilter(QObject *,QEvent *event){
+    if(event->type()==QEvent::NativeGesture){
+        const auto gesture=static_cast<QNativeGestureEvent *>(event);
+        if(gesture->gestureType()==Qt::SmartZoomNativeGesture)
+            emit smartZoom(gesture->position());
+    }
+    return false;
+}
+
+void Reader::inspect(int page){
+    auto doc=current.lock();
+    if(!doc || page<0 || page>=doc->scans.size()) return;
+    auto watcher=new QFutureWatcher<QVariantMap>(this);
+    connect(watcher,&QFutureWatcherBase::finished,this,[this,watcher,doc,page]{
+        watcher->deleteLater();
+        if(current.lock()==doc) emit inspected(page,watcher->result());
+    });
+    watcher->setFuture(QtConcurrent::run([doc,page]{return doc->properties(page);}));
+}
+
 void Reader::setTheme(int value){
     if(value<0 || value>2 || theme==value) return;
     theme=value;
@@ -93,6 +132,7 @@ void Reader::open(QUrl url){
                     doc->serial=++serial;
                     book["serial"]=serial;
                     book["display"]=settings.value(displayKey(doc->path)).toMap();
+                    current=doc;
                     provider->setDocument(doc);
                     settings.setValue("last",doc->path);
                     break;
@@ -110,7 +150,7 @@ void Reader::save(int page,double fraction,double zoom,double horizontal){
     q.prepare("UPDATE books SET page=?,fraction=?,zoom=?,horizontal=? WHERE path=?");
     q.addBindValue(page);
     q.addBindValue(qBound(0.,fraction,1.));
-    q.addBindValue(qBound(1.,zoom,4.));
+    q.addBindValue(qBound(.5,zoom,4.));
     q.addBindValue(qBound(0.,horizontal,1.));
     q.addBindValue(book["path"]);
     if(!q.exec()) qWarning()<<q.lastError();
@@ -118,6 +158,7 @@ void Reader::save(int page,double fraction,double zoom,double horizontal){
 void Reader::back(){
     settings.remove("last");
     settings.sync();
+    current.reset();
     book.clear();
     provider->setDocument({});
     emit changed();

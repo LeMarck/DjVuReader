@@ -8,11 +8,44 @@ class Tests : public QObject {
     QUrl book=QUrl::fromLocalFile(QFINDTESTDATA("book.djvu"));
     QUrl single=QUrl::fromLocalFile(QFINDTESTDATA("single.djvu"));
 private slots:
+    void properties(){
+        QFile source(single.toLocalFile());
+        QVERIFY(source.open(QIODevice::ReadOnly));
+        QByteArray data=source.readAll();
+        // Append uncompressed metadata and a four-byte text layer to the tiny fixture.
+        QDataStream out(&data,QIODevice::Append);
+        auto chunk=[&](QByteArray id,QByteArray payload){
+            out.writeRawData(id.constData(),4);
+            out << quint32(payload.size());
+            out.writeRawData(payload.constData(),payload.size());
+            if(payload.size()%2) out << quint8(0);
+        };
+        chunk("ANTa",R"((metadata (Title "Example")))");
+        chunk("TXTa",QByteArray::fromHex("000004")+"Book");
+        QDataStream header(&data,QIODevice::ReadWrite);
+        QVERIFY(header.device()->seek(8));
+        header << quint32(data.size()-12);
+        QTemporaryDir dir;
+        QFile file(dir.filePath("text.djvu"));
+        QVERIFY(file.open(QIODevice::WriteOnly));
+        QCOMPARE(file.write(data),data.size());
+        file.close();
+        auto doc=Document::open(QUrl::fromLocalFile(file.fileName()));
+        QVERIFY2(doc->error.isEmpty(),qPrintable(doc->error));
+        auto details=doc->properties(0);
+        QCOMPARE(details["fields"].toMap()["Title"].toString(),QStringLiteral("Example"));
+        QCOMPARE(details["text"].toString(),QStringLiteral("Есть"));
+    }
     void decode(){
         auto b=Document::open(book);
         QVERIFY2(b->error.isEmpty(),qPrintable(b->error));
         QCOMPARE(b->ratios.size(),3);
         QCOMPARE(b->outline.size(),3);
+        auto details=b->properties(0);
+        QVERIFY(details["width"].toInt()>0 && details["dpi"].toInt()>0);
+        QCOMPARE(details["height"].toInt()*2,details["width"].toInt()*3);
+        QCOMPARE(details["text"].toString(),QStringLiteral("Нет"));
+        QVERIFY(b->properties(3).isEmpty());
         for(int i=0;i<3;i++) QCOMPARE(b->outline[i].toMap()["page"].toInt(),i);
         QCOMPARE(b->outline[1].toMap()["depth"].toInt(),1);
         auto first=b->render(0,100);
@@ -39,15 +72,29 @@ private slots:
         QVERIFY(p.requestImage("9/0",nullptr,{100,0}).isNull());
         QVERIFY(!image("0/1/0").isNull());
         auto night=image("0/0/1");
-        auto sepia=image("0/0/2");
         auto lighter=image("0/0/0/30/0");
         QVERIFY(lighter!=normal);
         QVERIFY(image("0/0/0/0/-50")!=normal);
         for(int y=0;y<normal.height();++y){
-            auto c=sepia.pixel(50,y);
-            QVERIFY(qRed(c)>qGreen(c) && qGreen(c)>qBlue(c));
             QCOMPARE(qRed(normal.pixel(50,y))+qRed(night.pixel(50,y)),255);
         }
+    }
+    void migration(){
+        Pages p;
+        for(int old:{-1,0,1,2}){
+            QTemporaryDir dir;
+            if(old>=0) QSettings(dir.filePath("session.ini"),QSettings::IniFormat).setValue("theme",old);
+            for(int launch=0;launch<2;++launch){
+                Reader r(dir.path(),&p);
+                QCOMPARE(r.theme,old<0 ? 2 : old);
+            }
+        }
+        QTemporaryDir existing;
+        QFile db(existing.filePath("books.sqlite"));
+        QVERIFY(db.open(QIODevice::WriteOnly));
+        db.close();
+        Reader upgraded(existing.path(),&p);
+        QCOMPARE(upgraded.theme,0);
     }
     void theme(){
         QTemporaryDir dir;
@@ -75,7 +122,7 @@ private slots:
             QCOMPARE(r.book["total"].toInt(),3);
             QVERIFY(r.book["display"].toMap().isEmpty());
             r.saveDisplay({{"mode",2},{"trim",true}});
-            r.save(1,.375,2,.25);
+            r.save(1,.375,.5,.25);
         }
         {
             Reader r(dir.path(),&p);
@@ -83,7 +130,7 @@ private slots:
             QTRY_VERIFY(!r.busy);
             QCOMPARE(r.book["page"].toInt(),1);
             QCOMPARE(r.book["fraction"].toDouble(),.375);
-            QCOMPARE(r.book["zoom"].toDouble(),2.);
+            QCOMPARE(r.book["zoom"].toDouble(),.5);
             QCOMPARE(r.book["display"].toMap()["mode"].toInt(),2);
             QVERIFY(r.book["display"].toMap()["trim"].toBool());
             QCOMPARE(r.book["horizontal"].toDouble(),.25);

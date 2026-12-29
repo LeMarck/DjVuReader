@@ -9,6 +9,8 @@ struct Document {
     QString path, title, error;
     QVariantList ratios, outline;
     QImage cover;
+    QVariantList scans;
+    QVariantMap properties(int page);
     int serial=0;
     static std::shared_ptr<Document> open(QUrl url);
     QImage render(int page, int width);
@@ -33,6 +35,7 @@ class Reader : public QObject {
     Q_PROPERTY(QVariantMap book MEMBER book NOTIFY changed)
     Q_PROPERTY(bool busy MEMBER busy NOTIFY changed)
     Q_PROPERTY(QString error MEMBER error NOTIFY changed)
+    Q_PROPERTY(bool systemDark READ systemDark NOTIFY systemDarkChanged)
     Q_PROPERTY(int theme MEMBER theme WRITE setTheme NOTIFY themeChanged)
 public:
     Reader(QString folder, Pages *pages);
@@ -41,7 +44,11 @@ public:
     QVariantMap book;
     QString error;
     bool busy=false;
-    int theme=0;
+    int theme=2;
+    bool systemDark() const;
+    Q_INVOKABLE void inspect(int page);
+    Q_INVOKABLE void watchGestures(QObject *window);
+    bool eventFilter(QObject *,QEvent *) override;
     void setTheme(int value);
     Q_INVOKABLE void resume();
     Q_INVOKABLE void open(QUrl url);
@@ -52,7 +59,11 @@ public:
 signals:
     void changed();
     void themeChanged();
+    void systemDarkChanged();
+    void smartZoom(QPointF position);
+    void inspected(int page,QVariantMap details);
 private:
+    std::weak_ptr<Document> current;
     QString root;
     Pages *provider;
     QSqlDatabase db;

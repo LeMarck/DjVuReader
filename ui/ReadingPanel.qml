@@ -16,6 +16,21 @@ Drawer {
     palette.highlight: win.green
     palette.button: win.tint
 
+    component Toggle: Switch {
+        id: toggle
+        font.pixelSize: 13
+        indicator: Rectangle {
+            implicitWidth: 36; implicitHeight: 21; radius: 11
+            x: toggle.leftPadding; y: (toggle.height-height)/2
+            color: toggle.checked?win.green:win.line
+            Rectangle {
+                width: 17; height: 17; radius: 9; y: 2; color: "white"
+                x: 2+15*toggle.visualPosition
+                Behavior on x { NumberAnimation { duration: 100 } }
+            }
+        }
+        Layout.fillWidth: true
+    }
     component Caption: Text {
         color: win.muted
         font.pixelSize: 14
@@ -109,21 +124,9 @@ Drawer {
                 onChosen: i => viewer.configure(i,viewer.turns,1)
             }
             RowLayout {
-                Switch {
-                    id: trimToggle
+                Toggle {
+                    objectName: "trimToggle"
                     text: "Убрать поля"; checked: viewer.trim
-                    font.pixelSize: 13
-                    indicator: Rectangle {
-                        implicitWidth: 36; implicitHeight: 21; radius: 11
-                        x: trimToggle.leftPadding; y: (trimToggle.height-height)/2
-                        color: trimToggle.checked?win.green:win.line
-                        Rectangle {
-                            width: 17; height: 17; radius: 9; y: 2; color: "white"
-                            x: 2+15*trimToggle.visualPosition
-                            Behavior on x { NumberAnimation { duration: 100 } }
-                        }
-                    }
-                    Layout.fillWidth: true
                     onToggled: viewer.trim=checked
                 }
                 ActionButton { glyph: "left"; hint: "Влево на 90°"; onClicked: viewer.configure(viewer.mode,viewer.turns-1,viewer.zoom) }
@@ -132,27 +135,12 @@ Drawer {
             }
             Caption { text: "Тема приложения" }
             Choices {
-                labels: ["Светлая","Ночь","Сепия"]
-                current: viewer.tone
+                labels: win.themes
+                current: win.reader.theme
                 onChosen: i => win.reader.theme=i
             }
             Adjustment { label: "Яркость"; amount: viewer.brightness; low: -50; high: 50; onEdited: n => viewer.brightness=n }
             Adjustment { label: "Контраст"; amount: viewer.contrast; low: -75; high: 100; onEdited: n => viewer.contrast=n }
-            Adjustment { label: "Скорость прокрутки"; amount: viewer.speed; low: 10; high: 160; unit: "пкс/с"; onEdited: n => viewer.speed=n }
-            RowLayout {
-                ActionButton {
-                    glyph: viewer.playing?"pause":"play"
-                    text: viewer.playing?"Пауза":"Автопрокрутка"
-                    Layout.fillWidth: true; primary: true
-                    onClicked: { viewer.loupe=false; viewer.playing=!viewer.playing; panel.close() }
-                }
-                ActionButton {
-                    glyph: "search"
-                    text: viewer.loupe?"Без лупы":"Лупа ×2"
-                    Layout.fillWidth: true
-                    onClicked: { viewer.playing=false; viewer.loupe=!viewer.loupe; panel.close() }
-                }
-            }
             ActionButton {
                 Layout.fillWidth: true; Layout.bottomMargin: 12
                 text: "Сбросить настройки книги"

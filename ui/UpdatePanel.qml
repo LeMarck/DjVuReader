@@ -105,7 +105,7 @@ Popup {
                 implicitWidth: 42; implicitHeight: 24; radius: 12
                 x: startup.width-width
                 y: (startup.height-height)/2
-                color: startup.checked ? (win.sepia?win.green:"#087968") : win.night?"#566568":"#b3c0c3"
+                color: startup.checked ? ("#087968") : win.night?"#566568":"#b3c0c3"
                 border.color: startup.visualFocus ? win.ink : "transparent"
                 border.width: 2
                 Behavior on color { ColorAnimation { duration: 120 } }

@@ -1,4 +1,5 @@
 #include "reader.h"
+#include <cstdlib>
 #include <libdjvu/ddjvuapi.h>
 #include <libdjvu/miniexp.h>
 
@@ -60,6 +61,7 @@ std::shared_ptr<Document> Document::open(QUrl url){
         ddjvu_status_t status;
         while((status=ddjvu_document_get_pageinfo(doc,i,&info))<DDJVU_JOB_OK) d.drain();
         if(status!=DDJVU_JOB_OK || info.width<=0 || info.height<=0) return b;
+        b->scans.append(QVariantMap{{"width",info.width},{"height",info.height},{"dpi",info.dpi}});
         b->ratios.append(qBound(.05,double(info.height)/info.width,20.));
     }
     miniexp_t toc;
@@ -78,6 +80,35 @@ std::shared_ptr<Document> Document::open(QUrl url){
     b->cover=b->render(0,128);
     if(!b->cover.isNull()) b->error.clear();
     return b;
+}
+
+QVariantMap Document::properties(int page){
+    if(page<0 || page>=scans.size()) return {};
+    QMutexLocker lock(&data->mutex);
+    auto doc=data->doc;
+    auto result=scans.at(page).toMap();
+    result["size"]=QLocale().formattedDataSize(QFileInfo(path).size());
+    QVariantMap fields;
+    auto collect=[&](miniexp_t anno){
+        if(!miniexp_consp(anno)) return;
+        auto keys=ddjvu_anno_get_metadata_keys(anno);
+        for(auto key=keys;key && *key;++key){
+            auto value=ddjvu_anno_get_metadata(anno,*key);
+            if(value) fields[QString::fromUtf8(miniexp_to_name(*key))]=QString::fromUtf8(value);
+        }
+        std::free(keys);
+        ddjvu_miniexp_release(doc,anno);
+    };
+    miniexp_t expr;
+    while((expr=ddjvu_document_get_anno(doc,1))==miniexp_dummy) data->drain();
+    collect(expr);
+    while((expr=ddjvu_document_get_pageanno(doc,page))==miniexp_dummy) data->drain();
+    collect(expr);
+    result["fields"]=fields;
+    while((expr=ddjvu_document_get_pagetext(doc,page,"page"))==miniexp_dummy) data->drain();
+    result["text"]=miniexp_consp(expr) ? "Есть" : expr==miniexp_nil ? "Нет" : "Неизвестно";
+    if(miniexp_consp(expr)) ddjvu_miniexp_release(doc,expr);
+    return result;
 }
 
 QImage Document::render(int index,int width){
@@ -131,12 +162,6 @@ static void tone(QImage &image,int mode,int brightness,int contrast){
         auto p=image.scanLine(y);
         for(int x=0;x<image.width();++x,p+=3){
             for(int c=0;c<3;++c) p[c]=levels[mode==1?255-p[c]:p[c]];
-            if(mode==2){
-                int gray=qGray(p[0],p[1],p[2]);
-                p[0]=35+gray*215/255;
-                p[1]=25+gray*207/255;
-                p[2]=16+gray*181/255;
-            }
         }
     }
 }

@@ -43,7 +43,7 @@ Button {
     }
     background: Rectangle {
         radius: 9
-        color: control.primary ? win.sepia ? win.green : (control.hovered?"#06675b":"#087968") :
+        color: control.primary ? (control.hovered?"#06675b":"#087968") :
                control.secondary ? (control.hovered || control.down ? win.line : win.soft) :
                control.selected ? win.paper : control.hovered || control.down ? win.soft : "transparent"
         border.color: control.visualFocus ? win.green : control.selected ? win.line : "transparent"

@@ -28,26 +28,26 @@ Read offline with no ads or sign-up. The app interface is in Russian.
 - **Library.** Search recent books by title and see covers and reading progress at a glance.
 - **Reading modes.** Scroll continuously, turn individual pages or view two-page spreads. Go full screen or set your own auto-scroll speed.
 - **Scans.** Rotate the book, trim light margins and adjust brightness and contrast. Use the 2× magnifier to inspect fine print.
-- **Themes.** Choose Light, Night or Sepia. Your choice applies throughout the app and persists across sessions.
+- **Themes.** Choose System, Light or Dark. System follows the OS appearance while the app is running and replaces the previous Sepia setting.
 
 ## Screenshots
 
-| Library | Night theme |
+| Library | Dark theme |
 | --- | --- |
-| [![Library](docs/screenshots/library.png)](docs/screenshots/library.png) | [![Night theme](docs/screenshots/dark.png)](docs/screenshots/dark.png) |
-| **Reading view** | **Sepia** |
-| [![Reading view](docs/screenshots/reading.png)](docs/screenshots/reading.png) | [![Sepia](docs/screenshots/sepia.png)](docs/screenshots/sepia.png) |
+| [![Library](docs/screenshots/library.png)](docs/screenshots/library.png) | [![Dark theme](docs/screenshots/dark.png)](docs/screenshots/dark.png) |
+| **Reading view** | **Document properties** |
+| [![Reading view](docs/screenshots/reading.png)](docs/screenshots/reading.png) | [![Document properties](docs/screenshots/properties.png)](docs/screenshots/properties.png) |
 | **Reading settings** | **Updates** |
 | [![Reading settings](docs/screenshots/settings.png)](docs/screenshots/settings.png) | [![Updates](docs/screenshots/updates.png)](docs/screenshots/updates.png) |
 
 ## Installation
 
-| Platform | Download 1.1.3 | First launch |
+| Platform | Download 1.1.4 | First launch |
 | --- | --- | --- |
-| macOS 14.4+ · Apple Silicon | [DMG](https://github.com/LeMarck/DjVuReader/releases/download/v1.1.3/DjVuReader-1.1.3-macOS-arm64.dmg) | Drag the app to Applications and open it there. |
-| Windows x64 | [Installer](https://github.com/LeMarck/DjVuReader/releases/download/v1.1.3/DjVuReader-1.1.3-Windows-x64-Setup.exe) · [Portable ZIP](https://github.com/LeMarck/DjVuReader/releases/download/v1.1.3/DjVuReader-1.1.3-Windows-x64.zip) | Run the installer or extract the entire ZIP into its own folder and open `DjVuReader.exe`. |
-| Linux x86-64 | [AppImage](https://github.com/LeMarck/DjVuReader/releases/download/v1.1.3/DjVuReader-1.1.3-x86_64.AppImage) | Make the file executable. Requires glibc 2.39+ and X11 or XWayland. |
-| Debian 13 amd64 | [DEB](https://github.com/LeMarck/DjVuReader/releases/download/v1.1.3/djvureader_1.1.3-1_amd64.deb) | Use APT to install the package and its dependencies. |
+| macOS 14.4+ · Apple Silicon | [DMG](https://github.com/LeMarck/DjVuReader/releases/download/v1.1.4/DjVuReader-1.1.4-macOS-arm64.dmg) | Drag the app to Applications and open it there. |
+| Windows x64 | [Installer](https://github.com/LeMarck/DjVuReader/releases/download/v1.1.4/DjVuReader-1.1.4-Windows-x64-Setup.exe) · [Portable ZIP](https://github.com/LeMarck/DjVuReader/releases/download/v1.1.4/DjVuReader-1.1.4-Windows-x64.zip) | Run the installer or extract the entire ZIP into its own folder and open `DjVuReader.exe`. |
+| Linux x86-64 | [AppImage](https://github.com/LeMarck/DjVuReader/releases/download/v1.1.4/DjVuReader-1.1.4-x86_64.AppImage) | Make the file executable. Requires glibc 2.39+ and X11 or XWayland. |
+| Debian 13 amd64 | [DEB](https://github.com/LeMarck/DjVuReader/releases/download/v1.1.4/djvureader_1.1.4-1_amd64.deb) | Use APT to install the package and its dependencies. |
 
 The Windows installer is unsigned. The macOS app is signed ad hoc and lacks Apple notarization. If your system warns you, [verify the checksum and package provenance](CODE_SIGNING.md). Stop if they do not match. Keep system protections enabled. On macOS, see [Apple’s instructions](https://support.apple.com/102445).
 
@@ -57,14 +57,14 @@ The Windows installer is unsigned. The macOS app is signed ad hoc and lacks Appl
 **AppImage**
 
 ```sh
-chmod +x DjVuReader-1.1.3-x86_64.AppImage
-./DjVuReader-1.1.3-x86_64.AppImage
+chmod +x DjVuReader-1.1.4-x86_64.AppImage
+./DjVuReader-1.1.4-x86_64.AppImage
 ```
 
 **Debian 13**
 
 ```sh
-sudo apt install ./djvureader_1.1.3-1_amd64.deb
+sudo apt install ./djvureader_1.1.4-1_amd64.deb
 ```
 
 </details>
@@ -75,19 +75,25 @@ Click the down arrow next to the library theme button to [check for updates](doc
 
 Choose **Скачать и установить** (download and install) or **Позже** (later). Close other copies first. The reader downloads the package into a temporary directory, checks its size and SHA-256 against GitHub release metadata, installs it and restarts. You can cancel during the download. Approve system prompts if required.
 
-The updater replaces a writable macOS app from its DMG, runs the Windows installer or extracts the portable ZIP with system tar.exe, replaces a writable AppImage, or uses APT and polkit on Debian 13. Keep portable installations in a dedicated directory. Use **Скачать в браузере** for manual installation. If automatic installation is unavailable or fails, use the package or release page link. See [package verification](CODE_SIGNING.md). Install 1.1.3 manually when upgrading from 1.1.2 or earlier.
+The updater replaces a writable macOS app from its DMG, runs the Windows installer or extracts the portable ZIP with system tar.exe, replaces a writable AppImage, or uses APT and polkit on Debian 13. Keep portable installations in a dedicated directory. Use **Скачать в браузере** for manual installation. If automatic installation is unavailable or fails, use the package or release page link. See [package verification](CODE_SIGNING.md). Install the latest release manually when upgrading from 1.1.2 or earlier.
 
 ## Quick start
 
 1. Click **Открыть файл** (Open) or drag a file into the library. You can also pass a file path as the first command-line argument.
-2. Scroll continuously, enter a page number at the bottom, or drag the slider. The **Содержание** button opens the outline when the document contains recognized internal page links.
+2. Click **Навигация** (Navigation) beside the progress bar to open the outline. If there is no outline, the page number field is selected. Enter a number or drag the slider to jump to a page.
 3. **Close the window while reading** to reopen the same book next time. Click **←** before closing to start in the library instead.
 
 Select a recent book to resume reading. **×** removes its history entry and leaves the original file on disk. Search recent titles with `Ctrl+F` or `⌘F` on Mac.
 
 Open **Настройки чтения** (Reading settings) to choose a mode and adjust the image. Page settings and scrolling speed are saved per book. The magnifier and auto-scroll start disabled. Removing a book from history clears its settings.
 
+The top toolbar includes the magnifier and auto-scroll. Click the arrow beside Play to change the speed. Click the ⓘ icon next to the file name to open document properties.
+
+Click the page once to hide or restore the toolbars. While they are hidden, move the pointer to the top or bottom edge to briefly reveal the corresponding toolbar. In multi-page documents, a thin progress bar appears automatically when the bottom toolbar is hidden.
+
 ## Controls
+
+Use `⌘` instead of `Ctrl` for keyboard shortcuts on macOS.
 
 | Action | Key or gesture |
 | --- | --- |
@@ -96,12 +102,16 @@ Open **Настройки чтения** (Reading settings) to choose a mode and
 | Scroll by almost one screen | `Page Up`, `Page Down` or `Space` to scroll down |
 | Go to the first or last page | `Home` or `End` |
 | Jump to a page | Type a page number and press `Enter` |
-| Zoom from 100% to 400% | **−** and **+**, pinch, or `Ctrl` + mouse wheel on Windows and Linux |
-| Fit width or page | Click the zoom percentage at the top |
-| Dismiss a panel, stop a tool, leave full screen or return to the library | `Esc` |
+| Zoom from 50% to 400% | **−** and **+**, pinch, or `Ctrl` + mouse wheel on Windows and Linux |
+| Zoom in, zoom out or reset to 100% | `Ctrl++`, `Ctrl+-`, `Ctrl+0` |
+| Fit width or whole page | `Ctrl+1` or `Ctrl+2` |
+| Fit width and return to the previous view | Double-click or use Smart Zoom on a supported trackpad |
+| Toggle toolbars or show them with keyboard focus | `F8` or `F6` |
+| View file size, metadata, scan resolution and text layer status for the current page | `Ctrl+I` |
+| Dismiss a panel, stop a tool, restore toolbars, leave full screen or return to the library | `Esc` |
 | Search the library | `Ctrl+F` or `⌘F` on macOS |
 | Turn pages | `←` or `→`. In single-page and spread modes, swipe horizontally at 100% zoom |
-| Toggle full screen | `F11`. Click the page to reveal the controls |
+| Toggle full screen | `F11`. Entering full screen hides both toolbars |
 
 ## Privacy and security
 
@@ -111,7 +121,7 @@ Books stay on your device. The app stores history in `books.sqlite` and session 
 
 ## Roadmap and feedback
 
-Plans include refining the reading controls, adding text search and improving navigation. Later priorities include bookmarks, annotations and offline text recognition.
+Plans include adding image controls, English localization, text search and improving navigation. Later priorities include bookmarks, annotations and offline text recognition.
 
 [Changelog](CHANGELOG.md) · [Suggest a feature or report a bug](https://github.com/LeMarck/DjVuReader/issues)
 
