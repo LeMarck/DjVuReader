@@ -4,6 +4,7 @@ import QtQuick.Dialogs
 
 ApplicationWindow {
     id: win
+    readonly property Viewer activeViewer: view.item as Viewer
     required property var reader
     required property var updates
     readonly property bool updatePanelVisible: updatePanel.visible
@@ -12,7 +13,7 @@ ApplicationWindow {
     Timer {
         interval: 0
         running: win.pendingOffer && !win.reader.busy && !picker.visible
-                 && (!win.reading || (view.item && view.item.ready))
+                 && (!win.reading || (win.activeViewer && win.activeViewer.ready))
         onTriggered: {
             win.pendingOffer=false
             if(!win.manualCheck && win.updates.version) updatePanel.open()
@@ -27,7 +28,7 @@ ApplicationWindow {
     UpdatePanel { id: updatePanel }
     Connections {
         target: win.updates
-        function onChanged(){ if(win.updates.installing && view.item) view.item.persist() }
+        function onChanged(){ if(win.updates.installing && win.activeViewer) win.activeViewer.persist() }
         function onAvailable(){
             // A user who closed a pending manual check has already dismissed it.
             if(!win.manualCheck && !updatePanel.visible) win.pendingOffer=true
@@ -80,25 +81,25 @@ ApplicationWindow {
     Shortcut { sequence: Qt.platform.os==="osx" ? "Meta+Ctrl+F" : "F11"; enabled: (win.reading || Qt.platform.os==="osx") && !updatePanel.visible; onActivated: win.toggleFull() }
     function leave(){
         if(visibility===Window.FullScreen) toggleFull()
-        if(view.item) view.item.persist()
+        if(win.activeViewer) win.activeViewer.persist()
         reader.back()
     }
     Shortcut { sequences: [ StandardKey.Open ]; enabled: !win.reading && !win.reader.busy && !updatePanel.visible; onActivated: win.choose() }
-    Shortcut { sequence: "Escape"; enabled: win.reading && !updatePanel.visible; onActivated: view.item.goBack() }
-    Shortcut { sequence: "Back"; enabled: win.reading && !updatePanel.visible; onActivated: view.item.goBack() }
+    Shortcut { sequence: "Escape"; enabled: win.reading && !updatePanel.visible; onActivated: win.activeViewer.goBack() }
+    Shortcut { sequence: "Back"; enabled: win.reading && !updatePanel.visible; onActivated: win.activeViewer.goBack() }
     onClosing: close => {
         if(updates.transferring){
             close.accepted=false
             return
         }
-        if(view.item){
-            view.item.playing=false
-            view.item.persist()
+        if(win.activeViewer){
+            win.activeViewer.playing=false
+            win.activeViewer.persist()
         }
     }
     Connections {
         target: Qt.application
-        function onStateChanged(){ if(view.item) view.item.persist() }
+        function onStateChanged(){ if(win.activeViewer) win.activeViewer.persist() }
     }
     Loader { anchors.fill: parent; active: !win.reading; sourceComponent: Library {} }
     Loader { id: view; anchors.fill: parent; active: win.reading; sourceComponent: Viewer {} }

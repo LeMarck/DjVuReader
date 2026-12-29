@@ -15,7 +15,7 @@ struct Release {
     Package packageType = Package::Other;
     QByteArray digest;
     qint64 size = 0;
-    bool verifiable() const { return digest.size()==32 && size>0 && size<=512*1024*1024; }
+    bool verifiable() const { return digest.size()==32 && size>0 && size<=512LL*1024*1024; }
     static Package package();
     static Release parse(const QByteArray &data, const QString &installed, Package package);
 };

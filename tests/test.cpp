@@ -14,7 +14,7 @@ private slots:
         QByteArray data=source.readAll();
         // Append uncompressed metadata and a four-byte text layer to the tiny fixture.
         QDataStream out(&data,QIODevice::Append);
-        auto chunk=[&](QByteArray id,QByteArray payload){
+        auto chunk=[&](const QByteArray &id,const QByteArray &payload){
             out.writeRawData(id.constData(),4);
             out << quint32(payload.size());
             out.writeRawData(payload.constData(),payload.size());
@@ -58,7 +58,7 @@ private slots:
         Pages p;
         auto doc=Document::open(book);
         p.setDocument(doc);
-        auto image=[&](QString options){
+        auto image=[&](const QString &options){
             return p.requestImage("0/0/"+options,nullptr,{100,0});
         };
         auto normal=image("0/0/0");

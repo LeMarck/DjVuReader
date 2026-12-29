@@ -94,7 +94,7 @@ private slots:
         QCOMPARE(engine.rootObjects().size(),1);
         auto window=qobject_cast<QQuickWindow*>(engine.rootObjects().first());
         QVERIFY(window);
-        auto capture=[&](QString name){
+        auto capture=[&](const QString &name){
             QTest::qWait(350);
             if(qEnvironmentVariableIsSet("READER_SCREENSHOTS"))
                 window->grabWindow().save(name+".png");
@@ -180,7 +180,7 @@ private slots:
         QMimeData mime;
         mime.setUrls({QUrl::fromLocalFile(path)});
 #if QT_VERSION >= QT_VERSION_CHECK(6,12,0)
-        QPointF point(window->width()/2,140);
+        QPointF point(window->width()/2.0,140);
 #else
         QPoint point(window->width()/2,140);
 #endif
@@ -337,7 +337,7 @@ private slots:
         auto value=[&]{ return bar->property("value").toReal(); };
         for(int theme:{0,1}){
             reader.setTheme(theme);
-            auto stage=[&](QString phase,int received,double target){
+            auto stage=[&](const QString &phase,int received,double target){
                 preview.current=phase;
                 preview.received=received;
                 emit preview.previewChanged();
@@ -420,7 +420,7 @@ private slots:
         hints->unsetColorScheme();
 #endif
         QCOMPARE(v->property("tone").toInt(),int(reader.systemDark()));
-        auto click=[&](QString name){
+        auto click=[&](const QString &name){
             auto button=visualChild(window->contentItem(),name);
             QVERIFY(button && button->isVisible());
             QTest::mouseClick(window,Qt::LeftButton,{},button->mapToScene({12,15}).toPoint());

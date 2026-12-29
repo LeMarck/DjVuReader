@@ -32,13 +32,13 @@ int main(int argc,char **argv){
     app.setWindowIcon(QIcon(":/icons/DjVuReader.png"));
 #endif
     QQuickStyle::setStyle("Basic");
-    auto pages=new Pages;
     std::unique_ptr<QTemporaryDir> temporary;
     if(preflight){
         temporary=std::make_unique<QTemporaryDir>();
         if(!temporary->isValid()) return 1;
     }
     const auto folder=temporary ? temporary->path() : QStandardPaths::writableLocation(QStandardPaths::AppDataLocation);
+    auto pages=new Pages;
     Reader reader(folder,pages);
     Updates updates(folder);
     QQmlApplicationEngine engine;

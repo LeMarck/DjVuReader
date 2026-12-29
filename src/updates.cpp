@@ -110,7 +110,7 @@ void Updates::check(){
     auto reply = manager->get(request);
     QTimer::singleShot(15000,reply,[reply]{ if(reply->isRunning()) reply->abort(); });
     // Bound the buffered JSON, including when there is no Content-Length.
-    constexpr qint64 limit = 2*1024*1024;
+    constexpr qint64 limit = 2LL*1024*1024;
     reply->setReadBufferSize(limit+1);
     connect(reply,&QNetworkReply::readyRead,reply,[reply]{
         if(reply->bytesAvailable()>limit) reply->abort();

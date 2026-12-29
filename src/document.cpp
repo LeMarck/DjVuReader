@@ -37,7 +37,7 @@ static void walk(miniexp_t items, const QHash<QString,int> &ids, Document &book,
     }
 }
 
-std::shared_ptr<Document> Document::open(QUrl url){
+std::shared_ptr<Document> Document::open(const QUrl &url){
     auto b=std::make_shared<Document>();
     b->error="Файл недоступен. Выберите его заново.";
     QString path=url.toLocalFile();
@@ -96,7 +96,7 @@ QVariantMap Document::properties(int page){
             auto value=ddjvu_anno_get_metadata(anno,*key);
             if(value) fields[QString::fromUtf8(miniexp_to_name(*key))]=QString::fromUtf8(value);
         }
-        std::free(keys);
+        std::free(static_cast<void *>(keys));
         ddjvu_miniexp_release(doc,anno);
     };
     miniexp_t expr;
@@ -140,7 +140,7 @@ static QImage trimPaper(const QImage &image){
     for(int y=0;y<h;++y){
         auto row=image.constScanLine(y);
         for(int x=0;x<w;++x){
-            auto p=row+3*x;
+            auto p=row+qsizetype(3)*x;
             if(qGray(p[0],p[1],p[2])>=220) continue;
             left=qMin(left,x); right=qMax(right,x);
             top=qMin(top,y); bottom=y;

@@ -65,7 +65,7 @@ private slots:
             {Package::AppImage,"DjVuReader-1.10.0-x86_64.AppImage"},
             {Package::Debian,"djvureader_1.10.0-1_amd64.deb"}};
         for(auto it=expected.begin();it!=expected.end();++it){
-            auto parse=[&](QByteArray data){return Release::parse(data,"1.1.3",it.key());};
+            auto parse=[&](const QByteArray &data){return Release::parse(data,"1.1.3",it.key());};
             QCOMPARE(parse(response(it.value())).download.fileName(),it.value());
             QVERIFY(parse(response(it.value())).verifiable());
             QVERIFY(!parse(response(it.value()).replace("sha256:","md5:")).verifiable());

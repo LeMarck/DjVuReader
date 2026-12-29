@@ -1,4 +1,5 @@
 #include "installer.h"
+#include <utility>
 #include <QCoreApplication>
 #include <QDir>
 #include <QNetworkAccessManager>
@@ -127,7 +128,7 @@ void Installer::fetch(QNetworkAccessManager *manager, const Release &release, co
     req.setMaximumRedirectsAllowed(4);
     req.setTransferTimeout(30000);
     reply=manager->get(req);
-    reply->setReadBufferSize(512*1024);
+    reply->setReadBufferSize(512LL*1024);
     connect(reply,&QNetworkReply::redirected,this,[this](const QUrl &to){
         if(to.scheme()=="https" && to.userInfo().isEmpty() && to.port(443)==443
            && (to.host()=="github.com" || to.host()=="release-assets.githubusercontent.com"
@@ -162,7 +163,7 @@ void Installer::fetch(QNetworkAccessManager *manager, const Release &release, co
 
 void Installer::readChunk(){
     while(reply->bytesAvailable()>0){
-        const auto data=reply->read(128*1024);
+        const auto data=reply->read(128LL*1024);
         if(data.isEmpty() || file.pos()+data.size()>info.size || file.write(data)!=data.size()){
             failed=true;
             reply->abort();
@@ -183,7 +184,9 @@ void Installer::cancel(){
 
 void awaitRestart(QLocalServer *server, LaunchResult result, int timeoutMs,
                   std::function<void(RestartResult)> resolve){
-    auto finish=[server,resolve](RestartResult outcome){
+    // libc++ owns the captured callable until Qt releases the last copy of the lambda.
+    // NOLINTNEXTLINE(clang-analyzer-cplusplus.NewDeleteLeaks)
+    auto finish=[server,resolve=std::move(resolve)](RestartResult outcome){
         if(!server->isListening()) return;
         server->close();
         resolve(outcome);

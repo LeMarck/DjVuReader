@@ -279,7 +279,7 @@ Item {
     Timer {
         interval: 16; repeat: true
         running: view.playing && !view.popupOpen && !scroll.moving
-                 && Qt.application.state===Qt.ApplicationActive
+                 && Application.state===Qt.ApplicationActive
         property real elapsed: 0
         onRunningChanged: elapsed=0
         onTriggered: view.advance(interval)
@@ -588,18 +588,19 @@ Item {
             model: view.book?view.book.outline:[]
             header: Label { text: "Содержание"; padding: 18; font.bold: true; font.pixelSize: 21; color: win.ink }
             delegate: ItemDelegate {
+                id: chapter
                 required property var modelData
                 width: ListView.view.width
                 leftPadding: 16+Math.min(5,modelData.depth)*14
                 contentItem: RowLayout {
                     Text {
                         Layout.fillWidth: true; wrapMode: Text.Wrap
-                        text: modelData.title; textFormat: Text.PlainText
+                        text: chapter.modelData.title; textFormat: Text.PlainText
                         font.pixelSize: 15; color: win.ink
                     }
-                    Text { text: modelData.page+1; color: win.green }
+                    Text { text: chapter.modelData.page+1; color: win.green }
                 }
-                background: Rectangle { color: parent.hovered||modelData.page===view.page?win.tint:win.paper }
+                background: Rectangle { color: chapter.hovered||chapter.modelData.page===view.page?win.tint:win.paper }
                 onClicked: { view.jump(modelData.page); toc.close() }
             }
         }

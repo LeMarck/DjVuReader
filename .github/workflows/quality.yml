@@ -1,0 +1,32 @@
+name: Code quality
+on:
+  pull_request:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  quality:
+    name: Code quality
+    runs-on: ubuntu-latest
+    container: debian:13
+    timeout-minutes: 20
+    steps:
+      - name: Install analysis tools and build dependencies
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends git ca-certificates curl python3-venv shellcheck \
+            clang-format-19 clang-tidy-19 build-essential cmake ninja-build libdjvulibre-dev \
+            qt6-base-dev qt6-declarative-dev qt6-declarative-dev-tools qml6-module-qtqml \
+            qml6-module-qtqml-models qml6-module-qtqml-workerscript qml6-module-qtquick \
+            qml6-module-qtquick-controls qml6-module-qtquick-dialogs qml6-module-qtquick-layouts \
+            qml6-module-qtquick-templates qml6-module-qtquick-window
+          python3 -m venv /opt/quality
+          /opt/quality/bin/pip install --only-binary=:all: ruff==0.11.12
+          curl -fsSL --retry 3 https://github.com/rhysd/actionlint/releases/download/v1.7.9/actionlint_1.7.9_linux_amd64.tar.gz -o /tmp/actionlint.tar.gz
+          echo '233b280d05e100837f4af1433c7b40a5dcb306e3aa68fb4f17f8a7f45a7df7b4  /tmp/actionlint.tar.gz' | sha256sum -c -
+          tar xzf /tmp/actionlint.tar.gz -C /opt/quality/bin actionlint
+          printf '%s\n' /opt/quality/bin /usr/lib/llvm-19/bin /usr/lib/qt6/bin >> "$GITHUB_PATH"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: python3 tools/quality.py

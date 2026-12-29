@@ -10,13 +10,13 @@ static QString displayKey(const QString &path){
     return "display/"+QCryptographicHash::hash(path.toUtf8(),QCryptographicHash::Sha256).toHex();
 }
 
-void Reader::saveDisplay(QVariantMap options){
+void Reader::saveDisplay(const QVariantMap &options){
     if(book.isEmpty()) return;
     auto key=displayKey(book["path"].toString());
     if(settings.value(key).toMap()!=options) settings.setValue(key,options);
 }
 
-Reader::Reader(QString folder, Pages *pages)
+Reader::Reader(const QString &folder, Pages *pages)
     : root(folder), provider(pages),
       db(QSqlDatabase::addDatabase("QSQLITE", QUuid::createUuid().toString())),
       settings(root+"/session.ini",QSettings::IniFormat) {
@@ -98,7 +98,7 @@ void Reader::resume(){
     auto path=settings.value("last").toString();
     if(!path.isEmpty()) open(QUrl::fromLocalFile(path));
 }
-void Reader::open(QUrl url){
+void Reader::open(const QUrl &url){
     if(busy || !book.isEmpty()) return;
     busy=true;
     error.clear();
@@ -124,7 +124,7 @@ void Reader::open(QUrl url){
             q.addBindValue(QUrl::fromLocalFile(cover).toString());
             if(!q.exec()) error=q.lastError().text();
             else {
-                for(auto row:recent()){
+                for(const auto &row:recent()){
                     if(row.toMap()["path"]!=doc->path) continue;
                     book=row.toMap();
                     book["outline"]=doc->outline;
@@ -163,7 +163,7 @@ void Reader::back(){
     provider->setDocument({});
     emit changed();
 }
-void Reader::forget(QString path){
+void Reader::forget(const QString &path){
     if(busy || !book.isEmpty()) return;
     QSqlQuery q(db);
     q.prepare("DELETE FROM books WHERE path=? RETURNING cover");
