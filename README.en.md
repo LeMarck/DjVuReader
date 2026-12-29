@@ -42,12 +42,12 @@ Read offline with no ads or sign-up. The app interface is in Russian.
 
 ## Installation
 
-| Platform | Download 1.1.5 | First launch |
+| Platform | Download 1.1.6 | First launch |
 | --- | --- | --- |
-| macOS 14.4+ · Apple Silicon | [DMG](https://github.com/LeMarck/DjVuReader/releases/download/v1.1.5/DjVuReader-1.1.5-macOS-arm64.dmg) | Drag the app to Applications and open it there. |
-| Windows x64 | [Installer](https://github.com/LeMarck/DjVuReader/releases/download/v1.1.5/DjVuReader-1.1.5-Windows-x64-Setup.exe) · [Portable ZIP](https://github.com/LeMarck/DjVuReader/releases/download/v1.1.5/DjVuReader-1.1.5-Windows-x64.zip) | Run the installer or extract the entire ZIP into its own folder and open `DjVuReader.exe`. |
-| Linux x86-64 | [AppImage](https://github.com/LeMarck/DjVuReader/releases/download/v1.1.5/DjVuReader-1.1.5-x86_64.AppImage) | Make the file executable. Requires glibc 2.39+ and X11 or XWayland. |
-| Debian 13 amd64 | [DEB](https://github.com/LeMarck/DjVuReader/releases/download/v1.1.5/djvureader_1.1.5-1_amd64.deb) | Use APT to install the package and its dependencies. |
+| macOS 14.4+ · Apple Silicon | [DMG](https://github.com/LeMarck/DjVuReader/releases/download/v1.1.6/DjVuReader-1.1.6-macOS-arm64.dmg) | Drag the app to Applications and open it there. |
+| Windows x64 | [Installer](https://github.com/LeMarck/DjVuReader/releases/download/v1.1.6/DjVuReader-1.1.6-Windows-x64-Setup.exe) · [Portable ZIP](https://github.com/LeMarck/DjVuReader/releases/download/v1.1.6/DjVuReader-1.1.6-Windows-x64.zip) | Run the installer or extract the entire ZIP into its own folder and open `DjVuReader.exe`. |
+| Linux x86-64 | [AppImage](https://github.com/LeMarck/DjVuReader/releases/download/v1.1.6/DjVuReader-1.1.6-x86_64.AppImage) | Make the file executable. Requires glibc 2.39+ and X11 or XWayland. |
+| Debian 13 amd64 | [DEB](https://github.com/LeMarck/DjVuReader/releases/download/v1.1.6/djvureader_1.1.6-1_amd64.deb) | Use APT to install the package and its dependencies. |
 
 The Windows installer is unsigned. The macOS app is signed ad hoc and lacks Apple notarization. If your system warns you, [verify the checksum and package provenance](CODE_SIGNING.md). Stop if they do not match. Keep system protections enabled. On macOS, see [Apple’s instructions](https://support.apple.com/102445).
 
@@ -57,14 +57,14 @@ The Windows installer is unsigned. The macOS app is signed ad hoc and lacks Appl
 **AppImage**
 
 ```sh
-chmod +x DjVuReader-1.1.5-x86_64.AppImage
-./DjVuReader-1.1.5-x86_64.AppImage
+chmod +x DjVuReader-1.1.6-x86_64.AppImage
+./DjVuReader-1.1.6-x86_64.AppImage
 ```
 
 **Debian 13**
 
 ```sh
-sudo apt install ./djvureader_1.1.5-1_amd64.deb
+sudo apt install ./djvureader_1.1.6-1_amd64.deb
 ```
 
 </details>
@@ -111,7 +111,9 @@ Use `⌘` instead of `Ctrl` for keyboard shortcuts on macOS.
 | Dismiss a panel, stop a tool, restore toolbars, leave full screen or return to the library | `Esc` |
 | Search the library | `Ctrl+F` or `⌘F` on macOS |
 | Turn pages | `←` or `→`. In single-page and spread modes, swipe horizontally at 100% zoom |
-| Toggle full screen | `F11`. Entering full screen hides both toolbars |
+| Toggle full screen | `⌃⌘F` on macOS, `F11` on Windows and Linux. Entering full screen hides both toolbars |
+
+The reader remembers the window size and, where supported, its position. On macOS, the red button and `⌘W` close the window and stop auto-scroll. Click the Dock icon to return to your book or library without another update check. Use `⌘M` to minimize, `⌘H` to hide the app and `⌘Q` to quit even with the window closed.
 
 ## Privacy and security
 

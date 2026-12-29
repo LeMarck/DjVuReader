@@ -42,12 +42,12 @@
 
 ## Установка
 
-| Платформа | Скачать 1.1.5 | Первый запуск |
+| Платформа | Скачать 1.1.6 | Первый запуск |
 | --- | --- | --- |
-| macOS 14.4+ · Apple Silicon | [DMG](https://github.com/LeMarck/DjVuReader/releases/download/v1.1.5/DjVuReader-1.1.5-macOS-arm64.dmg) | Перетащите приложение в «Программы» и откройте его оттуда. |
-| Windows x64 | [Установщик](https://github.com/LeMarck/DjVuReader/releases/download/v1.1.5/DjVuReader-1.1.5-Windows-x64-Setup.exe) · [Portable ZIP](https://github.com/LeMarck/DjVuReader/releases/download/v1.1.5/DjVuReader-1.1.5-Windows-x64.zip) | Запустите EXE или распакуйте весь ZIP в отдельную папку и откройте `DjVuReader.exe`. |
-| Linux x86-64 | [AppImage](https://github.com/LeMarck/DjVuReader/releases/download/v1.1.5/DjVuReader-1.1.5-x86_64.AppImage) | Разрешите запуск файла. Нужны glibc 2.39+ и X11 либо XWayland. |
-| Debian 13 amd64 | [DEB](https://github.com/LeMarck/DjVuReader/releases/download/v1.1.5/djvureader_1.1.5-1_amd64.deb) | Установите через APT вместе с зависимостями. |
+| macOS 14.4+ · Apple Silicon | [DMG](https://github.com/LeMarck/DjVuReader/releases/download/v1.1.6/DjVuReader-1.1.6-macOS-arm64.dmg) | Перетащите приложение в «Программы» и откройте его оттуда. |
+| Windows x64 | [Установщик](https://github.com/LeMarck/DjVuReader/releases/download/v1.1.6/DjVuReader-1.1.6-Windows-x64-Setup.exe) · [Portable ZIP](https://github.com/LeMarck/DjVuReader/releases/download/v1.1.6/DjVuReader-1.1.6-Windows-x64.zip) | Запустите EXE или распакуйте весь ZIP в отдельную папку и откройте `DjVuReader.exe`. |
+| Linux x86-64 | [AppImage](https://github.com/LeMarck/DjVuReader/releases/download/v1.1.6/DjVuReader-1.1.6-x86_64.AppImage) | Разрешите запуск файла. Нужны glibc 2.39+ и X11 либо XWayland. |
+| Debian 13 amd64 | [DEB](https://github.com/LeMarck/DjVuReader/releases/download/v1.1.6/djvureader_1.1.6-1_amd64.deb) | Установите через APT вместе с зависимостями. |
 
 Установщик Windows не подписан. Для macOS используется локальная подпись без нотариальной проверки Apple. При предупреждении системы [проверьте контрольную сумму и происхождение пакета](CODE_SIGNING.md). При несовпадении остановите установку. Не отключайте защиту системы. Для macOS см. [инструкцию Apple](https://support.apple.com/102445).
 
@@ -57,14 +57,14 @@
 **AppImage**
 
 ```sh
-chmod +x DjVuReader-1.1.5-x86_64.AppImage
-./DjVuReader-1.1.5-x86_64.AppImage
+chmod +x DjVuReader-1.1.6-x86_64.AppImage
+./DjVuReader-1.1.6-x86_64.AppImage
 ```
 
 **Debian 13**
 
 ```sh
-sudo apt install ./djvureader_1.1.5-1_amd64.deb
+sudo apt install ./djvureader_1.1.6-1_amd64.deb
 ```
 
 </details>
@@ -120,7 +120,9 @@ sudo apt install ./djvureader_1.1.5-1_amd64.deb
 | Закрыть панель, остановить инструмент, вернуть панели, выйти из полного экрана или вернуться в библиотеку | `Esc` |
 | Найти книгу в библиотеке | `Ctrl+F` или `⌘F` на Mac |
 | Листать страницы | `←` и `→`. В режимах «Страница» и «Разворот» при масштабе 100 % работает горизонтальный свайп |
-| Войти в полный экран или выйти из него | `F11`. При входе панели скрываются |
+| Войти в полный экран или выйти из него | `⌃⌘F` на Mac, `F11` на Windows и Linux. При входе панели скрываются |
+
+Читалка запоминает размер окна и, если система позволяет, его положение. На Mac красная кнопка и `⌘W` закрывают окно и останавливают автопрокрутку. Нажмите значок в Dock, чтобы вернуться к книге или библиотеке без повторной проверки обновлений. `⌘M` сворачивает окно, `⌘H` скрывает приложение, `⌘Q` завершает его даже при закрытом окне.
 
 ## Конфиденциальность и безопасность
 

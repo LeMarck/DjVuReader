@@ -3,6 +3,9 @@
 #include "release_reply.h"
 #include <QtTest>
 #include <QLocalSocket>
+#ifdef Q_OS_WIN
+#include <windows.h>
+#endif
 
 class UpdateTests : public QObject {
     Q_OBJECT
@@ -92,12 +95,17 @@ private slots:
         info.download=QUrl("https://github.com/LeMarck/DjVuReader/releases/download/v1.1.3/test.zip");
         info.size=6;
         info.digest=QCryptographicHash::hash("reader",QCryptographicHash::Sha256);
-        Installer job(nullptr);
+        QTemporaryDir profile;
+        auto task=std::make_unique<Installer>(nullptr);
+        auto &job=*task;
         QList<Installer::Phase> phases;
         connect(&job,&Installer::changed,this,[&]{ phases.append(job.phase); });
         QSignalSpy verified(&job,&Installer::verified);
         QSignalSpy done(&job,&Installer::finished);
-        job.fetch(&net,info);
+        job.fetch(&net,info,profile.path());
+        QDir cache(profile.filePath("update-cache"));
+        QCOMPARE(cache.entryList(QDir::Dirs|QDir::NoDotAndDotDot).size(),1);
+        QVERIFY(!UpdateFiles::clean(profile.path()));
         if(cancel) job.cancel();
         QTRY_COMPARE(verified.count()+done.count(),1);
         QCOMPARE(verified.count(),valid?1:0);
@@ -107,6 +115,74 @@ private slots:
             QCOMPARE(phases,QList<Installer::Phase>({Installer::Downloading,Installer::Verifying,Installer::Installing}));
         }
         else QCOMPARE(done.first().first().toString().isEmpty(),cancel);
+        task.reset();
+        QVERIFY(cache.isEmpty());
+    }
+#ifdef Q_OS_MACOS
+    void interruptedMount(){
+        QTemporaryDir profile;
+        auto job=UpdateFiles::create(profile.path());
+        QVERIFY(job);
+        job->setAutoRemove(false);
+        const auto mount=job->filePath("update.dmg.volume");
+        const auto payload=job->filePath("update.dmg");
+        QVERIFY(QFile(payload).open(QIODevice::WriteOnly));
+        QVERIFY(QDir().mkdir(mount));
+        QVERIFY(QFile(mount+"/keep").open(QIODevice::WriteOnly));
+        QVERIFY(!UpdateFiles::clean(profile.path()));
+        QVERIFY(QFile::exists(payload));
+        QVERIFY(QFile::remove(mount+"/keep"));
+        QVERIFY(UpdateFiles::clean(profile.path()));
+        QVERIFY(!QFile::exists(job->path()));
+    }
+#endif
+    void interruptedUpdate(){
+        QTemporaryDir profile;
+        auto create=[&]{ return UpdateFiles::create(profile.path()); };
+        auto job=create(), recovery=create(), foreign=create(), unmarked=create();
+        QVERIFY(job && recovery && foreign && unmarked);
+        for(auto dir:{job.get(),recovery.get(),foreign.get(),unmarked.get()}){
+            dir->setAutoRemove(false);
+            QVERIFY(QFile(dir->filePath("update.zip")).open(QIODevice::NewOnly|QIODevice::WriteOnly));
+        }
+        QVERIFY(QDir().mkdir(recovery->filePath("backup")));
+        QVERIFY(QFile(foreign->filePath("notes")).open(QIODevice::WriteOnly));
+        QVERIFY(QFile::remove(unmarked->filePath(".owner")));
+        const auto helper=job->filePath("ReaderUpdate.exe");
+        QVERIFY(QFile(helper).open(QIODevice::WriteOnly));
+        QLockFile lock(profile.filePath("update.lock"));
+        QVERIFY(lock.tryLock());
+        QVERIFY(!UpdateFiles::clean(profile.path()));
+        QVERIFY(QFile::exists(helper));
+        lock.unlock();
+#ifdef Q_OS_WIN
+        HANDLE mutex=CreateMutexW(nullptr,FALSE,L"Local\\OpenReader.DjVuReader.Update");
+        QVERIFY(mutex);
+        const bool cleanedWhileRunning=UpdateFiles::clean(profile.path());
+        CloseHandle(mutex);
+        QVERIFY(!cleanedWhileRunning);
+        QVERIFY(QFile::exists(helper));
+        HANDLE busy=CreateFileW(helper.toStdWString().c_str(),GENERIC_READ,0,nullptr,OPEN_EXISTING,0,nullptr);
+        QVERIFY(busy!=INVALID_HANDLE_VALUE);
+        const bool done=UpdateFiles::clean(profile.path());
+        CloseHandle(busy);
+        QVERIFY(!done);
+        QVERIFY(QFile::exists(helper));
+#else
+        auto linked=create();
+        QVERIFY(linked);
+        const auto book=profile.filePath("book.djvu");
+        QVERIFY(QFile(book).open(QIODevice::WriteOnly));
+        QVERIFY(QFile::link(book,linked->filePath("update.zip")));
+        QVERIFY(UpdateFiles::clean(profile.path()));
+        QVERIFY(QFile::exists(book) && QFile::exists(linked->filePath("update.zip")));
+#endif
+        QVERIFY(UpdateFiles::clean(profile.path()));
+        QVERIFY(!QFile::exists(job->path()));
+        QVERIFY(UpdateFiles::clean(profile.path()));
+        QVERIFY(QFile::exists(recovery->filePath("backup")));
+        QVERIFY(QFile::exists(foreign->filePath("notes")));
+        QVERIFY(QFile::exists(unmarked->filePath("update.zip")));
     }
     void everyStartup(){
         QTemporaryDir dir;
