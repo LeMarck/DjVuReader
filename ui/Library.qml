@@ -31,7 +31,7 @@ Item {
         RowLayout {
             spacing: 10
             Rectangle {
-                width: 34; height: 34; radius: 10; color: win.sepia?win.green:"#087968"
+                width: 34; height: 34; radius: 10; color: "#087968"
                 Glyph { name: "book"; ink: "white"; anchors.centerIn: parent }
             }
             Text {
@@ -70,7 +70,7 @@ Item {
             ActionButton {
                 id: themeButton
                 objectName: "themeButton"
-                glyph: win.night?"moon":win.sepia?"book":"sun"
+                glyph: win.reader.theme===2?"system":win.night?"moon":"sun"
                 hint: "Тема приложения"
                 onClicked: themeMenu.open()
                 Popup {
@@ -80,13 +80,13 @@ Item {
                     background: Rectangle { color: win.paper; radius: 12; border.color: win.line }
                     Column {
                         Repeater {
-                            model: ["Светлая","Ночь","Сепия"]
+                            model: win.themes
                             ActionButton {
                                 required property int index
                                 required property string modelData
                                 width: 130
                                 objectName: "theme"+index
-                                text: modelData; glyph: ["sun","moon","book"][index]
+                                text: modelData; glyph: ["sun","moon","system"][index]
                                 selected: win.reader.theme===index
                                 onClicked: { win.reader.theme=index; themeMenu.close() }
                             }
@@ -101,8 +101,8 @@ Item {
             radius: 20
             gradient: Gradient {
                 orientation: Gradient.Horizontal
-                GradientStop { position: 0; color: win.night?"#203d39":win.sepia?"#f4e3c9":"#e4f5ee" }
-                GradientStop { position: 1; color: win.night?"#254f48":win.sepia?"#ecd4af":"#c3ebe2" }
+                GradientStop { position: 0; color: win.night?"#203d39":"#e4f5ee" }
+                GradientStop { position: 1; color: win.night?"#254f48":"#c3ebe2" }
             }
             border.color: drop.containsDrag?win.green:"transparent"
             border.width: 2
@@ -121,7 +121,7 @@ Item {
                     text: home.api.busy?"Открываем книгу…":drop.containsDrag?"Отпустите файл":"Перетащите файл DjVu сюда"
                     font.pixelSize: home.compact?16:home.width<820?20:24
                     font.weight: Font.DemiBold; font.letterSpacing: 0
-                    color: win.night||win.sepia?win.ink:"#143f39"
+                    color: win.night?win.ink:"#143f39"
                 }
                 Row {
                     spacing: 14
@@ -132,7 +132,7 @@ Item {
                     Text {
                         anchors.verticalCenter: parent.verticalCenter
                         text: Qt.platform.os==="osx"?"⌘ O":"Ctrl + O"
-                        font.pixelSize: 13; color: win.night||win.sepia?win.muted:"#476d66"
+                        font.pixelSize: 13; color: win.night?win.muted:"#476d66"
                     }
                 }
             }
