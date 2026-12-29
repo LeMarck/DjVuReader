@@ -42,8 +42,8 @@ Item {
         RowLayout {
             spacing: 10
             Rectangle {
-                width: 34
-                height: 34
+                Layout.preferredWidth: 34
+                Layout.preferredHeight: 34
                 radius: 10
                 color: "#087968"
                 Glyph {
@@ -306,7 +306,7 @@ Item {
                     Rectangle {
                         visible: !home.compact
                         Layout.preferredWidth: 132
-                        height: 5
+                        Layout.preferredHeight: 5
                         radius: 3
                         color: win.line
                         Rectangle {

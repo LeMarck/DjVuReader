@@ -77,6 +77,9 @@ def main():
     run("ruff", "check", *tracked("*.py"))
     run("shellcheck", "-x", *tracked("*.sh"))
     run("actionlint")
+    plugins = subprocess.check_output(["qmllint", "--list-plugins"], stderr=subprocess.STDOUT, text=True)
+    if not any(line.split()[:1] == ["Quick"] for line in plugins.splitlines()):
+        sys.exit("Install the Quick plugin for qmllint (Debian: qt6-qmllint-plugins).")
     # The window id is provided by the surrounding QML context.
     lint = subprocess.run(
         ["qmllint", "--unqualified", "info", "-W", "0", *tracked("*.qml")],
