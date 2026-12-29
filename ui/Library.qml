@@ -11,9 +11,10 @@ Item {
         return query ? books.filter(b=>b.title.toLowerCase().includes(query)) : books
     }
     readonly property bool compact: width<680
-    Shortcut { sequences: [StandardKey.Find]; enabled: search.visible; onActivated: { search.forceActiveFocus(); search.selectAll() } }
+    Shortcut { sequences: [StandardKey.Find]; enabled: search.visible && !win.updatePanelVisible; onActivated: { search.forceActiveFocus(); search.selectAll() } }
     DropArea {
         id: drop
+        enabled: !win.updatePanelVisible
         anchors.fill: parent
         onEntered: drag => drag.accepted=drag.hasUrls
         onDropped: event => {
@@ -58,6 +59,7 @@ Item {
             }
             ActionButton {
                 objectName: "updatesButton"
+                enabled: !home.api.busy
                 glyph: "update"
                 hint: win.updates.version ? "Доступно обновление" : "Проверить обновления"
                 onClicked: win.showUpdates()
@@ -106,12 +108,10 @@ Item {
             }
             border.color: drop.containsDrag?win.green:"transparent"
             border.width: 2
-            BookArt {
-                anchors.right: parent.right
-                anchors.rightMargin: home.compact?-14:32
-                anchors.verticalCenter: parent.verticalCenter
-                width: Math.min(parent.width*.4,parent.height*1.86)
-                height: width*160/300
+            LibraryPattern {
+                compact: home.compact
+                dragging: drop.containsDrag
+                night: win.night
             }
             Column {
                 anchors.verticalCenter: parent.verticalCenter

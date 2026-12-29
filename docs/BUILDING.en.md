@@ -27,7 +27,7 @@ On Debian 13, install the dependencies and build the application. Package tests 
 
 ```sh
 sudo apt install build-essential cmake ninja-build libdjvulibre-dev \
-  qt6-base-dev qt6-declarative-dev qt6-qpa-plugins libqt6sql6-sqlite \
+  qt6-base-dev qt6-declarative-dev qt6-qpa-plugins qt6-svg-plugins libqt6sql6-sqlite \
   qml6-module-qtqml qml6-module-qtqml-models qml6-module-qtqml-workerscript \
   qml6-module-qtquick qml6-module-qtquick-controls qml6-module-qtquick-dialogs \
   qml6-module-qtquick-layouts qml6-module-qtquick-templates \
@@ -46,7 +46,7 @@ ctest --test-dir build --output-on-failure
 The x64 build used MinGW-w64 and MSYS2 UCRT64 libraries with Qt 6.12.1. For a local build in the UCRT64 shell, use matching packages from the same environment.
 
 ```sh
-pacman -S --needed mingw-w64-ucrt-x86_64-{gcc,cmake,ninja,qt6-base,qt6-declarative,djvulibre}
+pacman -S --needed mingw-w64-ucrt-x86_64-{gcc,cmake,ninja,qt6-base,qt6-declarative,qt6-svg,djvulibre}
 cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
 cmake --build build
 ctest --test-dir build --output-on-failure

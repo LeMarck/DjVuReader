@@ -18,6 +18,7 @@ source packaging/build.sh -DCMAKE_OSX_ARCHITECTURES=arm64 -DREADER_DEFER_CODESIG
 mkdir image
 app='image/DjVu Reader.app'
 mv stage/DjVuReader.app "$app"
+test -f "$app/Contents/PlugIns/imageformats/libqsvg.dylib"
 cp LICENSE image/
 cp deps/jpeg-9f/README image/JPEG-LICENSE.txt
 echo 'This software is based in part on the work of the Independent JPEG Group.' >image/NOTICE.txt

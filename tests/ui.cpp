@@ -7,6 +7,31 @@
 #include <QStyleHints>
 #include <QQuickItem>
 
+// Exercise the real popup without downloading or installing software.
+class UpdatePreview : public Updates {
+    Q_OBJECT
+    Q_PROPERTY(QString phase MEMBER current NOTIFY previewChanged)
+    Q_PROPERTY(QString error MEMBER message NOTIFY previewChanged)
+    Q_PROPERTY(bool transferring READ active NOTIFY previewChanged)
+    Q_PROPERTY(bool installing READ locked NOTIFY previewChanged)
+    Q_PROPERTY(int progress MEMBER received NOTIFY previewChanged)
+    Q_PROPERTY(QString version READ offered CONSTANT)
+    Q_PROPERTY(QString notes READ details CONSTANT)
+    Q_PROPERTY(bool canInstall READ supported CONSTANT)
+public:
+    using Updates::Updates;
+    QString current;
+    QString message;
+    int received=0;
+    bool active() const { return !current.isEmpty(); }
+    bool locked() const { return active() && current!="Downloading"; }
+    QString offered() const { return "9.0.0"; }
+    QString details() const { return "- Короткое описание"; }
+    bool supported() const { return true; }
+signals:
+    void previewChanged();
+};
+
 class Ui : public QObject {
     Q_OBJECT
     static QQuickItem *visualChild(QQuickItem *root,const QString &name){
@@ -22,7 +47,7 @@ private slots:
         auto pages=new Pages;
         Reader reader(dir.path(),pages);
         ReleaseNetwork network;
-        network.body=R"({"draft":false,"prerelease":false,"tag_name":"v9.0.0","body":"Тестовый выпуск"})";
+        network.body=R"({"draft":false,"prerelease":false,"tag_name":"v9.0.0","body":"- В библиотеке можно искать книги по названию и открывать их с сохранённой страницы.\n- В настройках чтения можно выбрать светлую, тёмную или системную тему.\n- Откройте свойства документа, чтобы узнать разрешение скана и проверить наличие текстового слоя.\n- Навигация теперь находится у шкалы прогресса. В книге без оглавления она переводит фокус на номер страницы.\n- Лупа и автопрокрутка доступны на верхней панели."})";
         Updates updates(dir.path(),&network);
         QQmlApplicationEngine engine;
         engine.addImageProvider("pages",pages);
@@ -40,17 +65,23 @@ private slots:
         QCOMPARE(window->property("night").toBool(),reader.systemDark());
         reader.setTheme(0);
         capture("home");
+        auto pattern=visualChild(window->contentItem(),"libraryPattern");
+        QVERIFY(pattern);
+        QTRY_VERIFY(pattern->property("loaded").toBool());
         auto updateButton=visualChild(window->contentItem(),"updatesButton");
         QVERIFY(updateButton);
+        reader.busy=true;
+        emit reader.changed();
+        QVERIFY(!updateButton->isEnabled());
+        reader.busy=false;
+        emit reader.changed();
+        QVERIFY(updateButton->isEnabled());
         QTest::mouseClick(window,Qt::LeftButton,{},updateButton->mapToScene({15,15}).toPoint());
         QTRY_COMPARE(updates.version(),"9.0.0");
         QCOMPARE(network.requests,1);
         auto panel=window->findChild<QObject*>("updatePanel");
         QVERIFY(panel && panel->property("visible").toBool());
-        auto automatic=visualChild(window->contentItem(),"autoUpdates");
-        QVERIFY(automatic);
-        QTest::mouseClick(window,Qt::LeftButton,{},automatic->mapToScene({12,12}).toPoint());
-        QTRY_VERIFY(updates.automatic());
+        QVERIFY(!visualChild(window->contentItem(),"autoUpdates"));
         auto dismiss=visualChild(window->contentItem(),"updateDismiss");
         auto action=visualChild(window->contentItem(),"updateAction");
         QVERIFY(dismiss && action);
@@ -59,6 +90,10 @@ private slots:
         QVERIFY(action->x()-dismiss->x()-dismiss->width()>=9);
         auto closeButton=visualChild(window->contentItem(),"closeUpdates");
         QVERIFY(closeButton);
+        auto notes=visualChild(window->contentItem(),"releaseNotes");
+        auto bar=visualChild(window->contentItem(),"notesScrollBar");
+        auto entry=visualChild(window->contentItem(),"noteEntry");
+        QVERIFY(notes && bar && entry && entry->property("bullet").toBool());
         const auto size=window->size();
         for(const auto &target : {size,QSize(480,500)}){
             window->resize(target);
@@ -67,13 +102,18 @@ private slots:
             const auto right=[&]{ return (window->width()+panel->property("width").toReal())/2
                                          -panel->property("rightPadding").toReal(); };
             QTRY_VERIFY(qAbs(closeButton->mapToScene({closeButton->width(),0}).x()-right())<=1);
+            QTRY_VERIFY(notes->property("contentHeight").toReal()>notes->height());
+            QTRY_VERIFY(bar->isVisible() && bar->opacity()>0);
+            QVERIFY(panel->property("height").toReal()<=window->height());
             capture(target==size?"updates":"updates-small");
+            notes->setProperty("contentY",notes->property("contentHeight").toReal()-notes->height());
+            QTRY_VERIFY(notes->property("atYEnd").toBool());
+            notes->setProperty("contentY",0);
         }
         QTest::mouseClick(window,Qt::LeftButton,{},closeButton->mapToScene({15,15}).toPoint());
         window->resize(size);
         QTRY_COMPARE(window->size(),size);
         QTRY_VERIFY(!panel->property("visible").toBool());
-        updates.setAutomatic(false);
         network.body=R"({"draft":false,"prerelease":false,"tag_name":"v0.0.1"})";
         QTest::mouseClick(window,Qt::LeftButton,{},updateButton->mapToScene({15,15}).toPoint());
         QCOMPARE(network.requests,1);
@@ -109,6 +149,8 @@ private slots:
         QDragEnterEvent enter(point,Qt::CopyAction,&mime,Qt::LeftButton,Qt::NoModifier);
         QCoreApplication::sendEvent(window,&enter);
         QVERIFY(enter.isAccepted());
+        QTRY_VERIFY(pattern->property("dragging").toBool());
+        if(qEnvironmentVariableIsSet("READER_SCREENSHOTS")) capture("drag");
         QDropEvent drop(point,Qt::CopyAction,&mime,Qt::LeftButton,Qt::NoModifier);
         QCoreApplication::sendEvent(window,&drop);
         QVERIFY(drop.isAccepted());
@@ -230,6 +272,74 @@ private slots:
         QTRY_VERIFY(info->property("visible").toBool());
         QTRY_VERIFY(info->property("details").toMap().contains("width"));
         capture("properties");
+    }
+    void progress(){
+        QTemporaryDir dir;
+        auto pages=new Pages;
+        Reader reader(dir.path(),pages);
+        UpdatePreview preview(dir.path());
+        QQmlApplicationEngine engine;
+        engine.addImageProvider("pages",pages);
+        engine.setInitialProperties({{"reader",QVariant::fromValue(&reader)},{"updates",QVariant::fromValue(&preview)}});
+        engine.load(QUrl::fromLocalFile(QFINDTESTDATA("../ui/Main.qml")));
+        QCOMPARE(engine.rootObjects().size(),1);
+        auto window=qobject_cast<QQuickWindow*>(engine.rootObjects().first());
+        QVERIFY(QMetaObject::invokeMethod(window,"showUpdates"));
+        auto bar=visualChild(window->contentItem(),"updateProgress");
+        auto cancel=visualChild(window->contentItem(),"cancelDownload");
+        auto scroll=visualChild(window->contentItem(),"notesScrollBar");
+        auto status=visualChild(window->contentItem(),"updateStatus");
+        QVERIFY(bar && cancel && scroll && status);
+#ifdef Q_OS_WIN
+        QVERIFY(bar->property("externalInstaller").toBool());
+#else
+        QVERIFY(!bar->property("externalInstaller").toBool());
+#endif
+        QTRY_VERIFY(!scroll->isVisible());
+        auto value=[&]{ return bar->property("value").toReal(); };
+        for(int theme:{0,1}){
+            reader.setTheme(theme);
+            auto stage=[&](QString phase,int received,double target){
+                preview.current=phase;
+                preview.received=received;
+                emit preview.previewChanged();
+                QTRY_COMPARE(bar->isVisible(),preview.active());
+                QTRY_COMPARE(cancel->isVisible(),preview.active() && !preview.locked());
+                QVERIFY(!bar->property("indeterminate").toBool());
+                QVERIFY(!bar->property("label").toString().contains('%'));
+                QTRY_VERIFY(value()+.0001>=target);
+                if(qEnvironmentVariableIsSet("READER_SCREENSHOTS") && !phase.isEmpty())
+                    window->grabWindow().save(phase+QString::number(theme)+".png");
+            };
+            stage("Downloading",50,.35);
+            QCOMPARE(value(),.35);
+            stage("",0,0);
+            QCOMPARE(value(),0.);
+            preview.message="Загрузка отменена.";
+            emit preview.previewChanged();
+            QTRY_VERIFY(status->property("text").toString().contains(preview.message));
+            QVERIFY(status->property("text").toString().contains(preview.offered()));
+            preview.message.clear();
+            emit preview.previewChanged();
+            stage("Downloading",100,.70);
+            stage("Verifying",100,.74);
+            // Exercise both the native handoff and the in-app installation on every OS.
+            bar->setProperty("externalInstaller",true);
+            stage("Installing",100,.75);
+            QTest::qWait(250);
+            QCOMPARE(value(),.75);
+            stage("",0,0);
+            bar->setProperty("externalInstaller",false);
+            stage("Installing",100,.75);
+            QTRY_VERIFY(value()>.75);
+            QVERIFY(value()<.95);
+            stage("Restarting",100,.95);
+            QTRY_VERIFY(value()>.95);
+            QVERIFY(value()<1);
+            stage("Complete",100,1);
+            QCOMPARE(value(),1.);
+            stage("",0,0);
+        }
     }
     void comfort(){
         QTemporaryDir dir;
@@ -384,22 +494,37 @@ private slots:
         click("playButton");
         QVERIFY(scroll->hasActiveFocus());
         QVERIFY(!v->property("loupe").toBool() && v->property("playing").toBool());
-        updates.setAutomatic(true);
+        // Simulate a release response while the session is still restoring.
+        reader.busy=true;
+        emit reader.changed();
         updates.startup();
-        auto notice=window->findChild<QObject*>("updateNotice");
-        QTRY_VERIFY(notice && notice->property("visible").toBool());
-        QTest::keyClick(window,Qt::Key_Escape);
-        QTRY_VERIFY(!notice->property("visible").toBool());
+        QTRY_VERIFY(!updates.busy());
+        QVERIFY(!window->property("updatePanelVisible").toBool());
+        v->setProperty("ready",false);
+        reader.busy=false;
+        emit reader.changed();
+        QTest::qWait(50);
+        QVERIFY(!window->property("updatePanelVisible").toBool());
+        v->setProperty("ready",true);
+        QTRY_VERIFY(window->property("updatePanelVisible").toBool());
+        QVERIFY(!updates.transferring());
+        auto later=visualChild(window->contentItem(),"updateDismiss");
+        QVERIFY(later);
+        QCOMPARE(later->property("text").toString(),QStringLiteral("Позже"));
+        QTest::mouseClick(window,Qt::LeftButton,{},later->mapToScene({15,15}).toPoint());
+        QTRY_VERIFY(!window->property("updatePanelVisible").toBool());
         QVERIFY(viewer() && v->property("playing").toBool());
+        QVERIFY(!updates.transferring());
+        QCOMPARE(updates.version(),QStringLiteral("9.0.0"));
+        QCOMPARE(network.requests,1);
         QVERIFY(QMetaObject::invokeMethod(window,"showUpdates"));
         auto motion=v->findChild<QObject*>("autoScrollTimer");
         QVERIFY(motion && !motion->property("running").toBool());
-        QCOMPARE(network.requests,1);
-        auto later=visualChild(window->contentItem(),"updateDismiss");
-        QVERIFY(later);
-        QTest::mouseClick(window,Qt::LeftButton,{},later->mapToScene({15,15}).toPoint());
+        QTest::keyClick(window,Qt::Key_Escape);
         QTRY_VERIFY(!window->property("updatePanelVisible").toBool());
         QVERIFY(v->property("playing").toBool());
+        QVERIFY(!updates.transferring());
+        QCOMPARE(network.requests,1);
         QVERIFY(QMetaObject::invokeMethod(v,"advance",Q_ARG(QVariant,1000)));
         QVERIFY(scroll->property("contentY").toDouble()>=40);
         v->setProperty("playing",false);

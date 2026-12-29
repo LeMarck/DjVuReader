@@ -2,6 +2,7 @@
 // depend on Qt or MinGW DLLs that are about to be replaced.
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
+#include "update_progress.h"
 #include <filesystem>
 #include <fstream>
 #include <string>
@@ -40,7 +41,7 @@ static void checkPath(const fs::path &path){
         throw std::runtime_error("unexpected hard link");
 }
 
-static void install(const fs::path &payload, const fs::path &exe, bool setup){
+static void install(const fs::path &payload, const fs::path &exe, bool setup, UpdateProgress &progress){
     const auto temp=payload.parent_path();
     const auto source=temp/L"DjVu Reader", backup=temp/L"backup", root=exe.parent_path();
     checkPath(root);
@@ -103,6 +104,7 @@ static void install(const fs::path &payload, const fs::path &exe, bool setup){
         throw;
     }
     {
+        progress.restarting();
         const auto id=std::to_wstring(GetCurrentProcessId());
         const auto name=L"Local\\DjVuReaderReady-"+id;
         HANDLE ready=CreateEventW(nullptr,TRUE,FALSE,name.c_str());
@@ -110,6 +112,7 @@ static void install(const fs::path &payload, const fs::path &exe, bool setup){
            WaitForSingleObject(ready,30000)!=WAIT_OBJECT_0)
             throw std::runtime_error("restart");
         CloseHandle(ready);
+        progress.complete();
     }
     std::error_code ec;
     if(!setup) fs::remove_all(source,ec);
@@ -117,8 +120,11 @@ static void install(const fs::path &payload, const fs::path &exe, bool setup){
 }
 
 int wmain(int argc, wchar_t **argv){
-    const bool test=argc==6 && wstring(argv[5])==L"--test";
-    if(!test && argc!=5) return 2;
+    const bool test=argc==7 && wstring(argv[6])==L"--test";
+    const bool dark=argc==7 && wstring(argv[6])==L"--dark";
+    if(argc!=6 && !dark && !test) return 2;
+    const wstring id=argv[5];
+    if(id.size()!=32 || id.find_first_not_of(L"0123456789abcdef")!=wstring::npos) return 2;
     const fs::path payload=argv[3], exe=argv[4];
     try {
         const wstring mode=argv[2];
@@ -130,14 +136,28 @@ int wmain(int argc, wchar_t **argv){
             if(!test) MessageBoxW(nullptr,L"Другая копия уже устанавливает обновление.",L"DjVu Reader",MB_OK|MB_ICONINFORMATION);
             return 3;
         }
-        HANDLE app=OpenProcess(SYNCHRONIZE,FALSE,std::stoul(argv[1]));
-        if(app){
-            const auto result=WaitForSingleObject(app,30000);
-            CloseHandle(app);
-            if(result!=WAIT_OBJECT_0) throw std::runtime_error("timeout");
-        }
-        if(mode==L"setup" && payload.extension()==L".exe") install(payload,exe,true);
-        else if(mode==L"zip" && payload.extension()==L".zip") install(payload,exe,false);
+        const DWORD pid=std::stoul(argv[1]);
+        HANDLE app=OpenProcess(SYNCHRONIZE,FALSE,pid);
+        if(!app) return 3;
+        UpdateProgress progress(dark);
+        if(!progress.show(pid)){ CloseHandle(app); return 3; }
+        HANDLE painted=OpenEventW(EVENT_MODIFY_STATE,FALSE,(L"Local\\DjVuReaderProgress-"+id).c_str());
+        HANDLE proceed=OpenEventW(SYNCHRONIZE,FALSE,(L"Local\\DjVuReaderProceed-"+id).c_str());
+        HANDLE stop=OpenEventW(SYNCHRONIZE,FALSE,(L"Local\\DjVuReaderStop-"+id).c_str());
+        // Only the reader owns the readiness deadline. The process handle
+        // also wakes us if the reader crashes before sending its decision.
+        const HANDLE signalsToWait[]={proceed,stop,app};
+        const bool authorized=painted && proceed && stop && SetEvent(painted)
+            && WaitForMultipleObjects(3,signalsToWait,FALSE,INFINITE)==WAIT_OBJECT_0;
+        if(painted) CloseHandle(painted);
+        if(proceed) CloseHandle(proceed);
+        if(stop) CloseHandle(stop);
+        if(!authorized){ CloseHandle(app); return 3; }
+        const auto result=WaitForSingleObject(app,30000);
+        CloseHandle(app);
+        if(result!=WAIT_OBJECT_0) throw std::runtime_error("timeout");
+        if(mode==L"setup" && payload.extension()==L".exe") install(payload,exe,true,progress);
+        else if(mode==L"zip" && payload.extension()==L".zip") install(payload,exe,false,progress);
         else return 2;
         std::error_code ec;
         fs::remove(payload,ec);

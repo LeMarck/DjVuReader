@@ -16,7 +16,7 @@ Architecture: amd64
 Section: graphics
 Priority: optional
 Maintainer: DjVu Reader <build@localhost.invalid>
-Depends: libc6 (>= 2.38), libstdc++6 (>= 14), libgcc-s1, libdjvulibre21, libqt6core6t64 (>= 6.8.2), libqt6gui6, libqt6network6, ca-certificates, libqt6sql6, libqt6sql6-sqlite, libqt6qml6, libqt6quick6, libqt6quickcontrols2-6, qt6-qpa-plugins, qml6-module-qtquick, qml6-module-qtquick-controls, qml6-module-qtquick-layouts, qml6-module-qtquick-dialogs, qml6-module-qtqml, qml6-module-qtqml-models, qml6-module-qtqml-workerscript, qml6-module-qtquick-templates, qml6-module-qtquick-window, qml6-module-qt-labs-folderlistmodel
+Depends: libc6 (>= 2.38), libstdc++6 (>= 14), libgcc-s1, libdjvulibre21, libqt6core6t64 (>= 6.8.2), libqt6gui6, qt6-svg-plugins, libqt6network6, ca-certificates, libqt6sql6, libqt6sql6-sqlite, libqt6qml6, libqt6quick6, libqt6quickcontrols2-6, qt6-qpa-plugins, qml6-module-qtquick, qml6-module-qtquick-controls, qml6-module-qtquick-layouts, qml6-module-qtquick-dialogs, qml6-module-qtqml, qml6-module-qtqml-models, qml6-module-qtqml-workerscript, qml6-module-qtquick-templates, qml6-module-qtquick-window, qml6-module-qt-labs-folderlistmodel
 Recommends: pkexec, qt6-wayland, fonts-dejavu-core
 Description: Desktop DjVu viewer with reading history and automatic session recovery
 CONTROL
@@ -42,6 +42,7 @@ cp -R "$qt/qml" AppDir/usr/
 cp "$qt/plugins/platforms/"libq{xcb,offscreen}.so AppDir/usr/plugins/platforms/
 cp "$qt/plugins/sqldrivers/libqsqlite.so" AppDir/usr/plugins/sqldrivers/
 cp -R "$qt/plugins/xcbglintegrations" "$qt/plugins/imageformats" "$qt/plugins/tls" AppDir/usr/plugins/
+test -f AppDir/usr/plugins/imageformats/libqsvg.so
 printf '[Paths]\nPrefix=..\nPlugins=plugins\nQmlImports=qml\n' >AppDir/usr/bin/qt.conf
 cat >AppDir/AppRun <<'RUN'
 #!/bin/sh

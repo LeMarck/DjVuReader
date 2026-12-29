@@ -39,8 +39,8 @@ Item {
             case "info": circle(12,12,9); line(12,11,12,16); line(12,7,12,7.5); break
             case "speed": line(6,10,12,16,18,10); break
             case "refresh":
-                c.beginPath(); c.arc(12,12,8,-1.7,3.4); c.stroke()
-                line(4,4,4,10,10,10); break
+                c.beginPath(); c.arc(12,12,8,0,Math.PI*1.83); c.stroke()
+                line(13.5,8,19.5,8,19.5,2); break
             case "update": line(12,3,12,15); line(7,10,12,15,17,10); line(4,15,4,20,20,20,20,15); break
             case "search":
             case "loupe":
