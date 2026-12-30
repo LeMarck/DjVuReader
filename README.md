@@ -27,8 +27,9 @@
 
 - **Библиотека.** Ищите книги по названию. Для каждой книги видны обложка и прогресс чтения.
 - **Режимы чтения.** Прокручивайте ленту, листайте по странице или смотрите развороты. Включите полный экран или автопрокрутку с удобной скоростью.
-- **Работа со сканами.** Поверните книгу, уберите светлые поля, настройте яркость и контраст. Для мелких деталей есть лупа ×2.
-- **Темы.** Выберите «Системную», «Светлую» или «Тёмную». Системная тема следует оформлению ОС без перезапуска. Она заменяет прежнюю «Сепию».
+- **Содержание.** При открытии списка текущий раздел раскрывается и подсвечивается.
+- **Работа со сканами.** Поверните книгу, уберите светлые поля, настройте яркость, контраст, гамму и цветовую температуру. Можно просматривать слои DjVu по отдельности. Для мелких деталей есть лупа ×2.
+- **Темы.** Выберите «Системную», «Светлую» или «Тёмную» в библиотеке или на верхней панели читалки. Системная тема следует оформлению ОС без перезапуска. Она заменяет прежнюю «Сепию».
 
 ## Скриншоты
 
@@ -42,12 +43,12 @@
 
 ## Установка
 
-| Платформа | Скачать 1.1.6 | Первый запуск |
+| Платформа | Скачать 1.1.7 | Первый запуск |
 | --- | --- | --- |
-| macOS 14.4+ · Apple Silicon | [DMG](https://github.com/LeMarck/DjVuReader/releases/download/v1.1.6/DjVuReader-1.1.6-macOS-arm64.dmg) | Перетащите приложение в «Программы» и откройте его оттуда. |
-| Windows x64 | [Установщик](https://github.com/LeMarck/DjVuReader/releases/download/v1.1.6/DjVuReader-1.1.6-Windows-x64-Setup.exe) · [Portable ZIP](https://github.com/LeMarck/DjVuReader/releases/download/v1.1.6/DjVuReader-1.1.6-Windows-x64.zip) | Запустите EXE или распакуйте весь ZIP в отдельную папку и откройте `DjVuReader.exe`. |
-| Linux x86-64 | [AppImage](https://github.com/LeMarck/DjVuReader/releases/download/v1.1.6/DjVuReader-1.1.6-x86_64.AppImage) | Разрешите запуск файла. Нужны glibc 2.39+ и X11 либо XWayland. |
-| Debian 13 amd64 | [DEB](https://github.com/LeMarck/DjVuReader/releases/download/v1.1.6/djvureader_1.1.6-1_amd64.deb) | Установите через APT вместе с зависимостями. |
+| macOS 14.4+ · Apple Silicon | [DMG](https://github.com/LeMarck/DjVuReader/releases/download/v1.1.7/DjVuReader-1.1.7-macOS-arm64.dmg) | Перетащите приложение в «Программы» и откройте его оттуда. |
+| Windows x64 | [Установщик](https://github.com/LeMarck/DjVuReader/releases/download/v1.1.7/DjVuReader-1.1.7-Windows-x64-Setup.exe) · [Portable ZIP](https://github.com/LeMarck/DjVuReader/releases/download/v1.1.7/DjVuReader-1.1.7-Windows-x64.zip) | Запустите EXE или распакуйте весь ZIP в отдельную папку и откройте `DjVuReader.exe`. |
+| Linux x86-64 | [AppImage](https://github.com/LeMarck/DjVuReader/releases/download/v1.1.7/DjVuReader-1.1.7-x86_64.AppImage) | Разрешите запуск файла. Нужны glibc 2.39+ и X11 либо XWayland. |
+| Debian 13 amd64 | [DEB](https://github.com/LeMarck/DjVuReader/releases/download/v1.1.7/djvureader_1.1.7-1_amd64.deb) | Установите через APT вместе с зависимостями. |
 
 Установщик Windows не подписан. Для macOS используется локальная подпись без нотариальной проверки Apple. При предупреждении системы [проверьте контрольную сумму и происхождение пакета](CODE_SIGNING.md). При несовпадении остановите установку. Не отключайте защиту системы. Для macOS см. [инструкцию Apple](https://support.apple.com/102445).
 
@@ -57,14 +58,14 @@
 **AppImage**
 
 ```sh
-chmod +x DjVuReader-1.1.6-x86_64.AppImage
-./DjVuReader-1.1.6-x86_64.AppImage
+chmod +x DjVuReader-1.1.7-x86_64.AppImage
+./DjVuReader-1.1.7-x86_64.AppImage
 ```
 
 **Debian 13**
 
 ```sh
-sudo apt install ./djvureader_1.1.6-1_amd64.deb
+sudo apt install ./djvureader_1.1.7-1_amd64.deb
 ```
 
 </details>

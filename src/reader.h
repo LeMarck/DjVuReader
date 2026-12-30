@@ -13,10 +13,11 @@ struct Document {
     QVariantMap properties(int page);
     int serial = 0;
     static std::shared_ptr<Document> open(const QUrl &url);
-    QImage render(int page, int width);
+    QImage render(int page, int width, int layer = 0, bool *fallback = nullptr);
 };
 
 class Pages : public QQuickImageProvider {
+    Q_OBJECT
 public:
     Pages() : QQuickImageProvider(Image, ForceAsynchronousImageLoading) {}
     void setDocument(std::shared_ptr<Document> doc) {
@@ -24,6 +25,9 @@ public:
         active.swap(doc);
     }
     QImage requestImage(const QString &, QSize *, const QSize &) override;
+
+signals:
+    void layerMissing(int serial, int page, int layer);
 
 private:
     QMutex mutex;
@@ -60,6 +64,7 @@ public:
 signals:
     void changed();
     void themeChanged();
+    void layerMissing(int serial, int page, int layer);
     void systemDarkChanged();
     void smartZoom(QPointF position);
     void inspected(int page, QVariantMap details);

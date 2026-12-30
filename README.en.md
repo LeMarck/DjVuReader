@@ -27,8 +27,9 @@ Read offline with no ads or sign-up. The app interface is in Russian.
 
 - **Library.** Search recent books by title and see covers and reading progress at a glance.
 - **Reading modes.** Scroll continuously, turn individual pages or view two-page spreads. Go full screen or set your own auto-scroll speed.
-- **Scans.** Rotate the book, trim light margins and adjust brightness and contrast. Use the 2× magnifier to inspect fine print.
-- **Themes.** Choose System, Light or Dark. System follows the OS appearance while the app is running and replaces the previous Sepia setting.
+- **Contents.** Open the outline to see the current section expanded and highlighted.
+- **Scans.** Rotate the book, trim light margins and adjust brightness, contrast, gamma and color temperature. View individual DjVu layers. Use the 2× magnifier to inspect fine print.
+- **Themes.** Choose System, Light or Dark in the library or on the reader toolbar. System follows the OS appearance while the app is running and replaces the previous Sepia setting.
 
 ## Screenshots
 
@@ -42,12 +43,12 @@ Read offline with no ads or sign-up. The app interface is in Russian.
 
 ## Installation
 
-| Platform | Download 1.1.6 | First launch |
+| Platform | Download 1.1.7 | First launch |
 | --- | --- | --- |
-| macOS 14.4+ · Apple Silicon | [DMG](https://github.com/LeMarck/DjVuReader/releases/download/v1.1.6/DjVuReader-1.1.6-macOS-arm64.dmg) | Drag the app to Applications and open it there. |
-| Windows x64 | [Installer](https://github.com/LeMarck/DjVuReader/releases/download/v1.1.6/DjVuReader-1.1.6-Windows-x64-Setup.exe) · [Portable ZIP](https://github.com/LeMarck/DjVuReader/releases/download/v1.1.6/DjVuReader-1.1.6-Windows-x64.zip) | Run the installer or extract the entire ZIP into its own folder and open `DjVuReader.exe`. |
-| Linux x86-64 | [AppImage](https://github.com/LeMarck/DjVuReader/releases/download/v1.1.6/DjVuReader-1.1.6-x86_64.AppImage) | Make the file executable. Requires glibc 2.39+ and X11 or XWayland. |
-| Debian 13 amd64 | [DEB](https://github.com/LeMarck/DjVuReader/releases/download/v1.1.6/djvureader_1.1.6-1_amd64.deb) | Use APT to install the package and its dependencies. |
+| macOS 14.4+ · Apple Silicon | [DMG](https://github.com/LeMarck/DjVuReader/releases/download/v1.1.7/DjVuReader-1.1.7-macOS-arm64.dmg) | Drag the app to Applications and open it there. |
+| Windows x64 | [Installer](https://github.com/LeMarck/DjVuReader/releases/download/v1.1.7/DjVuReader-1.1.7-Windows-x64-Setup.exe) · [Portable ZIP](https://github.com/LeMarck/DjVuReader/releases/download/v1.1.7/DjVuReader-1.1.7-Windows-x64.zip) | Run the installer or extract the entire ZIP into its own folder and open `DjVuReader.exe`. |
+| Linux x86-64 | [AppImage](https://github.com/LeMarck/DjVuReader/releases/download/v1.1.7/DjVuReader-1.1.7-x86_64.AppImage) | Make the file executable. Requires glibc 2.39+ and X11 or XWayland. |
+| Debian 13 amd64 | [DEB](https://github.com/LeMarck/DjVuReader/releases/download/v1.1.7/djvureader_1.1.7-1_amd64.deb) | Use APT to install the package and its dependencies. |
 
 The Windows installer is unsigned. The macOS app is signed ad hoc and lacks Apple notarization. If your system warns you, [verify the checksum and package provenance](CODE_SIGNING.md). Stop if they do not match. Keep system protections enabled. On macOS, see [Apple’s instructions](https://support.apple.com/102445).
 
@@ -57,14 +58,14 @@ The Windows installer is unsigned. The macOS app is signed ad hoc and lacks Appl
 **AppImage**
 
 ```sh
-chmod +x DjVuReader-1.1.6-x86_64.AppImage
-./DjVuReader-1.1.6-x86_64.AppImage
+chmod +x DjVuReader-1.1.7-x86_64.AppImage
+./DjVuReader-1.1.7-x86_64.AppImage
 ```
 
 **Debian 13**
 
 ```sh
-sudo apt install ./djvureader_1.1.6-1_amd64.deb
+sudo apt install ./djvureader_1.1.7-1_amd64.deb
 ```
 
 </details>

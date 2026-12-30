@@ -113,42 +113,7 @@ Item {
                     anchors.top: parent.top
                 }
             }
-            ActionButton {
-                id: themeButton
-                objectName: "themeButton"
-                glyph: win.reader.theme === 2 ? "system" : win.night ? "moon" : "sun"
-                hint: "Тема приложения"
-                onClicked: themeMenu.open()
-                Popup {
-                    id: themeMenu
-                    x: parent.width - width
-                    y: parent.height + 6
-                    padding: 6
-                    background: Rectangle {
-                        color: win.paper
-                        radius: 12
-                        border.color: win.line
-                    }
-                    Column {
-                        Repeater {
-                            model: win.themes
-                            ActionButton {
-                                required property int index
-                                required property string modelData
-                                width: 130
-                                objectName: "theme" + index
-                                text: modelData
-                                glyph: ["sun", "moon", "system"][index]
-                                selected: win.reader.theme === index
-                                onClicked: {
-                                    win.reader.theme = index;
-                                    themeMenu.close();
-                                }
-                            }
-                        }
-                    }
-                }
-            }
+            ThemeButton {}
         }
         Rectangle {
             Layout.fillWidth: true

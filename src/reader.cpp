@@ -21,6 +21,7 @@ void Reader::saveDisplay(const QVariantMap &options) {
 Reader::Reader(const QString &folder, Pages *pages)
     : root(folder), provider(pages), db(QSqlDatabase::addDatabase("QSQLITE", QUuid::createUuid().toString())),
       settings(root + "/session.ini", QSettings::IniFormat) {
+    connect(pages, &Pages::layerMissing, this, &Reader::layerMissing);
     QDir().mkpath(root);
     // 0 and 1 retain explicit choices. The former sepia slot now follows the OS.
     db.setDatabaseName(root + "/books.sqlite");

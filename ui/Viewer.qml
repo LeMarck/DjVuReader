@@ -17,6 +17,11 @@ Item {
     property bool trim: false
     property int brightness: 0
     property int contrast: 0
+    property int documentLayer: 0
+    property int gamma: 100
+    property int temperature: 0
+    property var missingLayers: ({})
+    readonly property bool layerMissing: !!missingLayers[page + "/" + documentLayer]
     property int speed: 40
     property bool loupe: false
     property bool playing: false
@@ -25,7 +30,7 @@ Item {
     property bool panelsHidden: false
     // Edge previews overlay the page without resizing it.
     property int previewEdge: 0
-    readonly property bool popupOpen: panel.visible || toc.visible || info.visible || speedMenu.visible || win.updatePanelVisible
+    readonly property bool popupOpen: panel.visible || toc.visible || info.visible || speedMenu.visible || themeButton.menuVisible || win.updatePanelVisible
     property var previousZoom: null
     readonly property int count: book ? book.total : 0
     readonly property int columns: mode === 2 ? 2 : 1
@@ -55,7 +60,8 @@ Item {
     readonly property real rowWidth: sheetWidth * (mode ? Math.min(columns, count - first) : 1) + (mode === 2 && first + 1 < count ? 12 : 0)
     readonly property real rowHeight: mode && count ? sheetWidth * Math.max(ratio(first), columns === 2 && first + 1 < count ? ratio(first + 1) : 0) : 0
     function imageUrl(index) {
-        return "image://pages/" + [book.serial, index, turns, Number(trim), tone, brightness, contrast].join("/");
+        const options = [tone, brightness, contrast, documentLayer, gamma, temperature];
+        return "image://pages/" + [book.serial, index, turns, Number(trim)].concat(options).join("/");
     }
     function pageTop(i) {
         return offsets[i] * sheetWidth + i * 12;
@@ -222,6 +228,12 @@ Item {
     }
     Connections {
         target: win.reader
+        function onLayerMissing(serial, page, layer) {
+            if (view.book && view.book.serial === serial) {
+                view.missingLayers[page + "/" + layer] = true;
+                view.missingLayersChanged();
+            }
+        }
         function onSmartZoom(position) {
             const point = scroll.mapFromItem(null, position.x, position.y);
             view.smartAt(point.x, point.y);
@@ -273,6 +285,8 @@ Item {
     function goBack() {
         if (info.visible)
             info.close();
+        else if (themeButton.menuVisible)
+            themeButton.closeMenu();
         else if (speedMenu.visible)
             speedMenu.close();
         else if (panel.visible)
@@ -300,6 +314,9 @@ Item {
             trim,
             brightness,
             contrast,
+            documentLayer,
+            gamma,
+            temperature,
             speed,
             fitRatio,
             widthFit
@@ -313,6 +330,9 @@ Item {
         trim = !!d.trim;
         brightness = d.brightness || 0;
         contrast = d.contrast || 0;
+        documentLayer = Math.max(0, Math.min(3, d.documentLayer || 0));
+        gamma = Math.max(50, Math.min(150, d.gamma || 100));
+        temperature = Math.max(-100, Math.min(100, d.temperature || 0));
         speed = d.speed || 40;
         widthFit = !!d.widthFit;
         fitRatio = d.fitRatio || 0;
@@ -433,8 +453,8 @@ Item {
         color: win.paper
         RowLayout {
             anchors.fill: parent
-            anchors.margins: 10
-            spacing: 5
+            anchors.margins: view.width < 600 ? 7 : 10
+            spacing: view.width < 600 ? 1 : 5
             ActionButton {
                 id: backButton
                 glyph: "back"
@@ -558,6 +578,9 @@ Item {
                 glyph: "full"
                 hint: (view.full ? "Выйти из полного экрана" : "Полный экран") + (Qt.platform.os === "osx" ? " · ⌃⌘F" : " · F11")
                 onClicked: win.toggleFull()
+            }
+            ThemeButton {
+                id: themeButton
             }
             ActionButton {
                 objectName: "display"
@@ -850,53 +873,8 @@ Item {
             }
         }
     }
-    Drawer {
+    ContentsPanel {
         id: toc
-        interactive: !!view.book && view.book.outline.length > 0
-        objectName: "drawer"
-        width: Math.min(view.width * .9, 390)
-        height: view.height
-        background: Rectangle {
-            color: win.paper
-        }
-        ListView {
-            anchors.fill: parent
-            clip: true
-            model: view.book ? view.book.outline : []
-            header: Label {
-                text: "Содержание"
-                padding: 18
-                font.bold: true
-                font.pixelSize: 21
-                color: win.ink
-            }
-            delegate: ItemDelegate {
-                id: chapter
-                required property var modelData
-                width: ListView.view.width
-                leftPadding: 16 + Math.min(5, modelData.depth) * 14
-                contentItem: RowLayout {
-                    Text {
-                        Layout.fillWidth: true
-                        wrapMode: Text.Wrap
-                        text: chapter.modelData.title
-                        textFormat: Text.PlainText
-                        font.pixelSize: 15
-                        color: win.ink
-                    }
-                    Text {
-                        text: chapter.modelData.page + 1
-                        color: win.green
-                    }
-                }
-                background: Rectangle {
-                    color: chapter.hovered || chapter.modelData.page === view.page ? win.tint : win.paper
-                }
-                onClicked: {
-                    view.jump(modelData.page);
-                    toc.close();
-                }
-            }
-        }
+        viewer: view
     }
 }
