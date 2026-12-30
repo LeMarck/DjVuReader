@@ -37,6 +37,15 @@ private slots:
         QCOMPARE(details["fields"].toMap()["Title"].toString(), QStringLiteral("Example"));
         QCOMPARE(details["text"].toString(), QStringLiteral("Есть"));
     }
+    void skippedOutlineParent() {
+        auto doc = Document::open(QUrl::fromLocalFile(QFINDTESTDATA("outline.djvu")));
+        QVERIFY2(doc->error.isEmpty(), qPrintable(doc->error));
+        // A (#1), skipped heading (no link) -> B (#2) -> C (#3).
+        QCOMPARE(doc->outline.size(), 3);
+        QCOMPARE(doc->outline[0].toMap()["depth"].toInt(), 0);
+        QCOMPARE(doc->outline[1].toMap()["depth"].toInt(), 0);
+        QCOMPARE(doc->outline[2].toMap()["depth"].toInt(), 1);
+    }
     void decode() {
         auto b = Document::open(book);
         QVERIFY2(b->error.isEmpty(), qPrintable(b->error));
@@ -80,6 +89,40 @@ private slots:
         for (int y = 0; y < normal.height(); ++y) {
             QCOMPARE(qRed(normal.pixel(50, y)) + qRed(night.pixel(50, y)), 255);
         }
+    }
+    void layersAndTone() {
+        // A bitonal scan followed by a 32x32 RGB gradient encoded with c44.
+        auto doc = Document::open(QUrl::fromLocalFile(QFINDTESTDATA("mixed.djvu")));
+        QVERIFY2(doc->error.isEmpty(), qPrintable(doc->error));
+        Pages pages;
+        pages.setDocument(doc);
+        QSignalSpy missing(&pages, &Pages::layerMissing);
+        auto scan = pages.requestImage("0/0/0/0/0", nullptr, {64, 0});
+        QVERIFY(!scan.isNull());
+        QCOMPARE(pages.requestImage("0/0/0/0/0/0/0/3", nullptr, {64, 0}), scan);
+        QCOMPARE(missing.size(), 1);
+        QCOMPARE(missing.first().at(2).toInt(), 3);
+        auto photo = doc->render(1, 64);
+        QVERIFY(!photo.isNull());
+        QCOMPARE(pages.requestImage("0/1/0/0/0/0/0/3", nullptr, {64, 0}), photo);
+        QCOMPARE(missing.size(), 1);
+        for (int layer : {1, 2}) {
+            bool fallback = false;
+            QCOMPARE(doc->render(1, 64, layer, &fallback), photo);
+            QVERIFY(fallback);
+            QCOMPARE(doc->render(0, 64, layer, &fallback), scan);
+            QVERIFY(!fallback);
+        }
+        auto corrected = [&](int gamma, int temperature) {
+            return pages.requestImage(QString("0/1/0/0/0/0/0/0/%1/%2").arg(gamma).arg(temperature), nullptr,
+                                      {64, 0});
+        };
+        QCOMPARE(corrected(100, 0), photo);
+        const auto middle = photo.pixel(32, 32);
+        QVERIFY(qRed(corrected(150, 0).pixel(32, 32)) > qRed(middle));
+        QVERIFY(qRed(corrected(50, 0).pixel(32, 32)) < qRed(middle));
+        QVERIFY(qBlue(corrected(100, 100).pixel(32, 32)) < qBlue(middle));
+        QVERIFY(qRed(corrected(100, -100).pixel(32, 32)) < qRed(middle));
     }
     void migration() {
         Pages p;

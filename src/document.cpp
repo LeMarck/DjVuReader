@@ -21,27 +21,31 @@ struct Document::Impl {
     }
 };
 
-static void walk(miniexp_t items, const QHash<QString, int> &ids, Document &book, int depth = 0) {
-    if (depth > 64)
+static void walk(miniexp_t items, const QHash<QString, int> &ids, Document &book, int depth = 0,
+                 int nesting = 0) {
+    if (nesting > 64)
         return;
     for (; miniexp_consp(items); items = miniexp_cdr(items)) {
         auto item = miniexp_car(items);
         if (!miniexp_consp(item))
             continue;
+        int childDepth = depth;
         auto name = miniexp_car(item), target = miniexp_cadr(item);
         if (miniexp_stringp(name) && miniexp_stringp(target)) {
             QString link = QString::fromUtf8(miniexp_to_str(target));
             if (link.startsWith('#')) {
                 auto key = QUrl::fromPercentEncoding(link.mid(1).toUtf8());
                 int page = ids.value(key, key.toInt() - 1);
-                if (page >= 0 && page < book.ratios.size())
+                if (page >= 0 && page < book.ratios.size()) {
+                    ++childDepth;
                     book.outline.append(
                         QVariantMap{{"title", QString::fromUtf8(miniexp_to_str(name)).trimmed()},
                                     {"page", page},
                                     {"depth", depth}});
+                }
             }
         }
-        walk(miniexp_cddr(item), ids, book, depth + 1);
+        walk(miniexp_cddr(item), ids, book, childDepth, nesting + 1);
     }
 }
 
@@ -139,7 +143,9 @@ QVariantMap Document::properties(int page) {
     return result;
 }
 
-QImage Document::render(int index, int width) {
+QImage Document::render(int index, int width, int layer, bool *fallback) {
+    if (fallback)
+        *fallback = false;
     if (index < 0 || index >= ratios.size())
         return {};
     QMutexLocker lock(&data->mutex);
@@ -163,8 +169,21 @@ QImage Document::render(int index, int width) {
     auto fmt = ddjvu_format_create(DDJVU_FORMAT_RGB24, 0, nullptr);
     ddjvu_format_set_row_order(fmt, 1);
     ddjvu_rect_t rect{0, 0, unsigned(w), unsigned(h)};
-    bool ok = ddjvu_page_render(page, DDJVU_RENDER_COLOR, &rect, &rect, fmt, image.bytesPerLine(),
-                                reinterpret_cast<char *>(image.bits()));
+    // MASKONLY reports missing masks instead of silently returning a colour pixmap.
+    constexpr ddjvu_render_mode_t modes[] = {DDJVU_RENDER_COLOR, DDJVU_RENDER_MASKONLY,
+                                             DDJVU_RENDER_FOREGROUND, DDJVU_RENDER_BACKGROUND};
+    auto draw = [&](ddjvu_render_mode_t mode) {
+        return ddjvu_page_render(page, mode, &rect, &rect, fmt, image.bytesPerLine(),
+                                 reinterpret_cast<char *>(image.bits()));
+    };
+    if (layer < 0 || layer >= int(std::size(modes)))
+        layer = 0;
+    bool ok = draw(modes[layer]);
+    if (!ok && layer) {
+        ok = draw(DDJVU_RENDER_COLOR);
+        if (fallback)
+            *fallback = ok;
+    }
     ddjvu_format_release(fmt);
     return ok ? image : QImage{};
 }
@@ -194,17 +213,23 @@ static QImage trimPaper(const QImage &image) {
                       qBound(0, (top + bottom + 1 - ch) / 2, h - ch), cw, ch);
 }
 
-static void tone(QImage &image, int mode, int brightness, int contrast) {
-    if (!mode && !brightness && !contrast)
+static void tone(QImage &image, int mode, int brightness, int contrast, int gamma, int temperature) {
+    if (!mode && !brightness && !contrast && gamma == 100 && !temperature)
         return;
-    uchar levels[256];
-    for (int i = 0; i < 256; ++i)
-        levels[i] = qBound(0, 128 + (i - 128) * (100 + contrast) / 100 + brightness * 255 / 100, 255);
+    // Build the three transfer curves once per page. Neutral settings keep the old integer mapping.
+    uchar levels[3][256];
+    for (int i = 0; i < 256; ++i) {
+        int adjusted = gamma == 100 ? i : qRound(255 * std::pow(i / 255., 100. / gamma));
+        int value = qBound(0, 128 + (adjusted - 128) * (100 + contrast) / 100 + brightness * 255 / 100, 255);
+        levels[0][i] = qRound(value * (1. + qMin(0, temperature) * .003));
+        levels[1][i] = qRound(value * (1. - std::abs(temperature) * .001));
+        levels[2][i] = qRound(value * (1. - qMax(0, temperature) * .003));
+    }
     for (int y = 0; y < image.height(); ++y) {
         auto p = image.scanLine(y);
         for (int x = 0; x < image.width(); ++x, p += 3) {
             for (int c = 0; c < 3; ++c)
-                p[c] = levels[mode == 1 ? 255 - p[c] : p[c]];
+                p[c] = levels[c][mode == 1 ? 255 - p[c] : p[c]];
         }
     }
 }
@@ -215,7 +240,7 @@ QImage Pages::requestImage(const QString &id, QSize *size, const QSize &requeste
         QMutexLocker lock(&mutex);
         doc = active;
     }
-    // serial/page/quarter-turns/trim/palette/brightness/contrast
+    // serial/page/quarter-turns/trim/palette/brightness/contrast/layer/gamma/temperature
     const auto parts = id.split('/');
     if (!doc || parts.value(0).toInt() != doc->serial)
         return {};
@@ -226,13 +251,18 @@ QImage Pages::requestImage(const QString &id, QSize *size, const QSize &requeste
     double width = requested.width() * (trim ? 1.35 : 1.);
     if (turns % 2)
         width /= doc->ratios[page].toDouble();
-    auto result = doc->render(page, qCeil(qMin(width, 4096.)));
+    const int layer = parts.value(7).toInt();
+    bool fallback = false;
+    auto result = doc->render(page, qCeil(qMin(width, 4096.)), layer, &fallback);
+    if (fallback)
+        emit layerMissing(doc->serial, page, layer);
     if (result.isNull())
         return {};
     if (trim)
         result = trimPaper(result);
     tone(result, parts.value(4).toInt(), qBound(-50, parts.value(5).toInt(), 50),
-         qBound(-75, parts.value(6).toInt(), 100));
+         qBound(-75, parts.value(6).toInt(), 100), qBound(50, parts.value(8, "100").toInt(), 150),
+         qBound(-100, parts.value(9).toInt(), 100));
     if (turns)
         result = result.transformed(QTransform().rotate(90 * turns));
     if (size)

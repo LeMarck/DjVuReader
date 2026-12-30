@@ -251,7 +251,7 @@ private slots:
         capture("resumed");
         QVERIFY(qAbs(reader.book["fraction"].toDouble() - .2) < .002);
         QMetaObject::invokeMethod(window, "leave");
-        window->resize(500, 660);
+        window->resize(480, 500);
         reader.open(QUrl::fromLocalFile(QFINDTESTDATA("single.djvu")));
         QTRY_VERIFY(!reader.busy);
         QTRY_VERIFY(viewer() && viewer()->property("ready").toBool());
@@ -281,23 +281,51 @@ private slots:
         QTest::keyClick(window, Qt::Key_Escape);
         auto display = window->findChild<QQuickItem *>("display");
         QVERIFY(display);
+        auto themeButton = viewer()->findChild<QQuickItem *>("themeButton");
+        QVERIFY(themeButton && themeButton->isVisible());
+        QVERIFY(themeButton->mapToScene({themeButton->width(), 0}).x() <= display->mapToScene({0, 0}).x());
+        QVERIFY(display->mapToScene({display->width(), 0}).x() <= window->width());
+        QTest::mouseClick(window, Qt::LeftButton, {}, themeButton->mapToScene({15, 15}).toPoint());
+        capture("reader-theme");
+        QTRY_VERIFY(viewer()->property("popupOpen").toBool());
+        auto night = visualChild(window->contentItem(), "theme1");
+        QVERIFY(night && night->isVisible());
+        QTest::mouseClick(window, Qt::LeftButton, {}, night->mapToScene({15, 15}).toPoint());
+        QTRY_VERIFY(!viewer()->property("popupOpen").toBool());
+        QCOMPARE(viewer()->property("tone").toInt(), 1);
         QTest::mouseClick(window, Qt::LeftButton, {}, display->mapToScene({15, 15}).toPoint());
         capture("compact-panel");
         QVERIFY(window->findChild<QObject *>("readingPanel")->property("opened").toBool());
         auto trimToggle = visualChild(window->contentItem(), "trimToggle");
         QVERIFY(trimToggle && trimToggle->isVisible());
         QVERIFY(!visualChild(window->contentItem(), "progressToggle"));
-        auto night = visualChild(window->contentItem(), "choiceТёмная");
-        QVERIFY(night);
-        QTest::mouseClick(window, Qt::LeftButton, {}, night->mapToScene({15, 15}).toPoint());
-        QCOMPARE(viewer()->property("tone").toInt(), 1);
+        QVERIFY(!visualChild(window->contentItem(), "choiceТёмная"));
+        QCOMPARE(window->findChild<QObject *>("readingPanel")->property("height").toReal(),
+                 viewer()->height());
         auto slider = visualChild(window->contentItem(), "sliderЯркость");
         QVERIFY(slider);
         QTest::mouseClick(window, Qt::LeftButton, {},
                           slider->mapToScene({slider->width() * .8, slider->height() / 2}).toPoint());
         QVERIFY(viewer()->property("brightness").toInt() > 0);
-        QMetaObject::invokeMethod(window->findChild<QObject *>("readingPanel"), "close");
-        QTest::qWait(350);
+        auto readingTitle = visualChild(window->contentItem(), "readingTitle");
+        auto closeReading = visualChild(window->contentItem(), "closeReading");
+        auto options = visualChild(window->contentItem(), "readingOptions");
+        auto resetBook = visualChild(window->contentItem(), "resetBook");
+        QVERIFY(readingTitle && closeReading && options && resetBook);
+        auto flick = options->property("contentItem").value<QQuickItem *>();
+        QVERIFY(flick);
+        const auto titleAt = readingTitle->mapToScene({0, 0});
+        const auto closeAt = closeReading->mapToScene({15, 15});
+        const auto end = flick->property("contentHeight").toReal() - flick->height();
+        QVERIFY(end > 0);
+        flick->setProperty("contentY", end);
+        capture("compact-scrolled");
+        QVERIFY(flick->property("contentY").toReal() > 0);
+        QVERIFY(resetBook->mapToScene({0, resetBook->height()}).y() <= window->height() + 1);
+        QCOMPARE(readingTitle->mapToScene({0, 0}), titleAt);
+        QCOMPARE(closeReading->mapToScene({15, 15}), closeAt);
+        QTest::mouseClick(window, Qt::LeftButton, {}, closeAt.toPoint());
+        QTRY_VERIFY(!window->findChild<QObject *>("readingPanel")->property("visible").toBool());
         QMetaObject::invokeMethod(window, "leave");
         QTest::qWait(150);
         QTRY_VERIFY(window->property("night").toBool());
@@ -391,6 +419,150 @@ private slots:
             QCOMPARE(value(), 1.);
             stage("", 0, 0);
         }
+    }
+    void readingControls() {
+        QTemporaryDir dir;
+        auto pages = new Pages;
+        Reader reader(dir.path(), pages);
+        ReleaseNetwork network;
+        network.body = R"({"draft":false,"prerelease":false,"tag_name":"v1.0.0"})";
+        Updates updates(dir.path(), &network);
+        QQmlApplicationEngine engine;
+        engine.addImageProvider("pages", pages);
+        engine.setInitialProperties(
+            {{"reader", QVariant::fromValue(&reader)}, {"updates", QVariant::fromValue(&updates)}});
+        engine.load(QUrl::fromLocalFile(QFINDTESTDATA("../ui/Main.qml")));
+        QCOMPARE(engine.rootObjects().size(), 1);
+        auto window = qobject_cast<QQuickWindow *>(engine.rootObjects().first());
+        auto viewer = [&] { return window->findChild<QQuickItem *>("viewer"); };
+        auto book = QUrl::fromLocalFile(QFINDTESTDATA("book.djvu"));
+        reader.open(book);
+        QTRY_VERIFY(!reader.busy);
+        QTRY_VERIFY(viewer() && viewer()->property("ready").toBool());
+        auto v = viewer();
+        window->resize(960, 740);
+        auto panel = window->findChild<QObject *>("readingPanel");
+        QVERIFY(panel);
+        QVERIFY(QMetaObject::invokeMethod(panel, "open"));
+        QTRY_VERIFY(panel->property("opened").toBool());
+        auto child = [&](const QString &name) { return visualChild(window->contentItem(), name); };
+        auto layer = child("documentLayer");
+        QVERIFY(layer);
+        auto hint = child("layerHint");
+        QVERIFY(hint && !hint->isVisible());
+        auto width = layer->width();
+        layer->forceActiveFocus();
+        for (int i = 0; i < 3; ++i)
+            QTest::keyClick(window, Qt::Key_Down);
+        QTRY_COMPARE(v->property("documentLayer").toInt(), 3);
+        QTRY_VERIFY(v->property("layerMissing").toBool());
+        QVERIFY(hint->isVisible());
+        QCOMPARE(layer->width(), width);
+        v->setProperty("brightness", 10);
+        v->setProperty("contrast", 12);
+        v->setProperty("temperature", -43);
+        v->setProperty("gamma", 110);
+        reader.setTheme(1);
+        QTest::qWait(200);
+        QCOMPARE(v->property("temperature").toInt(), -43);
+        for (const auto &label : QStringList{"Цветовая температура", "Гамма", "Контраст", "Яркость"}) {
+            auto reset = child("reset" + label);
+            QVERIFY(reset && reset->isEnabled());
+            auto content = reset->property("contentItem").value<QQuickItem *>();
+            QVERIFY(content);
+            QCOMPARE(content->x(), 8.);
+            QCOMPARE(reset->width() - content->x() - content->width(), 8.);
+            const auto before = content->mapToScene({0, 0});
+            QTest::mouseMove(window, reset->mapToScene({10, 10}).toPoint());
+            QTRY_VERIFY(reset->property("hovered").toBool());
+            QCOMPARE(content->mapToScene({0, 0}), before);
+            if (label == "Цветовая температура" && qEnvironmentVariableIsSet("READER_SCREENSHOTS"))
+                window->grabWindow().save("adjustments.png");
+            QTest::mouseClick(window, Qt::LeftButton, {}, reset->mapToScene({10, 10}).toPoint());
+            QTRY_VERIFY(!reset->isEnabled());
+            if (label == "Цветовая температура") {
+                QCOMPARE(v->property("temperature").toInt(), 0);
+                QCOMPARE(v->property("gamma").toInt(), 110);
+                QCOMPARE(v->property("contrast").toInt(), 12);
+                QCOMPARE(v->property("brightness").toInt(), 10);
+            }
+        }
+        QCOMPARE(v->property("documentLayer").toInt(), 3);
+        auto reset = child("resetBook");
+        QVERIFY(reset);
+        QTest::mouseClick(window, Qt::LeftButton, {}, reset->mapToScene({15, 15}).toPoint());
+        QCOMPARE(v->property("documentLayer").toInt(), 0);
+        QCOMPARE(layer->property("currentIndex").toInt(), 0);
+        QCOMPARE(v->property("gamma").toInt(), 100);
+        QVERIFY(QMetaObject::invokeMethod(panel, "close"));
+        QTRY_VERIFY(!panel->property("visible").toBool());
+
+        QVariantList outline;
+        for (int i = 0; i < 60; ++i) {
+            const int page = i < 30 ? i * 5 + 2 : i == 30 ? 173 : 188 + (i - 31) * 5;
+            outline.append(QVariantMap{{"page", page},
+                                       {"title", QString("Раздел %1").arg(i)},
+                                       {"depth", i == 30   ? 2
+                                                 : i == 29 ? 1
+                                                           : 0}});
+        }
+        auto data = reader.book;
+        data["outline"] = outline;
+        v->setProperty("book", data);
+        auto toc = window->findChild<QObject *>("drawer");
+        QVERIFY(toc);
+        QVERIFY(QMetaObject::invokeMethod(toc, "open"));
+        QTRY_VERIFY(toc->property("opened").toBool());
+        QCOMPARE(toc->property("currentSection").toInt(), -1);
+        auto reveal = [&](int page) {
+            QVERIFY(QMetaObject::invokeMethod(toc, "reveal", Q_ARG(QVariant, page)));
+        };
+        reveal(147);
+        QCOMPARE(toc->property("currentSection").toInt(), 29);
+        auto chapters = child("chapterList");
+        QVERIFY(chapters);
+        QVERIFY(QMetaObject::invokeMethod(toc, "toggle", Q_ARG(QVariant, 29)));
+        QCOMPARE(chapters->property("count").toInt(), 59);
+        reveal(147);
+        QCOMPARE(chapters->property("count").toInt(), 60);
+        reveal(173);
+        QCOMPARE(toc->property("currentSection").toInt(), 30);
+        QVERIFY(QMetaObject::invokeMethod(toc, "toggle", Q_ARG(QVariant, 28)));
+        reveal(177);
+        QCOMPARE(toc->property("currentSection").toInt(), 30);
+        QTRY_VERIFY(child("chapter30"));
+        auto list = child("chapterList");
+        QVERIFY(list);
+        auto active = child("chapter30");
+        QVERIFY(qAbs(active->mapToItem(list, {0, active->height() / 2}).y() - list->height() / 2) < 50);
+        list->setProperty("contentY", list->property("originY"));
+        QTest::qWait(100);
+        QCOMPARE(list->property("contentY").toReal(), list->property("originY").toReal());
+        reveal(1000);
+        QCOMPARE(toc->property("currentSection").toInt(), 59);
+        QCOMPARE(v->property("page").toInt(), 0);
+        QVERIFY(QMetaObject::invokeMethod(toc, "close"));
+        QTRY_VERIFY(!toc->property("visible").toBool());
+        // Multiple nested headings may share the same starting page.
+        for (int i = 0; i <= 30; ++i) {
+            auto item = outline.at(i).toMap();
+            item["page"] = 0;
+            outline[i] = item;
+        }
+        data["outline"] = outline;
+        v->setProperty("book", data);
+        QVERIFY(QMetaObject::invokeMethod(toc, "open"));
+        QTRY_VERIFY(toc->property("opened").toBool());
+        QCOMPARE(toc->property("currentSection").toInt(), 30);
+        QTRY_VERIFY(child("chapter30"));
+        QVERIFY(list->property("contentY").toReal() > list->property("originY").toReal());
+        if (qEnvironmentVariableIsSet("READER_SCREENSHOTS"))
+            window->grabWindow().save("sections.png");
+        auto closeContents = child("closeContents");
+        QVERIFY(closeContents && closeContents->isVisible());
+        QTest::mouseClick(window, Qt::LeftButton, {}, closeContents->mapToScene({15, 15}).toPoint());
+        QTRY_VERIFY(!toc->property("visible").toBool());
+        QCOMPARE(v->property("page").toInt(), 0);
     }
     void comfort() {
         QTemporaryDir dir;
@@ -625,6 +797,9 @@ private slots:
         v->setProperty("trim", true);
         v->setProperty("brightness", 12);
         v->setProperty("contrast", -10);
+        v->setProperty("temperature", -35);
+        v->setProperty("documentLayer", 1);
+        v->setProperty("gamma", 112);
         v->setProperty("speed", 75);
         v->setProperty("loupe", true);
         QTest::mouseMove(window, {480, 360});
@@ -642,6 +817,9 @@ private slots:
         QCOMPARE(v->property("tone").toInt(), int(reader.systemDark()));
         QCOMPARE(v->property("brightness").toInt(), 12);
         QCOMPARE(v->property("contrast").toInt(), -10);
+        QCOMPARE(v->property("temperature").toInt(), -35);
+        QCOMPARE(v->property("documentLayer").toInt(), 1);
+        QCOMPARE(v->property("gamma").toInt(), 112);
         QCOMPARE(v->property("speed").toInt(), 75);
         QVERIFY(v->property("trim").toBool());
         QVERIFY(!v->property("loupe").toBool());
