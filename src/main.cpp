@@ -17,6 +17,9 @@
 #include <QSslSocket>
 #include <QQmlApplicationEngine>
 #include <QQuickStyle>
+#ifdef Q_OS_MACOS
+void installApplicationMenu(QQuickWindow *window);
+#endif
 int main(int argc, char **argv) {
     QGuiApplication app(argc, argv);
     const bool preflight = app.arguments().value(1) == "--check-tls";
@@ -89,6 +92,10 @@ int main(int argc, char **argv) {
     else
         reader.resume();
     window->show();
+#ifdef Q_OS_MACOS
+    if (reader.nativeMenus())
+        installApplicationMenu(window);
+#endif
     QTimer::singleShot(0, &app, [folder, &app] {
         if (!UpdateFiles::clean(folder))
             QTimer::singleShot(5000, &app, [folder] { UpdateFiles::clean(folder); });

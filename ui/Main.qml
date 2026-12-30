@@ -8,11 +8,75 @@ ApplicationWindow {
     required property var reader
     required property var updates
     readonly property bool updatePanelVisible: updatePanel.visible
+    readonly property Commands commands: Commands {}
+    readonly property bool blocked: updatePanel.visible || picker.visible || message.visible || helpPanel.visible
+    readonly property bool menuActive: menus.openMenu || menus.revealed
+    readonly property bool editing: activeFocusItem instanceof TextField
+    menuBar: AppMenuBar {
+        id: menus
+    }
+    readonly property bool applicationMenuEnabled: commands.available
+    function requestUpdateCheck() {
+        commands.updates.trigger();
+    }
+    function bringForward() {
+        if (active && visible && visibility !== Window.Minimized)
+            return;
+        if (!visible || visibility === Window.Minimized)
+            showNormal();
+        raise();
+        requestActivate();
+    }
+    function explain(heading, detail) {
+        bringForward();
+        message.title = heading;
+        message.text = detail;
+        message.open();
+    }
+    function aboutReader() {
+        bringForward();
+        helpPanel.show(true);
+    }
+    function shortcuts() {
+        bringForward();
+        helpPanel.show(false);
+    }
+    HelpPanel {
+        id: helpPanel
+    }
+    MessageDialog {
+        id: message
+        buttons: MessageDialog.Ok
+    }
+    Connections {
+        target: win.reader
+        function onMenuRequested() {
+            menus.toggle();
+        }
+        function onReplacingBook() {
+            if (win.activeViewer)
+                win.activeViewer.persist();
+            view.switching = true;
+        }
+        function onChanged() {
+            view.switching = false;
+            if (win.reading && win.reader.error && !win.reader.busy)
+                win.explain("Не удалось открыть книгу", win.reader.error);
+        }
+    }
+    onVisibleChanged: {
+        if (!visible && activeViewer)
+            activeViewer.playing = false;
+    }
+    onActiveChanged: {
+        if (!active && activeViewer)
+            activeViewer.playing = false;
+    }
     property bool manualCheck: false
     property bool pendingOffer: false
     Timer {
         interval: 0
-        running: win.pendingOffer && !win.reader.busy && !picker.visible && (!win.reading || (win.activeViewer && win.activeViewer.ready))
+        running: win.visible && win.visibility !== Window.Minimized && win.pendingOffer && !win.reader.busy && !win.blocked && !win.menuActive && (!win.reading || (win.activeViewer && win.activeViewer.ready))
         onTriggered: {
             win.pendingOffer = false;
             if (!win.manualCheck && win.updates.version)
@@ -20,10 +84,14 @@ ApplicationWindow {
         }
     }
     function showUpdates() {
+        checkUpdates(false);
+    }
+    function checkUpdates(refresh) {
+        bringForward();
         manualCheck = true;
         pendingOffer = false;
         updatePanel.open();
-        if (!updates.version)
+        if (refresh || !updates.version)
             updates.check();
     }
     UpdatePanel {
@@ -68,12 +136,22 @@ ApplicationWindow {
     title: reading ? reader.book.title + " · DjVu Reader" : "DjVu Reader"
     FileDialog {
         id: picker
+        objectName: "filePicker"
         title: "Открыть книгу"
         nameFilters: ["DjVu (*.djvu *.djv *.DJVU *.DJV)", "Все файлы (*)"]
-        onAccepted: win.reader.open(selectedFile)
+        onAccepted: win.openBook(selectedFile)
     }
     function choose() {
+        bringForward();
         picker.open();
+    }
+    function openBook(url) {
+        bringForward();
+        if (activeViewer) {
+            activeViewer.playing = false;
+            activeViewer.persist();
+        }
+        reader.open(url);
     }
     property bool wasMaximized: false
     function toggleFull() {
@@ -87,21 +165,6 @@ ApplicationWindow {
             showFullScreen();
         }
     }
-    Shortcut {
-        sequences: [StandardKey.Close]
-        enabled: Qt.platform.os === "osx"
-        onActivated: win.close()
-    }
-    Shortcut {
-        sequence: "Ctrl+M"
-        enabled: Qt.platform.os === "osx"
-        onActivated: win.showMinimized()
-    }
-    Shortcut {
-        sequence: Qt.platform.os === "osx" ? "Meta+Ctrl+F" : "F11"
-        enabled: (win.reading || Qt.platform.os === "osx") && !updatePanel.visible
-        onActivated: win.toggleFull()
-    }
     function leave() {
         if (visibility === Window.FullScreen)
             toggleFull();
@@ -110,18 +173,13 @@ ApplicationWindow {
         reader.back();
     }
     Shortcut {
-        sequences: [StandardKey.Open]
-        enabled: !win.reading && !win.reader.busy && !updatePanel.visible
-        onActivated: win.choose()
-    }
-    Shortcut {
         sequence: "Escape"
-        enabled: win.reading && !updatePanel.visible
+        enabled: win.reading && !win.blocked && !win.menuActive && !win.reader.busy
         onActivated: win.activeViewer.goBack()
     }
     Shortcut {
         sequence: "Back"
-        enabled: win.reading && !updatePanel.visible
+        enabled: win.reading && !win.blocked && !win.menuActive && !win.reader.busy
         onActivated: win.activeViewer.goBack()
     }
     onClosing: close => {
@@ -129,7 +187,10 @@ ApplicationWindow {
             close.accepted = false;
             return;
         }
+        helpPanel.close();
+        updatePanel.close();
         if (win.activeViewer) {
+            win.activeViewer.closePopups();
             win.activeViewer.playing = false;
             win.activeViewer.persist();
         }
@@ -137,8 +198,11 @@ ApplicationWindow {
     Connections {
         target: Qt.application
         function onStateChanged() {
-            if (win.activeViewer)
+            if (win.activeViewer) {
+                if (Application.state !== Qt.ApplicationActive)
+                    win.activeViewer.playing = false;
                 win.activeViewer.persist();
+            }
         }
     }
     Loader {
@@ -149,7 +213,8 @@ ApplicationWindow {
     Loader {
         id: view
         anchors.fill: parent
-        active: win.reading
+        property bool switching: false
+        active: win.reading && !switching
         sourceComponent: Viewer {}
     }
 }

@@ -13,7 +13,7 @@ Item {
     readonly property bool compact: width < 680
     Shortcut {
         sequences: [StandardKey.Find]
-        enabled: search.visible && !win.updatePanelVisible
+        enabled: search.visible && !win.blocked
         onActivated: {
             search.forceActiveFocus();
             search.selectAll();
@@ -21,7 +21,7 @@ Item {
     }
     DropArea {
         id: drop
-        enabled: !win.updatePanelVisible
+        enabled: !win.blocked
         anchors.fill: parent
         onEntered: drag => drag.accepted = drag.hasUrls
         onDropped: event => {
@@ -101,7 +101,8 @@ Item {
                 objectName: "updatesButton"
                 enabled: !home.api.busy
                 glyph: "update"
-                hint: win.updates.version ? "Доступно обновление" : "Проверить обновления"
+                visible: !!win.updates.version
+                hint: "Доступно обновление"
                 onClicked: win.showUpdates()
                 Rectangle {
                     visible: !!win.updates.version
@@ -155,7 +156,7 @@ Item {
                         glyph: "folder"
                         text: "Открыть файл"
                         enabled: !home.api.busy
-                        onClicked: win.choose()
+                        onClicked: win.commands.open.trigger()
                     }
                     Text {
                         anchors.verticalCenter: parent.verticalCenter

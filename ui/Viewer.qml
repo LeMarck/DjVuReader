@@ -30,7 +30,7 @@ Item {
     property bool panelsHidden: false
     // Edge previews overlay the page without resizing it.
     property int previewEdge: 0
-    readonly property bool popupOpen: panel.visible || toc.visible || info.visible || speedMenu.visible || themeButton.menuVisible || win.updatePanelVisible
+    readonly property bool popupOpen: panel.visible || toc.visible || info.visible || speedMenu.visible || themeButton.menuVisible || win.blocked
     property var previousZoom: null
     readonly property int count: book ? book.total : 0
     readonly property int columns: mode === 2 ? 2 : 1
@@ -221,10 +221,8 @@ Item {
     function navigate() {
         if (book.outline.length)
             toc.open();
-        else {
-            number.forceActiveFocus();
-            number.selectAll();
-        }
+        else
+            focusNumber();
     }
     Connections {
         target: win.reader
@@ -240,11 +238,6 @@ Item {
         }
     }
     Shortcut {
-        sequence: "F8"
-        enabled: !view.popupOpen
-        onActivated: view.setPanelsHidden(!view.panelsHidden)
-    }
-    Shortcut {
         sequence: "F6"
         enabled: !view.popupOpen
         onActivated: {
@@ -253,34 +246,24 @@ Item {
         }
     }
     Shortcut {
-        sequence: "Ctrl+I"
-        enabled: !view.popupOpen
-        onActivated: view.openInfo()
+        sequence: "Ctrl+="
+        enabled: win.commands.zoomIn.enabled
+        onActivated: win.commands.zoomIn.trigger()
     }
-    Shortcut {
-        sequences: ["Ctrl++", "Ctrl+="]
-        enabled: !view.popupOpen
-        onActivated: view.adjust(1.2)
+    function openSettings() {
+        panel.open();
     }
-    Shortcut {
-        sequence: "Ctrl+-"
-        enabled: !view.popupOpen
-        onActivated: view.adjust(1 / 1.2)
+    function focusNumber() {
+        preview(Qt.BottomEdge);
+        number.forceActiveFocus();
+        number.selectAll();
     }
-    Shortcut {
-        sequence: "Ctrl+0"
-        enabled: !view.popupOpen
-        onActivated: view.magnify(1)
-    }
-    Shortcut {
-        sequence: "Ctrl+1"
-        enabled: !view.popupOpen
-        onActivated: view.fitWidth()
-    }
-    Shortcut {
-        sequence: "Ctrl+2"
-        enabled: !view.popupOpen
-        onActivated: view.fitPage()
+    function closePopups() {
+        info.close();
+        themeButton.closeMenu();
+        speedMenu.close();
+        panel.close();
+        toc.close();
     }
     function goBack() {
         if (info.visible)
@@ -405,7 +388,7 @@ Item {
         id: motion
         interval: 16
         repeat: true
-        running: view.playing && !view.popupOpen && !scroll.moving && Application.state === Qt.ApplicationActive
+        running: view.playing && !view.popupOpen && !win.menuActive && !win.blocked && !scroll.moving && Application.state === Qt.ApplicationActive
         property real elapsed: 0
         onRunningChanged: elapsed = 0
         onTriggered: view.advance(interval)
@@ -459,7 +442,7 @@ Item {
                 id: backButton
                 glyph: "back"
                 hint: "К библиотеке"
-                onClicked: win.leave()
+                onClicked: win.commands.library.trigger()
             }
             Item {
                 Layout.fillWidth: true
@@ -485,7 +468,7 @@ Item {
                     glyph: "info"
                     hint: "Свойства документа"
                     ink: hovered || visualFocus ? win.green : win.muted
-                    onClicked: view.openInfo()
+                    onClicked: win.commands.properties.trigger()
                 }
             }
             ReadingButton {
@@ -559,7 +542,7 @@ Item {
                 glyph: "minus"
                 enabled: view.effectiveZoom > .5
                 hint: "Уменьшить"
-                onClicked: view.adjust(1 / 1.2)
+                onClicked: win.commands.zoomOut.trigger()
             }
             ReadingButton {
                 text: view.fitRatio ? "Лист" : Math.round(view.effectiveZoom * 100) + "%"
@@ -571,13 +554,13 @@ Item {
                 glyph: "plus"
                 enabled: view.effectiveZoom < 4
                 hint: "Увеличить"
-                onClicked: view.adjust(1.2)
+                onClicked: win.commands.zoomIn.trigger()
             }
             ActionButton {
                 objectName: "fullscreen"
                 glyph: "full"
                 hint: (view.full ? "Выйти из полного экрана" : "Полный экран") + (Qt.platform.os === "osx" ? " · ⌃⌘F" : " · F11")
-                onClicked: win.toggleFull()
+                onClicked: win.commands.full.trigger()
             }
             ThemeButton {
                 id: themeButton
@@ -586,7 +569,7 @@ Item {
                 objectName: "display"
                 glyph: "switches"
                 hint: "Настройки чтения"
-                onClicked: panel.open()
+                onClicked: win.commands.settings.trigger()
             }
         }
     }
@@ -791,7 +774,7 @@ Item {
                 glyph: "previous"
                 hint: "Назад"
                 enabled: view.first > 0
-                onClicked: view.step(-1)
+                onClicked: win.commands.previous.trigger()
             }
             TextField {
                 id: number
@@ -816,7 +799,7 @@ Item {
                 onActiveFocusChanged: if (activeFocus)
                     selectAll()
                 Binding on text {
-                    when: !number.activeFocus
+                    when: !number.activeFocus && !win.menuActive
                     value: String(view.page + 1)
                     restoreMode: Binding.RestoreNone
                 }
@@ -863,7 +846,7 @@ Item {
                 glyph: "next"
                 hint: "Вперёд"
                 enabled: view.first + view.columns < view.count
-                onClicked: view.step(1)
+                onClicked: win.commands.next.trigger()
             }
             Text {
                 visible: !view.mode || view.width > 400
