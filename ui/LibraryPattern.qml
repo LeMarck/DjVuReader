@@ -4,6 +4,7 @@ import QtQuick
 Canvas {
     id: pattern
     objectName: "libraryPattern"
+    property bool verticalFade: false
     required property bool compact
     required property bool dragging
     required property bool night
@@ -48,11 +49,18 @@ Canvas {
         for (let x = wBox - w; x + w > 0; x -= w)
             for (let y = top > 0 ? top - h : top; y < hBox; y += h)
                 c.drawImage(tile, x, y, w, h);
-        const fade = c.createLinearGradient(narrow ? wBox * .31 : 0, 0, wBox, 0);
-        fade.addColorStop(.28, Qt.rgba(ink.r, ink.g, ink.b, 0));
-        fade.addColorStop(.40, Qt.rgba(ink.r, ink.g, ink.b, .067));
-        fade.addColorStop(.57, Qt.rgba(ink.r, ink.g, ink.b, .69));
-        fade.addColorStop(.79, ink);
+        let fade;
+        if (verticalFade) {
+            fade = c.createLinearGradient(0, 0, 0, hBox);
+            fade.addColorStop(.2, ink);
+            fade.addColorStop(1, Qt.rgba(ink.r, ink.g, ink.b, 0));
+        } else {
+            fade = c.createLinearGradient(narrow ? wBox * .31 : 0, 0, wBox, 0);
+            fade.addColorStop(.28, Qt.rgba(ink.r, ink.g, ink.b, 0));
+            fade.addColorStop(.40, Qt.rgba(ink.r, ink.g, ink.b, .067));
+            fade.addColorStop(.57, Qt.rgba(ink.r, ink.g, ink.b, .69));
+            fade.addColorStop(.79, ink);
+        }
         c.globalCompositeOperation = "source-in";
         c.fillStyle = fade;
         c.fillRect(0, 0, wBox, hBox);

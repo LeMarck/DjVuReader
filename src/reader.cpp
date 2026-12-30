@@ -5,6 +5,7 @@
 #include <QGuiApplication>
 #include <QStyleHints>
 #include <QNativeGestureEvent>
+#include <utility>
 
 static QString displayKey(const QString &path) {
     return "display/" + QCryptographicHash::hash(path.toUtf8(), QCryptographicHash::Sha256).toHex();
@@ -49,6 +50,13 @@ Reader::~Reader() {
     db = {};
     QSqlDatabase::removeDatabase(name);
 }
+bool Reader::nativeMenus() const {
+#if QT_VERSION >= QT_VERSION_CHECK(6, 8, 0)
+    return QGuiApplication::platformName() == "cocoa";
+#else
+    return false;
+#endif
+}
 bool Reader::systemDark() const {
     return qobject_cast<QGuiApplication *>(QCoreApplication::instance()) &&
            QGuiApplication::styleHints()->colorScheme() == Qt::ColorScheme::Dark;
@@ -60,6 +68,22 @@ void Reader::watchGestures(QObject *window) {
 }
 
 bool Reader::eventFilter(QObject *, QEvent *event) {
+    // A standalone Alt reveals the menu. Leave AltGr and modified shortcuts alone.
+    if (event->type() == QEvent::FocusOut || event->type() == QEvent::MouseButtonPress ||
+        (event->type() == QEvent::ShortcutOverride && static_cast<QKeyEvent *>(event)->key() != Qt::Key_Alt))
+        altPressed = false;
+    if (event->type() == QEvent::KeyPress || event->type() == QEvent::KeyRelease) {
+        auto key = static_cast<QKeyEvent *>(event);
+        if (!key->isAutoRepeat()) {
+            bool standalone = key->key() == Qt::Key_Alt && !(key->modifiers() & ~Qt::AltModifier);
+            if (event->type() == QEvent::KeyPress)
+                altPressed = standalone;
+            else if (std::exchange(altPressed, false) && standalone && !nativeMenus()) {
+                emit menuRequested();
+                return true;
+            }
+        }
+    }
     if (event->type() == QEvent::NativeGesture) {
         const auto gesture = static_cast<QNativeGestureEvent *>(event);
         if (gesture->gestureType() == Qt::SmartZoomNativeGesture)
@@ -108,7 +132,7 @@ void Reader::resume() {
         open(QUrl::fromLocalFile(path));
 }
 void Reader::open(const QUrl &url) {
-    if (busy || !book.isEmpty())
+    if (busy)
         return;
     busy = true;
     error.clear();
@@ -118,7 +142,8 @@ void Reader::open(const QUrl &url) {
         auto doc = watcher->result();
         watcher->deleteLater();
         busy = false;
-        settings.remove("last");
+        if (book.isEmpty())
+            settings.remove("last");
         error = doc->error;
         if (error.isEmpty()) {
             auto cover = root + "/" +
@@ -137,6 +162,8 @@ void Reader::open(const QUrl &url) {
             if (!q.exec())
                 error = q.lastError().text();
             else {
+                if (!book.isEmpty())
+                    emit replacingBook();
                 for (const auto &row : recent()) {
                     if (row.toMap()["path"] != doc->path)
                         continue;
@@ -162,7 +189,7 @@ void Reader::save(int page, double fraction, double zoom, double horizontal) {
     if (book.isEmpty() || page < 0 || page >= book["total"].toInt())
         return;
     QSqlQuery q(db);
-    q.prepare("UPDATE books SET page=?,fraction=?,zoom=?,horizontal=? WHERE path=?");
+    q.prepare("UPDATE books SET page=min(?,total-1),fraction=?,zoom=?,horizontal=? WHERE path=?");
     q.addBindValue(page);
     q.addBindValue(qBound(0., fraction, 1.));
     q.addBindValue(qBound(.5, zoom, 4.));
@@ -172,6 +199,7 @@ void Reader::save(int page, double fraction, double zoom, double horizontal) {
         qWarning() << q.lastError();
 }
 void Reader::back() {
+    error.clear();
     settings.remove("last");
     settings.sync();
     current.reset();

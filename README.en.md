@@ -43,12 +43,12 @@ Read offline with no ads or sign-up. The app interface is in Russian.
 
 ## Installation
 
-| Platform | Download 1.1.7 | First launch |
+| Platform | Download 1.1.8 | First launch |
 | --- | --- | --- |
-| macOS 14.4+ · Apple Silicon | [DMG](https://github.com/LeMarck/DjVuReader/releases/download/v1.1.7/DjVuReader-1.1.7-macOS-arm64.dmg) | Drag the app to Applications and open it there. |
-| Windows x64 | [Installer](https://github.com/LeMarck/DjVuReader/releases/download/v1.1.7/DjVuReader-1.1.7-Windows-x64-Setup.exe) · [Portable ZIP](https://github.com/LeMarck/DjVuReader/releases/download/v1.1.7/DjVuReader-1.1.7-Windows-x64.zip) | Run the installer or extract the entire ZIP into its own folder and open `DjVuReader.exe`. |
-| Linux x86-64 | [AppImage](https://github.com/LeMarck/DjVuReader/releases/download/v1.1.7/DjVuReader-1.1.7-x86_64.AppImage) | Make the file executable. Requires glibc 2.39+ and X11 or XWayland. |
-| Debian 13 amd64 | [DEB](https://github.com/LeMarck/DjVuReader/releases/download/v1.1.7/djvureader_1.1.7-1_amd64.deb) | Use APT to install the package and its dependencies. |
+| macOS 14.4+ · Apple Silicon | [DMG](https://github.com/LeMarck/DjVuReader/releases/download/v1.1.8/DjVuReader-1.1.8-macOS-arm64.dmg) | Drag the app to Applications and open it there. |
+| Windows x64 | [Installer](https://github.com/LeMarck/DjVuReader/releases/download/v1.1.8/DjVuReader-1.1.8-Windows-x64-Setup.exe) · [Portable ZIP](https://github.com/LeMarck/DjVuReader/releases/download/v1.1.8/DjVuReader-1.1.8-Windows-x64.zip) | Run the installer or extract the entire ZIP into its own folder and open `DjVuReader.exe`. |
+| Linux x86-64 | [AppImage](https://github.com/LeMarck/DjVuReader/releases/download/v1.1.8/DjVuReader-1.1.8-x86_64.AppImage) | Make the file executable. Requires glibc 2.39+ and X11 or XWayland. |
+| Debian 13 amd64 | [DEB](https://github.com/LeMarck/DjVuReader/releases/download/v1.1.8/djvureader_1.1.8-1_amd64.deb) | Use APT to install the package and its dependencies. |
 
 The Windows installer is unsigned. The macOS app is signed ad hoc and lacks Apple notarization. If your system warns you, [verify the checksum and package provenance](CODE_SIGNING.md). Stop if they do not match. Keep system protections enabled. On macOS, see [Apple’s instructions](https://support.apple.com/102445).
 
@@ -58,23 +58,23 @@ The Windows installer is unsigned. The macOS app is signed ad hoc and lacks Appl
 **AppImage**
 
 ```sh
-chmod +x DjVuReader-1.1.7-x86_64.AppImage
-./DjVuReader-1.1.7-x86_64.AppImage
+chmod +x DjVuReader-1.1.8-x86_64.AppImage
+./DjVuReader-1.1.8-x86_64.AppImage
 ```
 
 **Debian 13**
 
 ```sh
-sudo apt install ./djvureader_1.1.7-1_amd64.deb
+sudo apt install ./djvureader_1.1.8-1_amd64.deb
 ```
 
 </details>
 
 ## Updates
 
-DjVu Reader checks GitHub for the latest stable release in the background every time you start the app. Starting with 1.1.5, this applies even if you previously disabled checks. Click the down arrow next to the library theme button to [check manually](docs/screenshots/updates.png). Reading works offline.
+DjVu Reader checks GitHub for the latest stable release in the background every time you start the app. Starting with 1.1.5, this applies even if you previously disabled checks. To check manually on macOS, choose **DjVu Reader → Проверить обновления…** (Check for updates). On Windows and Linux, press and release `Alt`, then choose **Справка → Проверить обновления…** (Help → Check for updates). Reading works offline.
 
-When an update is available, a dialog shows the release notes. Choose **Позже** (later) to close the dialog. If an update is still available, the app offers it again at the next launch. You can reopen it manually at any time. Close other copies before choosing **Скачать и установить** (download and install). Only then does the reader download the package into a temporary directory, check its size and SHA-256 against GitHub release metadata, install it and restart. A single progress bar tracks the download, verification, installation and restart. You can cancel during the download. Approve system prompts if required.
+When an update is available, a dialog shows the release notes. Choose **Позже** (later) to close the dialog. If an update is still available, the app offers it again at the next launch. The arrow in the library appears only when an update is available. It stays visible after you choose Later and reopens the [update dialog](docs/screenshots/updates.png). Close other copies before choosing **Скачать и установить** (download and install). Only then does the reader download the package into a temporary directory, check its size and SHA-256 against GitHub release metadata, install it and restart. A single progress bar tracks the download, verification, installation and restart. You can cancel during the download. Approve system prompts if required.
 
 The updater replaces a writable macOS app from its DMG, runs the Windows installer or extracts the portable ZIP with system tar.exe, replaces a writable AppImage, or uses APT and polkit on Debian 13. Keep portable installations in a dedicated directory. Use **Скачать в браузере** for manual installation. If automatic installation is unavailable or fails, use the package or release page link. See [package verification](CODE_SIGNING.md). Install the latest release manually when upgrading from 1.1.2 or earlier.
 
@@ -88,7 +88,9 @@ Select a recent book to resume reading. **×** removes its history entry and lea
 
 Open **Настройки чтения** (Reading settings) to choose a mode and adjust the image. Page settings and scrolling speed are saved per book. The magnifier and auto-scroll start disabled. Removing a book from history clears its settings.
 
-The top toolbar includes the magnifier and auto-scroll. Click the arrow beside Play to change the speed. Click the ⓘ icon next to the file name to open document properties.
+Open another book from **Файл** (File) while reading to switch books and save your place. On Windows and Linux, press and release `Alt` to open the menu and use the arrow keys to navigate.
+
+The top toolbar includes the magnifier and auto-scroll. Auto-scroll stops when you switch to another application. Click the arrow beside Play to change the speed. Click the ⓘ icon next to the file name to open document properties.
 
 Click the page once to hide or restore the toolbars. While they are hidden, move the pointer to the top or bottom edge to briefly reveal the corresponding toolbar. In multi-page documents, a thin progress bar appears automatically when the bottom toolbar is hidden.
 
@@ -98,7 +100,7 @@ Use `⌘` instead of `Ctrl` for keyboard shortcuts on macOS.
 
 | Action | Key or gesture |
 | --- | --- |
-| Open a file from the library | `Ctrl+O` or `⌘O` on macOS |
+| Open a file from the library or while reading | `Ctrl+O` or `⌘O` on macOS |
 | Scroll up or down | `↑` or `↓` |
 | Scroll by almost one screen | `Page Up`, `Page Down` or `Space` to scroll down |
 | Go to the first or last page | `Home` or `End` |
@@ -130,7 +132,7 @@ Plans include adding image controls, English localization, text search and impro
 
 ## Developers
 
-DjVu Reader uses C++20, Qt Quick, QML and DjVuLibre. Building requires Qt 6.5+, CMake 3.22+ and Ninja.
+DjVu Reader uses C++20, Qt Quick, QML and DjVuLibre. Building requires Qt 6.5+ (6.8+ for the native macOS menu bar), CMake 3.22+ and Ninja.
 
 [Build](docs/BUILDING.en.md) · [Tests](docs/TESTING.en.md) · [Release process](RELEASING.md)
 

@@ -202,6 +202,46 @@ private slots:
         QTRY_VERIFY(!r.busy);
         QVERIFY(r.book["display"].toMap().isEmpty());
     }
+    void shorterReplacementClampsFinalSave() {
+        QTemporaryDir dir;
+        Pages pages;
+        Reader reader(dir.path(), &pages);
+        const auto path = dir.filePath("replaced.djvu");
+        const auto url = QUrl::fromLocalFile(path);
+        QVERIFY(QFile::copy(book.toLocalFile(), path));
+        reader.open(url);
+        QTRY_VERIFY(!reader.busy);
+        QCOMPARE(reader.book["total"].toInt(), 3);
+        connect(&reader, &Reader::replacingBook, &reader, [&reader] { reader.save(2, 0, 1, 0); });
+        pages.setDocument({}); // Release the file handle before replacing the fixture on Windows.
+        QVERIFY(QFile::remove(path));
+        QVERIFY(QFile::copy(single.toLocalFile(), path));
+        reader.open(url);
+        QTRY_VERIFY(!reader.busy);
+        QCOMPARE(reader.book["total"].toInt(), 1);
+        QCOMPARE(reader.book["page"].toInt(), 0);
+        QCOMPARE(reader.recent().first().toMap()["page"].toInt(), 0);
+    }
+    void failedSwitchKeepsSession() {
+        QTemporaryDir dir;
+        Pages pages;
+        {
+            Reader reader(dir.path(), &pages);
+            reader.open(book);
+            QTRY_VERIFY(!reader.busy);
+            const auto prior = reader.book;
+            QVERIFY(!prior.isEmpty());
+            reader.save(1, .2, 1, 0);
+            reader.open(QUrl::fromLocalFile(dir.filePath("missing.djvu")));
+            QTRY_VERIFY(!reader.busy);
+            QVERIFY(!reader.error.isEmpty());
+            QCOMPARE(reader.book, prior);
+        }
+        Reader restored(dir.path(), &pages);
+        restored.resume();
+        QTRY_VERIFY(!restored.busy);
+        QCOMPARE(restored.book["page"].toInt(), 1);
+    }
     void missing() {
         QTemporaryDir dir;
         Pages p;
