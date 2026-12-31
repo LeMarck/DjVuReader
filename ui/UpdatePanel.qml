@@ -2,22 +2,15 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 
-Popup {
+AppPopup {
     id: panel
     objectName: "updatePanel"
     readonly property var api: win.updates
     readonly property bool newer: !!api.version
     anchors.centerIn: Overlay.overlay
     width: Math.min(460, win.width - 32)
-    modal: true
     closePolicy: api.transferring ? Popup.NoAutoClose : Popup.CloseOnEscape | Popup.CloseOnPressOutside
-    focus: true
     padding: 22
-    background: Rectangle {
-        color: win.paper
-        radius: 18
-        border.color: win.line
-    }
     contentItem: ColumnLayout {
         spacing: 14
         RowLayout {
@@ -26,10 +19,10 @@ Popup {
                 implicitWidth: 40
                 implicitHeight: 40
                 radius: 12
-                color: win.tint
+                color: win.kit.tint
                 Glyph {
                     name: "update"
-                    ink: win.green
+                    ink: win.kit.accent
                     anchors.centerIn: parent
                 }
             }
@@ -39,13 +32,13 @@ Popup {
                 spacing: 2
                 Text {
                     text: "Обновления"
-                    color: win.ink
+                    color: win.kit.ink
                     font.pixelSize: 21
                     font.bold: true
                 }
                 Text {
                     text: "DjVu Reader " + Qt.application.version
-                    color: win.muted
+                    color: win.kit.muted
                     font.pixelSize: 13
                 }
             }
@@ -56,7 +49,7 @@ Popup {
                 objectName: "cancelDownload"
                 visible: panel.api.transferring && !panel.api.installing
                 text: "Отменить"
-                ink: win.green
+                ink: win.kit.accent
                 onClicked: panel.api.cancel()
             }
             ActionButton {
@@ -79,7 +72,7 @@ Popup {
             objectName: "updateStatus"
             Layout.fillWidth: true
             wrapMode: Text.Wrap
-            color: win.ink
+            color: win.kit.ink
             font.pixelSize: 15
             font.weight: Font.DemiBold
             text: panel.api.transferring ? transfer.label : panel.api.busy ? "Проверяем обновления…" : panel.newer ? "Доступна версия " + panel.api.version + (panel.api.error ? "\n" + panel.api.error : "") : panel.api.error || "Установлена последняя версия"
@@ -123,7 +116,7 @@ Popup {
                         Text {
                             visible: parent.bullet
                             text: "•"
-                            color: win.green
+                            color: win.kit.accent
                             font.pixelSize: 15
                         }
                         Text {
@@ -131,7 +124,7 @@ Popup {
                             text: parent.modelData.replace(/^\s*[-*•]\s+/, "")
                             textFormat: Text.PlainText
                             wrapMode: Text.Wrap
-                            color: win.ink
+                            color: win.kit.ink
                             font.pixelSize: 14
                         }
                     }
@@ -143,7 +136,7 @@ Popup {
             wrapMode: Text.Wrap
             visible: panel.newer
             text: (panel.api.transferring || panel.api.canInstall) ? "После проверки пакета приложение перезапустится. Система может запросить подтверждение." : panel.api.direct ? "Автоустановка недоступна для этой копии. Можно скачать пакет в браузере." : "Подходящий пакет не найден. Выберите сборку на странице выпуска."
-            color: win.muted
+            color: win.kit.muted
             font.pixelSize: 13
         }
         UpdateProgress {
@@ -156,7 +149,7 @@ Popup {
         ActionButton {
             visible: panel.api.canInstall && !panel.api.transferring && !panel.api.busy
             text: "Скачать в браузере"
-            ink: win.green
+            ink: win.kit.accent
             onClicked: if (panel.api.download())
                 panel.close()
         }

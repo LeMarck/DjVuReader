@@ -2,102 +2,33 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 
-Drawer {
+SidePanel {
     id: panel
     objectName: "readingPanel"
-    required property var viewer
     edge: Qt.RightEdge
     width: Math.min(viewer.width, 368)
-    dim: false
-    padding: 0
-    height: viewer.height
-    background: Rectangle {
-        color: win.paper
-        border.color: win.line
-    }
-    palette.text: win.ink
-    palette.windowText: win.ink
-    palette.highlight: win.green
-    palette.button: win.tint
+    palette.text: win.kit.ink
+    palette.windowText: win.kit.ink
+    palette.highlight: win.kit.accent
+    palette.button: win.kit.tint
 
-    component Toggle: Switch {
-        id: toggle
-        font.pixelSize: 13
-        indicator: Rectangle {
-            implicitWidth: 36
-            implicitHeight: 21
-            radius: 11
-            x: toggle.leftPadding
-            y: (toggle.height - height) / 2
-            color: toggle.checked ? win.green : win.line
-            Rectangle {
-                width: 17
-                height: 17
-                radius: 9
-                y: 2
-                color: "white"
-                x: 2 + 15 * toggle.visualPosition
-                Behavior on x {
-                    NumberAnimation {
-                        duration: 100
-                    }
-                }
-            }
-        }
-        Layout.fillWidth: true
-    }
     component SectionTitle: Text {
         font.pixelSize: 16
         font.bold: true
-        color: win.ink
+        color: win.kit.ink
     }
     component Divider: Rectangle {
         Layout.fillWidth: true
         Layout.topMargin: 8
         Layout.bottomMargin: 5
         Layout.preferredHeight: 1
-        color: win.line
+        color: win.kit.line
     }
     component Caption: Text {
-        color: win.muted
+        color: win.kit.muted
         font.pixelSize: 14
         font.weight: Font.Medium
         Layout.topMargin: 6
-    }
-    component Choices: RowLayout {
-        id: choices
-        required property var labels
-        required property int current
-        signal chosen(int choice)
-        Layout.fillWidth: true
-        spacing: 2
-        Layout.preferredHeight: 40
-        Item {
-            Layout.preferredWidth: 0
-            Layout.fillHeight: true
-            Rectangle {
-                x: -1
-                width: choices.width
-                height: 40
-                radius: 11
-                color: win.soft
-                anchors.verticalCenter: parent.verticalCenter
-            }
-        }
-        Repeater {
-            model: choices.labels
-            ActionButton {
-                required property int index
-                required property string modelData
-                objectName: "choice" + modelData
-                Layout.fillWidth: true
-                Layout.minimumWidth: 0
-                Layout.preferredWidth: 1
-                selected: choices.current === index
-                text: modelData
-                onClicked: choices.chosen(index)
-            }
-        }
     }
     component Adjustment: ColumnLayout {
         id: adjustment
@@ -126,7 +57,7 @@ Drawer {
                 hoverEnabled: true
                 Accessible.name: adjustment.resetHint
                 ToolTip.visible: hovered && enabled
-                ToolTip.delay: 450
+                ToolTip.delay: win.kit.tooltipDelay
                 ToolTip.text: adjustment.resetHint
                 Layout.preferredHeight: 28
                 Layout.topMargin: 2
@@ -139,7 +70,7 @@ Drawer {
                             origin.x: 8
                             xScale: -1
                         }
-                        ink: win.green
+                        ink: win.kit.accent
                         visible: adjustment.modified
                         Layout.preferredWidth: 16
                         Layout.preferredHeight: 16
@@ -148,14 +79,14 @@ Drawer {
                         horizontalAlignment: Text.AlignRight
                         font.pixelSize: 13
                         font.weight: Font.Medium
-                        color: win.green
+                        color: win.kit.accent
                         text: adjustment.initial === 100 ? (adjustment.shown / 100).toFixed(2).replace(".", ",") : (adjustment.shown > 0 ? "+" : "") + adjustment.shown + " %"
                     }
                 }
                 background: Rectangle {
                     radius: 7
-                    color: reset.hovered && reset.enabled ? win.soft : "transparent"
-                    border.color: reset.visualFocus ? win.green : "transparent"
+                    color: reset.hovered && reset.enabled ? win.kit.soft : "transparent"
+                    border.color: reset.visualFocus ? win.kit.accent : "transparent"
                 }
             }
         }
@@ -171,7 +102,7 @@ Drawer {
                 width: slider.availableWidth
                 height: 4
                 radius: 2
-                color: win.line
+                color: win.kit.line
                 Rectangle {
                     anchors.fill: parent
                     visible: adjustment.temperature
@@ -184,7 +115,7 @@ Drawer {
                         }
                         GradientStop {
                             position: .5
-                            color: win.line
+                            color: win.kit.line
                         }
                         GradientStop {
                             position: 1
@@ -197,7 +128,7 @@ Drawer {
                     width: parent.width * slider.visualPosition
                     height: 4
                     radius: 2
-                    color: win.green
+                    color: win.kit.accent
                 }
             }
             handle: Rectangle {
@@ -206,8 +137,8 @@ Drawer {
                 width: 16
                 height: 16
                 radius: 8
-                color: win.paper
-                border.color: win.green
+                color: win.kit.paper
+                border.color: win.kit.accent
                 border.width: slider.pressed ? 4 : 2
             }
             from: adjustment.low
@@ -223,29 +154,16 @@ Drawer {
     }
     contentItem: ColumnLayout {
         spacing: 0
-        RowLayout {
-            Layout.leftMargin: 18
-            Layout.rightMargin: 16
-            Layout.preferredHeight: 60
-            Text {
-                objectName: "readingTitle"
-                Layout.fillWidth: true
-                text: "Чтение"
-                font.bold: true
-                font.pixelSize: 21
-                color: win.ink
-            }
-            ActionButton {
-                objectName: "closeReading"
-                glyph: "close"
-                hint: "Закрыть"
-                onClicked: panel.close()
-            }
+        PanelHeader {
+            title: "Чтение"
+            titleName: "readingTitle"
+            closeName: "closeReading"
+            onDismissed: panel.close()
         }
         Rectangle {
             Layout.fillWidth: true
             Layout.preferredHeight: 1
-            color: win.line
+            color: win.kit.line
         }
         ScrollView {
             objectName: "readingOptions"
@@ -262,13 +180,13 @@ Drawer {
                     Layout.topMargin: 12
                     text: "Страницы"
                 }
-                Choices {
+                SegmentedControl {
                     labels: ["Лента", "Страница", "Разворот"]
                     current: viewer.mode
                     onChosen: i => viewer.configure(i, viewer.turns, 1)
                 }
                 RowLayout {
-                    Toggle {
+                    AppSwitch {
                         objectName: "trimToggle"
                         text: "Убрать поля"
                         checked: viewer.trim
@@ -281,7 +199,7 @@ Drawer {
                     }
                     Text {
                         text: viewer.turns * 90 + "°"
-                        color: win.ink
+                        color: win.kit.ink
                     }
                     ActionButton {
                         glyph: "right"
@@ -308,7 +226,7 @@ Drawer {
                     contentItem: Text {
                         leftPadding: 8
                         text: layers.displayText
-                        color: win.ink
+                        color: win.kit.ink
                         verticalAlignment: Text.AlignVCenter
                         font.pixelSize: 14
                     }
@@ -319,21 +237,21 @@ Drawer {
                         y: (layers.height - height) / 2
                     }
                     background: Rectangle {
-                        color: win.soft
+                        color: win.kit.soft
                         radius: 9
-                        border.color: layers.visualFocus ? win.green : win.line
+                        border.color: layers.visualFocus ? win.kit.accent : win.kit.line
                     }
-                    palette.window: win.paper
-                    palette.base: win.paper
-                    palette.highlight: win.tint
-                    palette.highlightedText: win.green
-                    palette.buttonText: win.ink
+                    palette.window: win.kit.paper
+                    palette.base: win.kit.paper
+                    palette.highlight: win.kit.tint
+                    palette.highlightedText: win.kit.accent
+                    palette.buttonText: win.kit.ink
                 }
                 Text {
                     objectName: "layerHint"
                     Layout.fillWidth: true
                     wrapMode: Text.Wrap
-                    color: win.muted
+                    color: win.kit.muted
                     font.pixelSize: 12
                     visible: layers.currentIndex > 0
                     text: panel.viewer.layerMissing ? "Выбранный слой виден только на страницах, где он есть. На остальных показан оригинал." : "В этом режиме могут исчезнуть иллюстрации и цветные детали."

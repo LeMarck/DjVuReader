@@ -66,14 +66,14 @@ ProgressBar {
     }
     background: Rectangle {
         radius: 3
-        color: win.line
+        color: win.kit.line
     }
     contentItem: Item {
         Rectangle {
             width: parent.width * bar.position
             height: parent.height
             radius: 3
-            color: win.green
+            color: win.kit.accent
         }
     }
 }

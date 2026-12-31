@@ -29,7 +29,7 @@ Read offline with no ads or sign-up. The app interface is in Russian.
 - **Reading modes.** Scroll continuously, turn individual pages or view two-page spreads. Go full screen or set your own auto-scroll speed.
 - **Contents.** Open the outline to see the current section expanded and highlighted.
 - **Scans.** Rotate the book, trim light margins and adjust brightness, contrast, gamma and color temperature. View individual DjVu layers. Use the 2× magnifier to inspect fine print.
-- **Themes.** Choose System, Light or Dark in the library or on the reader toolbar. System follows the OS appearance while the app is running and replaces the previous Sepia setting.
+- **Themes.** Choose System, Light or Dark in the library or on the reader toolbar. System follows changes to your device’s appearance without restarting the app.
 
 ## Screenshots
 
@@ -126,7 +126,7 @@ Books stay on your device. The app stores history in `books.sqlite` and session 
 
 ## Roadmap and feedback
 
-Plans include adding image controls, English localization, text search and improving navigation. Later priorities include bookmarks, annotations and offline text recognition.
+We plan to add an English interface, improve reliability and expand reading preferences. Text search and better navigation within books will follow. Longer-term plans include bookmarks, annotations and offline text recognition.
 
 [Changelog](CHANGELOG.md) · [Suggest a feature or report a bug](https://github.com/LeMarck/DjVuReader/issues)
 
@@ -134,7 +134,7 @@ Plans include adding image controls, English localization, text search and impro
 
 DjVu Reader uses C++20, Qt Quick, QML and DjVuLibre. Building requires Qt 6.5+ (6.8+ for the native macOS menu bar), CMake 3.22+ and Ninja.
 
-[Build](docs/BUILDING.en.md) · [Tests](docs/TESTING.en.md) · [Release process](RELEASING.md)
+[Build](docs/BUILDING.en.md) · [Tests](docs/TESTING.en.md) · [UI Kit](docs/UI-KIT.en.md) · [Release process](RELEASING.md)
 
 ## License
 

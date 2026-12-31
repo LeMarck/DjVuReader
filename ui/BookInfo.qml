@@ -2,23 +2,14 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 
-Popup {
+AppPopup {
     id: info
     objectName: "bookInfo"
     required property var viewer
     property int index: 0
     property var details: null
-    anchors.centerIn: parent
     width: Math.min(440, viewer.width - 32)
     height: Math.min(viewer.height - 48, rows.implicitHeight + titleRow.height + controls.height + 18)
-    padding: 0
-    modal: true
-    focus: true
-    background: Rectangle {
-        radius: 18
-        color: win.paper
-        border.color: win.line
-    }
     onAboutToShow: {
         index = viewer.page;
         details = null;
@@ -38,10 +29,10 @@ Popup {
         textFormat: TextEdit.PlainText
         selectByMouse: true
         wrapMode: TextEdit.Wrap
-        color: win.ink
+        color: win.kit.ink
         font.pixelSize: 14
-        selectedTextColor: win.paper
-        selectionColor: win.green
+        selectedTextColor: win.kit.paper
+        selectionColor: win.kit.accent
         activeFocusOnTab: true
         onActiveFocusChanged: {
             if (activeFocus) {
@@ -63,7 +54,7 @@ Popup {
             width: field.width * .37
             text: field.label
             textFormat: Text.PlainText
-            color: win.muted
+            color: win.kit.muted
             font.pixelSize: 14
             wrapMode: Text.Wrap
         }
@@ -83,11 +74,11 @@ Popup {
         Rectangle {
             width: parent.width
             height: 1
-            color: win.line
+            color: win.kit.line
         }
         Text {
             text: parent.title
-            color: win.green
+            color: win.kit.accent
             font.pixelSize: 13
             font.weight: Font.DemiBold
         }
@@ -151,11 +142,11 @@ Popup {
                     Layout.preferredWidth: 42
                     Layout.preferredHeight: 46
                     radius: 10
-                    color: win.tint
+                    color: win.kit.tint
                     Glyph {
                         anchors.centerIn: parent
                         name: "file"
-                        ink: win.green
+                        ink: win.kit.accent
                         width: 24
                         height: 24
                     }
@@ -176,7 +167,7 @@ Popup {
                         readonly property string unit: n % 100 >= 11 && n % 100 <= 14 ? "страниц" : n % 10 === 1 ? "страница" : n % 10 >= 2 && n % 10 <= 4 ? "страницы" : "страниц"
                         text: info.details ? info.details.size + "  ·  " + n + " " + unit : "…"
                         font.pixelSize: 13
-                        color: win.muted
+                        color: win.kit.muted
                     }
                 }
             }
@@ -224,7 +215,7 @@ Popup {
         Rectangle {
             width: parent.width
             height: 1
-            color: win.line
+            color: win.kit.line
         }
         ActionButton {
             anchors.left: parent.left
@@ -232,7 +223,7 @@ Popup {
             anchors.verticalCenter: parent.verticalCenter
             glyph: "folder"
             text: win.commands.revealTitle
-            ink: win.green
+            ink: win.kit.accent
             onClicked: win.commands.reveal(win.reader.book.path)
         }
         ActionButton {

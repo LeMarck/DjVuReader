@@ -4,13 +4,13 @@ Item {
     id: header
     required property string title
     signal dismissed
-    implicitHeight: 60
+    implicitHeight: win.kit.headerHeight
     width: parent.width
     clip: true
     Rectangle {
         width: parent.width
-        height: parent.height + 18
-        radius: 18
+        height: parent.height + win.kit.dialogRadius
+        radius: win.kit.dialogRadius
         gradient: Gradient {
             orientation: Gradient.Horizontal
             GradientStop {
@@ -37,7 +37,7 @@ Item {
         elide: Text.ElideRight
         font.pixelSize: 20
         font.bold: true
-        color: win.ink
+        color: win.kit.ink
     }
     ActionButton {
         id: closeButton
@@ -47,9 +47,9 @@ Item {
         anchors.verticalCenter: parent.verticalCenter
         background: Rectangle {
             radius: 8
-            color: win.paper
+            color: win.kit.paper
             opacity: closeButton.hovered ? 1 : .65
-            border.color: closeButton.visualFocus ? win.green : "transparent"
+            border.color: closeButton.visualFocus ? win.kit.accent : "transparent"
         }
         glyph: "close"
         hint: "Закрыть"

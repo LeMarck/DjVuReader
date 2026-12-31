@@ -42,7 +42,12 @@ if(APPLE)
     find_package(Qt6 REQUIRED COMPONENTS Svg)
     target_link_libraries(DjVuReader PRIVATE Qt6::Svg)
 endif()
-qt_add_qml_module(DjVuReader URI Book QML_FILES ui/Main.qml ui/DialogHeader.qml ui/NotificationBar.qml ui/HelpPanel.qml ui/Commands.qml ui/AppMenuBar.qml ui/UpdatePanel.qml ui/Library.qml ui/ThemeButton.qml ui/Viewer.qml ui/ContentsPanel.qml ui/ActionButton.qml ui/ReadingPanel.qml ui/BookInfo.qml ui/Glyph.qml ui/LibraryPattern.qml ui/UpdateProgress.qml
+qt_add_qml_module(DjVuReader URI Book QML_FILES
+    ui/ReaderStyle.qml ui/ActionButton.qml ui/AppSwitch.qml ui/SegmentedControl.qml ui/Glyph.qml
+    ui/AppPopup.qml ui/DialogHeader.qml ui/SidePanel.qml ui/PanelHeader.qml ui/NotificationBar.qml
+    ui/Main.qml ui/Commands.qml ui/AppMenuBar.qml ui/HelpPanel.qml ui/UpdatePanel.qml ui/UpdateProgress.qml
+    ui/Library.qml ui/LibraryPattern.qml ui/ThemeButton.qml ui/Viewer.qml
+    ui/ContentsPanel.qml ui/ReadingPanel.qml ui/BookInfo.qml
     RESOURCES ui/library-pattern.svg ui/cat-light.svg ui/cat-dark.svg)
 set_target_properties(DjVuReader PROPERTIES
     MACOSX_BUNDLE_GUI_IDENTIFIER org.openreader.djvu

@@ -6,6 +6,7 @@
 #include <QQmlApplicationEngine>
 #include <QQuickWindow>
 #include <QStyleHints>
+#include <QAccessible>
 #include <QClipboard>
 #include <QQuickItem>
 
@@ -111,6 +112,12 @@ private slots:
         QCOMPARE(window->property("night").toBool(), reader.systemDark());
         reader.setTheme(0);
         capture("home");
+        auto kit = window->property("kit").value<QObject *>();
+        auto openButton = visualChild(window->contentItem(), "openFileButton");
+        auto homeTheme = visualChild(window->contentItem(), "themeButton");
+        QVERIFY(kit && openButton && homeTheme);
+        QCOMPARE(openButton->height(), kit->property("buttonHeight").toReal());
+        QCOMPARE(homeTheme->height(), kit->property("compactHeight").toReal());
         auto pattern = visualChild(window->contentItem(), "libraryPattern");
         QVERIFY(pattern);
         QTRY_VERIFY(pattern->property("loaded").toBool());
@@ -309,6 +316,27 @@ private slots:
         QVERIFY(window->findChild<QObject *>("readingPanel")->property("opened").toBool());
         auto trimToggle = visualChild(window->contentItem(), "trimToggle");
         QVERIFY(trimToggle && trimToggle->isVisible());
+        const auto clickControl = [window](QQuickItem *control) {
+            QTest::mouseClick(window, Qt::LeftButton, {},
+                              control->mapToScene(control->boundingRect().center()).toPoint());
+        };
+        const bool trimmed = viewer()->property("trim").toBool();
+        clickControl(trimToggle);
+        QTRY_COMPARE(viewer()->property("trim").toBool(), !trimmed);
+        clickControl(trimToggle);
+        QTRY_COMPARE(viewer()->property("trim").toBool(), trimmed);
+        auto single = visualChild(window->contentItem(), "choiceСтраница");
+        auto continuous = visualChild(window->contentItem(), "choiceЛента");
+        QVERIFY(single && continuous);
+        clickControl(single);
+        QTRY_COMPARE(viewer()->property("mode").toInt(), 1);
+        auto option = QAccessible::queryAccessibleInterface(single);
+        QVERIFY(option);
+        QCOMPARE(option->role(), QAccessible::RadioButton);
+        QVERIFY(option->state().checked);
+        clickControl(continuous);
+        QTRY_COMPARE(viewer()->property("mode").toInt(), 0);
+        QVERIFY(!option->state().checked);
         QVERIFY(!visualChild(window->contentItem(), "progressToggle"));
         QVERIFY(!visualChild(window->contentItem(), "choiceТёмная"));
         QCOMPARE(window->findChild<QObject *>("readingPanel")->property("height").toReal(),
@@ -567,8 +595,18 @@ private slots:
         auto icon = visualChild(window->contentItem(), "aboutIcon");
         QVERIFY(icon);
         QTRY_COMPARE(icon->property("status").toInt(), 1);
+        auto background = help->property("background").value<QObject *>();
+        auto kit = window->property("kit").value<QObject *>();
+        QVERIFY(kit && background);
+        QVERIFY(help->property("modal").toBool());
+        QCOMPARE(background->property("radius").toReal(), kit->property("dialogRadius").toReal());
+        const auto light = background->property("color").value<QColor>();
+        QCOMPARE(light, QColor("#ffffff"));
         captureHelp("about-light");
         reader.setTheme(1);
+        QTRY_COMPARE(background->property("color").value<QColor>(), QColor("#202729"));
+        QCOMPARE(background->property("color"), kit->property("paper"));
+        QVERIFY(help->property("opened").toBool());
         captureHelp("about-dark");
         auto close = visualChild(window->contentItem(), "helpClose");
         QVERIFY(close);

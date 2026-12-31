@@ -16,9 +16,9 @@ ActionButton {
         y: parent.height + 6
         padding: 6
         background: Rectangle {
-            color: win.paper
+            color: win.kit.paper
             radius: 12
-            border.color: win.line
+            border.color: win.kit.line
         }
         Column {
             Repeater {
