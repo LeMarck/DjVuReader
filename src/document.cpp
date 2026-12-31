@@ -51,14 +51,15 @@ static void walk(miniexp_t items, const QHash<QString, int> &ids, Document &book
 
 std::shared_ptr<Document> Document::open(const QUrl &url) {
     auto b = std::make_shared<Document>();
-    b->error = "Файл недоступен. Выберите его заново.";
+    b->error = QCoreApplication::translate("Reader", "Файл недоступен. Выберите его заново.");
     QString path = url.toLocalFile();
     QFile input(path);
     if (!QFileInfo(path).isFile() || !input.open(QIODevice::ReadOnly))
         return b;
     b->path = QFileInfo(path).absoluteFilePath();
     b->title = QFileInfo(path).fileName();
-    b->error = "Не удалось прочитать DjVu. Проверьте формат и целостность файла.";
+    b->error = QCoreApplication::translate(
+        "Reader", "Не удалось прочитать DjVu. Проверьте формат и целостность файла.");
     if (!input.read(8).startsWith("AT&TFORM"))
         return b;
     b->data = std::make_shared<Impl>();
@@ -117,7 +118,8 @@ QVariantMap Document::properties(int page) {
     QMutexLocker lock(&data->mutex);
     auto doc = data->doc;
     auto result = scans.at(page).toMap();
-    result["size"] = QLocale(QLocale::Russian).formattedDataSize(QFileInfo(path).size());
+    result["size"] =
+        QLocale(QCoreApplication::translate("Reader", "ru_RU")).formattedDataSize(QFileInfo(path).size());
     QVariantMap fields;
     auto collect = [&](miniexp_t anno) {
         if (!miniexp_consp(anno))
@@ -141,7 +143,9 @@ QVariantMap Document::properties(int page) {
     result["fields"] = fields;
     while ((expr = ddjvu_document_get_pagetext(doc, page, "page")) == miniexp_dummy)
         data->drain();
-    result["text"] = miniexp_consp(expr) ? "Есть" : expr == miniexp_nil ? "Нет" : "Неизвестно";
+    result["text"] = miniexp_consp(expr)   ? QCoreApplication::translate("Reader", "Есть")
+                     : expr == miniexp_nil ? QCoreApplication::translate("Reader", "Нет")
+                                           : QCoreApplication::translate("Reader", "Неизвестно");
     if (miniexp_consp(expr))
         ddjvu_miniexp_release(doc, expr);
     return result;

@@ -46,6 +46,7 @@ function Test-ReaderUpdate([string]$Path, [string]$Kind, [string]$Package) {
     $probe = Start-Process $Path -ArgumentList ('"{0}"' -f $book) -PassThru
     try {
         $argsForProbe = '{0} {1} "{2}" "{3}" {4} --test' -f $probe.Id, $Kind, $payload, $Path, $token
+        if ($Kind -eq 'zip') { $argsForProbe += ' --en' }
         $rejected = Start-Process $helper -WorkingDirectory $work -ArgumentList $argsForProbe -PassThru
         if (!$painted.WaitOne(15000)) { throw 'No progress window during rejection test' }
         if ($Kind -eq 'zip') {
@@ -71,6 +72,8 @@ function Test-ReaderUpdate([string]$Path, [string]$Kind, [string]$Package) {
         }
         if ($reader.MainWindowTitle -notlike '*book.djvu*') { throw 'Reader window missing' }
         $arguments = '{0} {1} "{2}" "{3}" {4} --test' -f $reader.Id, $Kind, $payload, $Path, $token
+        $arguments += ' --dark'
+        if ($Kind -eq 'setup') { $arguments += ' --en' }
         $update = Start-Process $helper -WorkingDirectory $work -ArgumentList $arguments -PassThru
         if (!$painted.WaitOne(15000)) { throw "Helper did not signal readiness for $Kind" }
         $update.Refresh()

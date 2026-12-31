@@ -21,7 +21,7 @@ RowLayout {
     ActionButton {
         objectName: header.closeName
         glyph: "close"
-        hint: "Закрыть"
+        hint: qsTranslate("Reader", "Закрыть")
         onClicked: header.dismissed()
     }
 }

@@ -8,6 +8,17 @@ AppPopup {
     required property var viewer
     property int index: 0
     property var details: null
+    function pageCount(n: int): string {
+        if (win.reader.english)
+            return n + " " + (n === 1 ? qsTranslate("Reader", "страница") : qsTranslate("Reader", "страниц"));
+        if (n % 100 < 11 || n % 100 > 14) {
+            if (n % 10 === 1)
+                return n + " " + qsTranslate("Reader", "страница");
+            if (n % 10 >= 2 && n % 10 <= 4)
+                return n + " " + qsTranslate("Reader", "страницы");
+        }
+        return n + " " + qsTranslate("Reader", "страниц");
+    }
     width: Math.min(440, viewer.width - 32)
     height: Math.min(viewer.height - 48, rows.implicitHeight + titleRow.height + controls.height + 18)
     onAboutToShow: {
@@ -86,7 +97,7 @@ AppPopup {
     DialogHeader {
         id: titleRow
         height: 74
-        title: "Свойства документа"
+        title: qsTranslate("Reader", "Свойства документа")
         onDismissed: info.close()
     }
     Flickable {
@@ -163,16 +174,14 @@ AppPopup {
                         font.weight: Font.DemiBold
                     }
                     Value {
-                        readonly property int n: info.viewer.count
-                        readonly property string unit: n % 100 >= 11 && n % 100 <= 14 ? "страниц" : n % 10 === 1 ? "страница" : n % 10 >= 2 && n % 10 <= 4 ? "страницы" : "страниц"
-                        text: info.details ? info.details.size + "  ·  " + n + " " + unit : "…"
+                        text: info.details ? info.details.size + "  ·  " + info.pageCount(info.viewer.count) : "…"
                         font.pixelSize: 13
                         color: win.kit.muted
                     }
                 }
             }
             Heading {
-                title: "О книге"
+                title: qsTranslate("Reader", "О книге")
                 visible: info.fields.length > 0
             }
             Repeater {
@@ -180,28 +189,28 @@ AppPopup {
                 Field {
                     required property string modelData
                     label: ({
-                            "title": "Название",
-                            "author": "Автор",
-                            "subject": "Тема",
-                            "year": "Год",
-                            "publisher": "Издательство"
+                            "title": qsTranslate("Reader", "Название"),
+                            "author": qsTranslate("Reader", "Автор"),
+                            "subject": qsTranslate("Reader", "Тема"),
+                            "year": qsTranslate("Reader", "Год"),
+                            "publisher": qsTranslate("Reader", "Издательство")
                         })[modelData.toLowerCase()] || modelData
                     value: info.details ? String(info.details.fields[modelData]) : ""
                 }
             }
             Heading {
-                title: "Страница " + (info.index + 1)
+                title: qsTranslate("Reader", "Страница ") + (info.index + 1)
             }
             Field {
-                label: "Размер скана"
-                value: info.details ? info.details.width + " × " + info.details.height + " пкс" : "…"
+                label: qsTranslate("Reader", "Размер скана")
+                value: info.details ? info.details.width + " × " + info.details.height + qsTranslate("Reader", " пкс") : "…"
             }
             Field {
-                label: "Разрешение"
+                label: qsTranslate("Reader", "Разрешение")
                 value: info.details ? info.details.dpi + " dpi" : "…"
             }
             Field {
-                label: "Текстовый слой"
+                label: qsTranslate("Reader", "Текстовый слой")
                 value: info.details ? info.details.text : "…"
             }
         }
@@ -232,7 +241,7 @@ AppPopup {
             anchors.rightMargin: 15
             anchors.verticalCenter: parent.verticalCenter
             glyph: "copy"
-            text: feedback.running ? "Скопировано" : "Скопировать путь"
+            text: feedback.running ? qsTranslate("Reader", "Скопировано") : qsTranslate("Reader", "Скопировать путь")
             onClicked: {
                 win.reader.copyPath();
                 feedback.restart();

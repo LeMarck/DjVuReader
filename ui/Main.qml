@@ -9,7 +9,7 @@ ApplicationWindow {
     required property var updates
     readonly property bool updatePanelVisible: updatePanel.visible
     readonly property Commands commands: Commands {}
-    readonly property bool blocked: updatePanel.visible || picker.visible || message.visible || helpPanel.visible
+    readonly property bool blocked: updatePanel.visible || picker.visible || message.visible || helpPanel.visible || settingsPanel.visible
     readonly property bool menuActive: menus.openMenu || menus.revealed
     readonly property bool editing: activeFocusItem instanceof TextField
     menuBar: AppMenuBar {
@@ -41,6 +41,15 @@ ApplicationWindow {
         bringForward();
         helpPanel.show(false);
     }
+    function showSettings() {
+        if (commands.available) {
+            bringForward();
+            settingsPanel.open();
+        }
+    }
+    SettingsPanel {
+        id: settingsPanel
+    }
     HelpPanel {
         id: helpPanel
     }
@@ -50,6 +59,11 @@ ApplicationWindow {
     }
     Connections {
         target: win.reader
+        function onLanguageChanged() {
+            if (win.reader.error)
+                win.reader.error = "";
+            win.updates.clearError();
+        }
         function onMenuRequested() {
             menus.toggle();
         }
@@ -61,7 +75,7 @@ ApplicationWindow {
         function onChanged() {
             view.switching = false;
             if (win.reading && win.reader.error && !win.reader.busy)
-                win.explain("Не удалось открыть книгу", win.reader.error);
+                win.explain(qsTranslate("Reader", "Не удалось открыть книгу"), win.reader.error);
         }
     }
     onVisibleChanged: {
@@ -115,7 +129,7 @@ ApplicationWindow {
     minimumWidth: 480
     minimumHeight: 500
     Component.onCompleted: reader.watchGestures(win)
-    readonly property var themes: ["Светлая", "Тёмная", "Системная"]
+    readonly property var themes: [qsTranslate("Reader", "Светлая"), qsTranslate("Reader", "Тёмная"), qsTranslate("Reader", "Системная")]
     readonly property bool night: reader.theme === 1 || (reader.theme === 2 && reader.systemDark)
     readonly property ReaderStyle kit: ReaderStyle {
         night: win.night
@@ -133,8 +147,8 @@ ApplicationWindow {
     FileDialog {
         id: picker
         objectName: "filePicker"
-        title: "Открыть книгу"
-        nameFilters: ["DjVu (*.djvu *.djv *.DJVU *.DJV)", "Все файлы (*)"]
+        title: qsTranslate("Reader", "Открыть книгу")
+        nameFilters: ["DjVu (*.djvu *.djv *.DJVU *.DJV)", qsTranslate("Reader", "Все файлы (*)")]
         property string previous: ""
         onAccepted: {
             if (previous)
@@ -198,6 +212,7 @@ ApplicationWindow {
             close.accepted = false;
             return;
         }
+        settingsPanel.close();
         helpPanel.close();
         updatePanel.close();
         if (win.activeViewer) {

@@ -61,7 +61,7 @@ Rectangle {
             id: button
             objectName: notice.buttonName
             text: notice.actionText
-            hint: notice.warning ? "Закрыть" : ""
+            hint: notice.warning ? qsTranslate("Reader", "Закрыть") : ""
             glyph: notice.warning ? "close" : "undo"
             ink: notice.warning ? "#e3edeb" : "#7aebd2"
             background: Rectangle {

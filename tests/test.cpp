@@ -8,6 +8,55 @@ class Tests : public QObject {
     QUrl book = QUrl::fromLocalFile(QFINDTESTDATA("book.djvu"));
     QUrl single = QUrl::fromLocalFile(QFINDTESTDATA("single.djvu"));
 private slots:
+    void preferences() {
+        QTemporaryDir dir;
+        Pages pages;
+        {
+            Reader reader(dir.path(), &pages);
+            QCOMPARE(reader.language, 0);
+            QCOMPARE(reader.english(), Reader::systemEnglish(QLocale::system().uiLanguages()));
+            QVERIFY(Reader::systemEnglish({"en-GB", "ru"}));
+            QVERIFY(!Reader::systemEnglish({"fr", "ru-RU", "en"}));
+            QVERIFY(Reader::systemEnglish({"de"}));
+            QVERIFY(!reader.startInLibrary);
+            reader.setLanguage(2);
+            reader.setLanguage(-1);
+            reader.setLanguage(3);
+            reader.setStartInLibrary(true);
+            reader.open(book);
+            QTRY_VERIFY(!reader.busy);
+            QCOMPARE(reader.book["total"].toInt(), 3);
+            reader.save(1, .2, 1, 0);
+        }
+        {
+            Reader reader(dir.path(), &pages);
+            QCOMPARE(reader.language, 2);
+            QVERIFY(reader.english());
+            QVERIFY(reader.startInLibrary);
+            reader.resume();
+            QVERIFY(!reader.busy && reader.book.isEmpty());
+            QCOMPARE(reader.recent().size(), 1);
+            reader.open(book);
+            QTRY_VERIFY(!reader.busy);
+            QCOMPARE(reader.book["page"].toInt(), 1);
+            reader.setStartInLibrary(false);
+            reader.setLanguage(0);
+        }
+        {
+            Reader reader(dir.path(), &pages);
+            QCOMPARE(reader.language, 0);
+            reader.resume();
+            QTRY_VERIFY(!reader.busy);
+            QCOMPARE(reader.book["page"].toInt(), 1);
+        }
+        QSettings(dir.filePath("session.ini"), QSettings::IniFormat).remove("language");
+        Reader upgraded(dir.path(), &pages);
+        QCOMPARE(upgraded.language, 1);
+        QVERIFY(!upgraded.english());
+        upgraded.resume();
+        QTRY_VERIFY(!upgraded.busy);
+        QCOMPARE(upgraded.book["page"].toInt(), 1);
+    }
     void properties() {
         QFile source(single.toLocalFile());
         QVERIFY(source.open(QIODevice::ReadOnly));

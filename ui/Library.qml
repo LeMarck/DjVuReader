@@ -58,7 +58,7 @@ Item {
                 }
             }
             Text {
-                text: "Библиотека"
+                text: qsTranslate("Reader", "Библиотека")
                 font.pixelSize: home.compact ? 21 : 26
                 font.weight: Font.Bold
                 font.letterSpacing: -.25
@@ -71,7 +71,7 @@ Item {
                 visible: home.books.length > 0
                 Layout.preferredWidth: home.compact ? 134 : 242
                 implicitHeight: 36
-                placeholderText: home.compact ? "Поиск" : "Найти книгу"
+                placeholderText: home.compact ? qsTranslate("Reader", "Поиск") : qsTranslate("Reader", "Найти книгу")
                 color: win.kit.ink
                 placeholderTextColor: win.kit.muted
                 font.pixelSize: 14
@@ -91,7 +91,7 @@ Item {
                 ActionButton {
                     anchors.right: parent.right
                     glyph: "close"
-                    hint: "Очистить"
+                    hint: qsTranslate("Reader", "Очистить")
                     visible: search.text.length > 0
                     onClicked: search.clear()
                 }
@@ -107,7 +107,7 @@ Item {
                 enabled: !home.api.busy
                 glyph: "update"
                 visible: !!win.updates.version
-                hint: "Доступно обновление"
+                hint: qsTranslate("Reader", "Доступно обновление")
                 onClicked: win.showUpdates()
                 Rectangle {
                     visible: !!win.updates.version
@@ -148,7 +148,7 @@ Item {
                 x: home.compact ? 22 : 34
                 spacing: home.compact ? 15 : 20
                 Text {
-                    text: home.api.busy ? "Открываем книгу…" : drop.containsDrag ? "Отпустите файл" : "Перетащите файл DjVu сюда"
+                    text: home.api.busy ? qsTranslate("Reader", "Открываем книгу…") : drop.containsDrag ? qsTranslate("Reader", "Отпустите файл") : qsTranslate("Reader", "Перетащите файл DjVu сюда")
                     font.pixelSize: home.compact ? 16 : home.width < 820 ? 20 : 24
                     font.weight: Font.DemiBold
                     font.letterSpacing: 0
@@ -160,7 +160,7 @@ Item {
                         objectName: "openFileButton"
                         primary: true
                         glyph: "folder"
-                        text: "Открыть файл"
+                        text: qsTranslate("Reader", "Открыть файл")
                         enabled: !home.api.busy
                         onClicked: win.commands.open.trigger()
                     }
@@ -177,7 +177,7 @@ Item {
             Layout.topMargin: 6
             spacing: 10
             Text {
-                text: search.visible && search.text.trim() ? "Результаты поиска" : "Недавние"
+                text: search.visible && search.text.trim() ? qsTranslate("Reader", "Результаты поиска") : qsTranslate("Reader", "Недавние")
                 color: win.kit.ink
                 font.pixelSize: 19
                 font.weight: Font.DemiBold
@@ -223,7 +223,7 @@ Item {
                 Text {
                     color: win.kit.muted
                     font.pixelSize: 14
-                    text: home.books.length ? "Книг с таким названием нет" : "Здесь появятся книги, которые вы открывали"
+                    text: home.books.length ? qsTranslate("Reader", "Книг с таким названием нет") : qsTranslate("Reader", "Здесь появятся книги, которые вы открывали")
                 }
             }
             delegate: ItemDelegate {
@@ -237,7 +237,7 @@ Item {
                 padding: 0
                 hoverEnabled: true
                 Accessible.name: modelData.title
-                Accessible.description: modelData.missing ? "Файл недоступен. Выберите его заново." : ""
+                Accessible.description: modelData.missing ? qsTranslate("Reader", "Файл недоступен. Выберите его заново.") : ""
                 onClicked: win.openRecent(modelData)
                 TapHandler {
                     acceptedButtons: Qt.RightButton
@@ -300,7 +300,7 @@ Item {
                                 objectName: "recentStatus" + entry.index
                                 Layout.fillWidth: true
                                 wrapMode: Text.Wrap
-                                text: entry.modelData.missing ? "Файл недоступен. Выберите его заново." : "Страница " + (entry.modelData.page + 1) + " из " + entry.modelData.total
+                                text: entry.modelData.missing ? qsTranslate("Reader", "Файл недоступен. Выберите его заново.") : qsTranslate("Reader", "Страница ") + (entry.modelData.page + 1) + qsTranslate("Reader", " из ") + entry.modelData.total
                                 color: entry.modelData.missing ? win.kit.warning : win.kit.muted
                                 font.pixelSize: 13
                             }
@@ -332,7 +332,7 @@ Item {
                         glyph: "close"
                         ink: win.kit.muted
                         objectName: "forget" + entry.index
-                        hint: "Убрать из истории"
+                        hint: qsTranslate("Reader", "Убрать из истории")
                         onClicked: home.api.forget(entry.modelData.path)
                     }
                 }
@@ -361,9 +361,9 @@ Item {
         NotificationBar {
             visible: home.api.pendingCount > 0
             anchors.horizontalCenter: parent.horizontalCenter
-            message: home.api.pendingCount > 1 ? "Удалено из недавних · " + home.api.pendingCount : "Книга удалена из недавних"
+            message: home.api.pendingCount > 1 ? qsTranslate("Reader", "Удалено из недавних · ") + home.api.pendingCount : qsTranslate("Reader", "Книга удалена из недавних")
             buttonName: "undoForget"
-            actionText: "Отменить"
+            actionText: qsTranslate("Reader", "Отменить")
             onTriggered: home.api.undoForget()
         }
     }

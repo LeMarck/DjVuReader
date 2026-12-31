@@ -1,4 +1,5 @@
 #include "reader.h"
+#include "localization.h"
 #include "recentbooks.h"
 #include "windowstate.h"
 #include "updates.h"
@@ -21,7 +22,7 @@
 #include <QQuickStyle>
 #ifdef Q_OS_MACOS
 #include <QApplication>
-void installApplicationMenu(QQuickWindow *window);
+void installApplicationMenu(QQuickWindow *window, Reader &reader);
 using ApplicationBase = QApplication;
 #else
 using ApplicationBase = QGuiApplication;
@@ -71,6 +72,7 @@ int main(int argc, char **argv) {
     Reader reader(folder, pages);
     Updates updates(folder);
     QQmlApplicationEngine engine;
+    installLocalization(reader, engine);
     engine.addImageProvider("pages", pages);
     engine.setInitialProperties({{"visible", false},
                                  {"reader", QVariant::fromValue(&reader)},
@@ -129,7 +131,7 @@ int main(int argc, char **argv) {
     window->show();
 #ifdef Q_OS_MACOS
     if (reader.nativeMenus())
-        installApplicationMenu(window);
+        installApplicationMenu(window, reader);
 #endif
     QTimer::singleShot(0, &app, [folder, &app] {
         if (!UpdateFiles::clean(folder))

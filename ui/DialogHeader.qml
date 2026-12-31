@@ -52,7 +52,7 @@ Item {
             border.color: closeButton.visualFocus ? win.kit.accent : "transparent"
         }
         glyph: "close"
-        hint: "Закрыть"
+        hint: qsTranslate("Reader", "Закрыть")
         onClicked: header.dismissed()
     }
 }

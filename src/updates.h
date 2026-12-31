@@ -45,7 +45,8 @@ public:
     QString phase() const;
     int progress() const;
     void startup();
-    Q_INVOKABLE void install(bool dark);
+    Q_INVOKABLE void install(bool dark, bool english);
+    Q_INVOKABLE void clearError();
     Q_INVOKABLE void cancel();
     Q_INVOKABLE void check();
     Q_INVOKABLE bool download();

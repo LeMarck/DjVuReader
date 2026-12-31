@@ -1,4 +1,5 @@
 #include "reader.h"
+#include "localization.h"
 #ifdef Q_OS_MACOS
 #include "recentbooks.h"
 #include <QFileOpenEvent>
@@ -55,6 +56,9 @@ private slots:
         QTemporaryDir dir;
         Pages pages;
         Reader reader(dir.path(), &pages);
+        reader.setLanguage(1);
+        QQmlEngine engine;
+        installLocalization(reader, engine);
         RecentBooks recents(reader);
         const auto &menu = recents.dockMenu();
         QVERIFY(menu.actions().isEmpty());
@@ -64,6 +68,11 @@ private slots:
         QTRY_VERIFY(!reader.busy);
         QCOMPARE(menu.actions().size(), 2);
         QVERIFY(!menu.actions().first()->isEnabled());
+        QCOMPARE(menu.actions().first()->text(), QStringLiteral("Недавние книги"));
+        reader.setLanguage(2);
+        QCOMPARE(menu.actions().first()->text(), QStringLiteral("Recent Books"));
+        reader.setLanguage(1);
+        QCOMPARE(menu.actions().first()->text(), QStringLiteral("Недавние книги"));
         QCOMPARE(menu.actions().last()->text(), QString("Книга && атлас.djvu"));
         reader.back();
         reader.forget(path);
@@ -124,6 +133,107 @@ private slots:
         emit qGuiApp->applicationStateChanged(Qt::ApplicationActive);
         QTRY_COMPARE(next.size(), QSize(540, 510));
 #endif
+    }
+    void preferences() {
+        QCoreApplication::setApplicationVersion(READER_VERSION);
+        QTemporaryDir dir;
+        auto pages = new Pages;
+        Reader reader(dir.path(), pages);
+        reader.setLanguage(1);
+        reader.setTheme(0);
+        ReleaseNetwork network;
+        network.status = 0;
+        Updates updates(dir.path(), &network);
+        QQmlApplicationEngine engine;
+        installLocalization(reader, engine);
+        engine.addImageProvider("pages", pages);
+        engine.setInitialProperties(
+            {{"reader", QVariant::fromValue(&reader)}, {"updates", QVariant::fromValue(&updates)}});
+        engine.load(QUrl::fromLocalFile(QFINDTESTDATA("../ui/Main.qml")));
+        QCOMPARE(engine.rootObjects().size(), 1);
+        auto window = qobject_cast<QQuickWindow *>(engine.rootObjects().first());
+        QVERIFY(window);
+        auto panel = window->findChild<QObject *>("settingsPanel");
+        QVERIFY(panel);
+        auto visible = [panel] { return panel->property("visible").toBool(); };
+        auto item = [window](const QString &name) { return visualChild(window->contentItem(), name); };
+        auto click = [&](const QString &name) {
+            QTRY_VERIFY2(item(name) && item(name)->isVisible(), qPrintable(name));
+            auto target = item(name);
+            QTest::mouseClick(window, Qt::LeftButton, {},
+                              target->mapToScene(target->boundingRect().center()).toPoint());
+        };
+        auto capture = [&](const QString &name) {
+            QTest::qWait(150);
+            if (qEnvironmentVariableIsSet("READER_SCREENSHOTS"))
+                window->grabWindow().save(name + ".png");
+        };
+        QTRY_VERIFY(window->isActive());
+        QTest::keyClick(window, Qt::Key_Comma, Qt::ControlModifier);
+        QTRY_VERIFY(visible());
+        QVERIFY(window->property("blocked").toBool());
+        capture("preferences-light");
+        click("choiceТёмная");
+        QTRY_COMPARE(reader.theme, 1);
+        click("choiceОткрыть библиотеку");
+        QTRY_VERIFY(reader.startInLibrary);
+        capture("preferences-dark");
+        click("choiceEnglish");
+        QTRY_COMPARE(reader.language, 2);
+        QTRY_VERIFY(item("choiceResume reading"));
+        capture("preferences-en");
+        QCOMPARE(item("settingsUpdates")->property("text").toString(), QStringLiteral("Check for updates"));
+        QVERIFY(visible());
+        QTest::keyClick(window, Qt::Key_Escape);
+        QTRY_VERIFY(!visible());
+        reader.open(QUrl::fromLocalFile(QFINDTESTDATA("book.djvu")));
+        QTRY_VERIFY(!reader.busy);
+        QTRY_VERIFY(window->property("applicationMenuEnabled").toBool());
+        const auto book = reader.book;
+        QVERIFY(!book.isEmpty());
+        auto info = window->findChild<QObject *>("bookInfo");
+        QVERIFY(info);
+        auto count = [info](int n) {
+            QString result;
+            QMetaObject::invokeMethod(info, "pageCount", Q_RETURN_ARG(QString, result), Q_ARG(int, n));
+            return result;
+        };
+        QCOMPARE(count(1), QStringLiteral("1 page"));
+        QCOMPARE(count(21), QStringLiteral("21 pages"));
+        auto viewer = window->findChild<QQuickItem *>("viewer");
+        auto layer = window->findChild<QQuickItem *>("documentLayer");
+        QVERIFY(viewer && layer);
+        QVERIFY(viewer->setProperty("documentLayer", 2));
+        QTRY_COMPARE(layer->property("displayText").toString(), QStringLiteral("Foreground"));
+        QVERIFY(QMetaObject::invokeMethod(window, "showSettings"));
+        QTRY_VERIFY(visible());
+        window->resize(480, 510);
+        capture("preferences-narrow");
+        QVERIFY(panel->property("compact").toBool());
+        QVERIFY(item("choiceResume reading")->y() < item("choiceOpen library")->y());
+        click("choiceРусский");
+        QTRY_COMPARE(reader.language, 1);
+        QTRY_VERIFY(item("choiceПродолжить чтение"));
+        QCOMPARE(reader.book, book);
+        QCOMPARE(layer->property("currentIndex").toInt(), 2);
+        QCOMPARE(layer->property("displayText").toString(), QStringLiteral("Передний план"));
+        QCOMPARE(count(11), QStringLiteral("11 страниц"));
+        QCOMPARE(count(21), QStringLiteral("21 страница"));
+        QCOMPARE(count(23), QStringLiteral("23 страницы"));
+        click("choiceEnglish");
+        QTRY_COMPARE(reader.language, 2);
+        QCOMPARE(layer->property("displayText").toString(), QStringLiteral("Foreground"));
+        QCOMPARE(viewer->property("documentLayer").toInt(), 2);
+        click("settingsUpdates");
+        QTRY_VERIFY(!visible());
+        QTRY_VERIFY(window->property("updatePanelVisible").toBool());
+        QTRY_COMPARE(network.requests, 1);
+        QTRY_VERIFY(updates.error().startsWith("Could not reach GitHub"));
+        click("closeUpdates");
+        QTRY_VERIFY(!window->property("updatePanelVisible").toBool());
+        reader.setLanguage(1);
+        QVERIFY(updates.error().isEmpty());
+        QCOMPARE(network.requests, 1);
     }
     void flow() {
         QCoreApplication::setApplicationVersion(READER_VERSION);

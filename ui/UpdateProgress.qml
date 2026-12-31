@@ -11,15 +11,15 @@ ProgressBar {
     readonly property string label: {
         switch (phase) {
         case "Verifying":
-            return "Проверяем пакет…";
+            return qsTranslate("Reader", "Проверяем пакет…");
         case "Installing":
-            return "Устанавливаем обновление…";
+            return qsTranslate("Reader", "Устанавливаем обновление…");
         case "Restarting":
-            return "Перезапускаем приложение…";
+            return qsTranslate("Reader", "Перезапускаем приложение…");
         case "Complete":
-            return "Обновление установлено";
+            return qsTranslate("Reader", "Обновление установлено");
         default:
-            return "Скачиваем обновление…";
+            return qsTranslate("Reader", "Скачиваем обновление…");
         }
     }
     Accessible.name: label

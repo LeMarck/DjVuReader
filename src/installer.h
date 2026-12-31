@@ -44,6 +44,7 @@ public:
     bool wasCancelled() const { return cancelled; }
     void fetch(QNetworkAccessManager *manager, const Release &release, const QString &folder);
     bool dark = false;
+    bool english = false;
     int progress = 0;
     enum Phase { Downloading, Verifying, Installing, Restarting, Complete };
     Q_ENUM(Phase)

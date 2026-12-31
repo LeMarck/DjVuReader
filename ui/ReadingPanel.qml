@@ -80,7 +80,7 @@ SidePanel {
                         font.pixelSize: 13
                         font.weight: Font.Medium
                         color: win.kit.accent
-                        text: adjustment.initial === 100 ? (adjustment.shown / 100).toFixed(2).replace(".", ",") : (adjustment.shown > 0 ? "+" : "") + adjustment.shown + " %"
+                        text: adjustment.initial === 100 ? (adjustment.shown / 100).toFixed(2).replace(".", win.reader.english ? "." : ",") : (adjustment.shown > 0 ? "+" : "") + adjustment.shown + " %"
                     }
                 }
                 background: Rectangle {
@@ -155,7 +155,7 @@ SidePanel {
     contentItem: ColumnLayout {
         spacing: 0
         PanelHeader {
-            title: "Чтение"
+            title: qsTranslate("Reader", "Чтение")
             titleName: "readingTitle"
             closeName: "closeReading"
             onDismissed: panel.close()
@@ -178,23 +178,23 @@ SidePanel {
                 spacing: 5
                 SectionTitle {
                     Layout.topMargin: 12
-                    text: "Страницы"
+                    text: qsTranslate("Reader", "Страницы")
                 }
                 SegmentedControl {
-                    labels: ["Лента", "Страница", "Разворот"]
+                    labels: [qsTranslate("Reader", "Лента"), qsTranslate("Reader", "Страница"), qsTranslate("Reader", "Разворот")]
                     current: viewer.mode
                     onChosen: i => viewer.configure(i, viewer.turns, 1)
                 }
                 RowLayout {
                     AppSwitch {
                         objectName: "trimToggle"
-                        text: "Убрать поля"
+                        text: qsTranslate("Reader", "Убрать поля")
                         checked: viewer.trim
                         onToggled: viewer.trim = checked
                     }
                     ActionButton {
                         glyph: "left"
-                        hint: "Влево на 90°"
+                        hint: qsTranslate("Reader", "Влево на 90°")
                         onClicked: viewer.configure(viewer.mode, viewer.turns - 1, viewer.zoom)
                     }
                     Text {
@@ -203,24 +203,33 @@ SidePanel {
                     }
                     ActionButton {
                         glyph: "right"
-                        hint: "Вправо на 90°"
+                        hint: qsTranslate("Reader", "Вправо на 90°")
                         onClicked: viewer.configure(viewer.mode, viewer.turns + 1, viewer.zoom)
                     }
                 }
                 Divider {}
                 SectionTitle {
-                    text: "Изображение"
+                    text: qsTranslate("Reader", "Изображение")
                 }
                 Caption {
-                    text: "Слой DjVu"
+                    text: qsTranslate("Reader", "Слой DjVu")
                 }
                 ComboBox {
                     id: layers
                     objectName: "documentLayer"
-                    Accessible.name: "Слой DjVu"
+                    Accessible.name: qsTranslate("Reader", "Слой DjVu")
                     Layout.fillWidth: true
                     Layout.preferredHeight: 38
-                    model: ["Оригинал", "Чёрно-белый", "Передний план", "Фон"]
+                    // Translating the labels must not reset the ComboBox selection.
+                    model: 4
+                    displayText: labels[currentIndex] || ""
+                    delegate: ItemDelegate {
+                        required property int index
+                        width: layers.width
+                        text: layers.labels[index]
+                        highlighted: layers.highlightedIndex === index
+                    }
+                    readonly property var labels: [qsTranslate("Reader", "Оригинал"), qsTranslate("Reader", "Чёрно-белый"), qsTranslate("Reader", "Передний план"), qsTranslate("Reader", "Фон")]
                     currentIndex: panel.viewer.documentLayer
                     onActivated: index => panel.viewer.documentLayer = index
                     contentItem: Text {
@@ -254,27 +263,27 @@ SidePanel {
                     color: win.kit.muted
                     font.pixelSize: 12
                     visible: layers.currentIndex > 0
-                    text: panel.viewer.layerMissing ? "Выбранный слой виден только на страницах, где он есть. На остальных показан оригинал." : "В этом режиме могут исчезнуть иллюстрации и цветные детали."
+                    text: panel.viewer.layerMissing ? qsTranslate("Reader", "Выбранный слой виден только на страницах, где он есть. На остальных показан оригинал.") : qsTranslate("Reader", "В этом режиме могут исчезнуть иллюстрации и цветные детали.")
                 }
                 Adjustment {
-                    label: "Яркость"
-                    resetHint: "Сбросить яркость"
+                    label: qsTranslate("Reader", "Яркость")
+                    resetHint: qsTranslate("Reader", "Сбросить яркость")
                     amount: viewer.brightness
                     low: -50
                     high: 50
                     onEdited: n => viewer.brightness = n
                 }
                 Adjustment {
-                    label: "Контраст"
-                    resetHint: "Сбросить контраст"
+                    label: qsTranslate("Reader", "Контраст")
+                    resetHint: qsTranslate("Reader", "Сбросить контраст")
                     amount: viewer.contrast
                     low: -75
                     high: 100
                     onEdited: n => viewer.contrast = n
                 }
                 Adjustment {
-                    label: "Гамма"
-                    resetHint: "Сбросить гамму"
+                    label: qsTranslate("Reader", "Гамма")
+                    resetHint: qsTranslate("Reader", "Сбросить гамму")
                     initial: 100
                     low: 50
                     high: 150
@@ -282,8 +291,8 @@ SidePanel {
                     onEdited: n => viewer.gamma = n
                 }
                 Adjustment {
-                    label: "Цветовая температура"
-                    resetHint: "Сбросить цветовую температуру"
+                    label: qsTranslate("Reader", "Цветовая температура")
+                    resetHint: qsTranslate("Reader", "Сбросить цветовую температуру")
                     temperature: true
                     low: -100
                     high: 100
@@ -295,7 +304,7 @@ SidePanel {
                     objectName: "resetBook"
                     Layout.fillWidth: true
                     Layout.bottomMargin: 12
-                    text: "Сбросить настройки книги"
+                    text: qsTranslate("Reader", "Сбросить настройки книги")
                     onClicked: {
                         viewer.configure(0, 0, 1);
                         viewer.trim = false;

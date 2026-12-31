@@ -441,7 +441,7 @@ Item {
             ActionButton {
                 id: backButton
                 glyph: "back"
-                hint: "К библиотеке"
+                hint: qsTranslate("Reader", "К библиотеке")
                 onClicked: win.commands.library.trigger()
             }
             Item {
@@ -466,7 +466,7 @@ Item {
                     anchors.left: fileName.right
                     anchors.leftMargin: 2
                     glyph: "info"
-                    hint: "Свойства документа"
+                    hint: qsTranslate("Reader", "Свойства документа")
                     ink: hovered || visualFocus ? win.kit.accent : win.kit.muted
                     onClicked: win.commands.properties.trigger()
                 }
@@ -474,7 +474,7 @@ Item {
             ReadingButton {
                 objectName: "lensButton"
                 glyph: "loupe"
-                hint: view.loupe ? "Закрыть лупу" : "Лупа ×2"
+                hint: view.loupe ? qsTranslate("Reader", "Закрыть лупу") : qsTranslate("Reader", "Лупа ×2")
                 selected: view.loupe
                 onClicked: {
                     view.playing = false;
@@ -485,7 +485,7 @@ Item {
                 ReadingButton {
                     objectName: "playButton"
                     glyph: view.playing ? "pause" : "play"
-                    hint: view.playing ? "Пауза" : "Автопрокрутка"
+                    hint: view.playing ? qsTranslate("Reader", "Пауза") : qsTranslate("Reader", "Автопрокрутка")
                     selected: view.playing
                     onClicked: {
                         view.loupe = false;
@@ -495,7 +495,7 @@ Item {
                 ActionButton {
                     objectName: "speedButton"
                     glyph: "speed"
-                    hint: "Скорость прокрутки"
+                    hint: qsTranslate("Reader", "Скорость прокрутки")
                     implicitWidth: 24
                     onClicked: speedMenu.open()
                     Popup {
@@ -511,13 +511,13 @@ Item {
                         Column {
                             spacing: 8
                             Text {
-                                text: "Скорость · " + view.speed + " пкс/с"
+                                text: qsTranslate("Reader", "Скорость · ") + view.speed + qsTranslate("Reader", " пкс/с")
                                 color: win.kit.ink
                                 font.pixelSize: 14
                             }
                             Slider {
                                 objectName: "speedSlider"
-                                Accessible.name: "Скорость прокрутки"
+                                Accessible.name: qsTranslate("Reader", "Скорость прокрутки")
                                 from: 10
                                 to: 160
                                 stepSize: 1
@@ -541,25 +541,25 @@ Item {
             ReadingButton {
                 glyph: "minus"
                 enabled: view.effectiveZoom > .5
-                hint: "Уменьшить"
+                hint: qsTranslate("Reader", "Уменьшить")
                 onClicked: win.commands.zoomOut.trigger()
             }
             ReadingButton {
-                text: view.fitRatio ? "Лист" : Math.round(view.effectiveZoom * 100) + "%"
-                hint: view.mode ? "Вписать страницу" : "По ширине"
+                text: view.fitRatio ? qsTranslate("Reader", "Лист") : Math.round(view.effectiveZoom * 100) + "%"
+                hint: view.mode ? qsTranslate("Reader", "Вписать страницу") : qsTranslate("Reader", "По ширине")
                 onClicked: view.mode ? view.magnify(1) : view.fitWidth()
             }
             ReadingButton {
                 objectName: "zoomInButton"
                 glyph: "plus"
                 enabled: view.effectiveZoom < 4
-                hint: "Увеличить"
+                hint: qsTranslate("Reader", "Увеличить")
                 onClicked: win.commands.zoomIn.trigger()
             }
             ActionButton {
                 objectName: "fullscreen"
                 glyph: "full"
-                hint: (view.full ? "Выйти из полного экрана" : "Полный экран") + (Qt.platform.os === "osx" ? " · ⌃⌘F" : " · F11")
+                hint: (view.full ? qsTranslate("Reader", "Выйти из полного экрана") : qsTranslate("Reader", "Полный экран")) + (Qt.platform.os === "osx" ? " · ⌃⌘F" : " · F11")
                 onClicked: win.commands.full.trigger()
             }
             ThemeButton {
@@ -568,7 +568,7 @@ Item {
             ActionButton {
                 objectName: "display"
                 glyph: "switches"
-                hint: "Настройки чтения"
+                hint: qsTranslate("Reader", "Настройки чтения")
                 onClicked: win.commands.settings.trigger()
             }
         }
@@ -689,7 +689,7 @@ Item {
                         anchors.centerIn: parent
                         color: "#59716c"
                         visible: scan.status !== Image.Ready
-                        text: scan.status === Image.Error ? "Ошибка страницы" : String(sheet.index + 1)
+                        text: scan.status === Image.Error ? qsTranslate("Reader", "Ошибка страницы") : String(sheet.index + 1)
                     }
                 }
             }
@@ -729,7 +729,7 @@ Item {
         anchors.rightMargin: 10
         visible: view.loupe
         primary: true
-        text: "Закрыть лупу"
+        text: qsTranslate("Reader", "Закрыть лупу")
         onClicked: {
             view.loupe = false;
             view.playing = false;
@@ -766,20 +766,20 @@ Item {
             ActionButton {
                 objectName: "contents"
                 glyph: "toc"
-                hint: "Навигация"
+                hint: qsTranslate("Reader", "Навигация")
                 onClicked: view.navigate()
             }
             ActionButton {
                 visible: view.mode !== 0
                 glyph: "previous"
-                hint: "Назад"
+                hint: qsTranslate("Reader", "Назад")
                 enabled: view.first > 0
                 onClicked: win.commands.previous.trigger()
             }
             TextField {
                 id: number
                 objectName: "pageNumber"
-                Accessible.name: "Номер страницы"
+                Accessible.name: qsTranslate("Reader", "Номер страницы")
                 Layout.preferredWidth: 52
                 Layout.preferredHeight: 30
                 horizontalAlignment: TextInput.AlignHCenter
@@ -844,7 +844,7 @@ Item {
             ActionButton {
                 visible: view.mode !== 0
                 glyph: "next"
-                hint: "Вперёд"
+                hint: qsTranslate("Reader", "Вперёд")
                 enabled: view.first + view.columns < view.count
                 onClicked: win.commands.next.trigger()
             }

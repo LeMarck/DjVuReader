@@ -34,6 +34,11 @@ Reader::Reader(const QString &folder, Pages *pages)
     QDir().mkpath(root);
     // 0 and 1 retain explicit choices. The former sepia slot now follows the OS.
     db.setDatabaseName(root + "/books.sqlite");
+    const bool existing = QFileInfo::exists(db.databaseName()) || QFileInfo::exists(settings.fileName());
+    language = qBound(0, settings.value("language", existing ? 1 : 0).toInt(), 2);
+    if (!settings.contains("language"))
+        settings.setValue("language", language);
+    startInLibrary = settings.value("startInLibrary", false).toBool();
     // Older versions never wrote the default Light setting.
     const int legacy = settings.contains("dark") ? int(settings.value("dark").toBool())
                                                  : (QFileInfo::exists(db.databaseName()) ? 0 : 2);
@@ -189,7 +194,40 @@ QStringList Reader::recentPaths(int limit) {
     return paths;
 }
 
+bool Reader::english() const {
+    if (language != 0)
+        return language == 2;
+    return systemEnglish(QLocale::system().uiLanguages());
+}
+
+bool Reader::systemEnglish(const QStringList &languages) {
+    for (const auto &tag : languages) {
+        const auto locale = QLocale(tag).language();
+        if (locale == QLocale::Russian || locale == QLocale::English)
+            return locale == QLocale::English;
+    }
+    return true;
+}
+
+void Reader::setLanguage(int value) {
+    if (value < 0 || value > 2 || value == language)
+        return;
+    language = value;
+    settings.setValue("language", value);
+    emit languageChanged();
+}
+
+void Reader::setStartInLibrary(bool value) {
+    if (startInLibrary == value)
+        return;
+    startInLibrary = value;
+    settings.setValue("startInLibrary", value);
+    emit startupChanged();
+}
+
 void Reader::resume() {
+    if (startInLibrary)
+        return;
     auto path = settings.value("last").toString();
     if (!path.isEmpty())
         load(QUrl::fromLocalFile(path), {}, true);
@@ -303,14 +341,18 @@ void Reader::load(const QUrl &url, const QString &previous, bool restoring) {
                 if (book.isEmpty())
                     error.clear();
             } else {
-                error = QString("Не удалось открыть «%1»\nФайл недоступен").arg(file.fileName().simplified());
+                error = QCoreApplication::translate("Reader", "Не удалось открыть «%1»\nФайл недоступен")
+                            .arg(file.fileName().simplified());
             }
         } else if (!error.isEmpty() && url.isLocalFile()) {
-            error = QString("Не удалось открыть «%1»\n%2").arg(doc->title.simplified(), error);
+            error = QCoreApplication::translate("Reader", "Не удалось открыть «%1»\n%2")
+                        .arg(doc->title.simplified(), error);
         } else if (error.isEmpty()) {
             if (!record(*doc, previous))
-                error = previous.isEmpty() ? "Не удалось сохранить книгу в истории."
-                                           : "Не удалось восстановить книгу. Выберите тот же файл.";
+                error = previous.isEmpty()
+                            ? QCoreApplication::translate("Reader", "Не удалось сохранить книгу в истории.")
+                            : QCoreApplication::translate(
+                                  "Reader", "Не удалось восстановить книгу. Выберите тот же файл.");
             else {
                 if (!restoring)
                     settings.remove(hiddenKey(doc->path));

@@ -7,7 +7,7 @@ DjVu Reader открывает выбранные вами документы л
 | Файл | Содержимое |
 | --- | --- |
 | `books.sqlite` | Пути и имена файлов, число страниц, время открытия, позиция, масштаб и путь к обложке |
-| `session.ini` | Локальные контрольные суммы книг для восстановления пути, тема, настройки отображения, размер и положение окна, имя и координаты экрана и путь для восстановления последнего сеанса |
+| `session.ini` | Локальные контрольные суммы книг для восстановления пути, язык интерфейса, тема, стартовый экран, настройки отображения, размер и положение окна, имя и координаты экрана и путь для восстановления последнего сеанса |
 | `*.png` в папке данных приложения | Миниатюры первых страниц |
 
 Эти данные хранятся без отдельного шифрования приложения. Для конфиденциальных документов учитывайте доступ к вашей учётной записи и резервным копиям.
@@ -42,7 +42,7 @@ GitHub видит IP-адрес и заголовки запроса, включ
 
 ## English
 
-The reader works offline without an account, ads, analytics or crash uploads. It does not send documents or reading history to the developer. The data folder listed above stores file names and paths, page counts, last-opened times, positions, zoom, cover locations, first-page thumbnails, display preferences, window size and position, screen name and coordinates and the last session. The app does not separately encrypt these files.
+The reader works offline without an account, ads, analytics or crash uploads. It does not send documents or reading history to the developer. The data folder listed above stores file names and paths, page counts, last-opened times, positions, zoom, cover locations, first-page thumbnails, interface language, startup and display preferences, window size and position, screen name and coordinates and the last session. The app does not separately encrypt these files.
 
 The app saves local file checksums to recognize moved books. The library reads file URLs from the clipboard only when you paste. Copy Path writes the full path to the system clipboard.
 

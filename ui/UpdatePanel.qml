@@ -31,7 +31,7 @@ AppPopup {
                 Layout.fillWidth: true
                 spacing: 2
                 Text {
-                    text: "Обновления"
+                    text: qsTranslate("Reader", "Обновления")
                     color: win.kit.ink
                     font.pixelSize: 21
                     font.bold: true
@@ -48,7 +48,7 @@ AppPopup {
             ActionButton {
                 objectName: "cancelDownload"
                 visible: panel.api.transferring && !panel.api.installing
-                text: "Отменить"
+                text: qsTranslate("Reader", "Прервать")
                 ink: win.kit.accent
                 onClicked: panel.api.cancel()
             }
@@ -57,14 +57,14 @@ AppPopup {
                 visible: panel.newer && !panel.api.transferring
                 enabled: !panel.api.busy
                 glyph: "refresh"
-                hint: "Проверить ещё раз"
+                hint: qsTranslate("Reader", "Проверить ещё раз")
                 onClicked: panel.api.check()
             }
             ActionButton {
                 objectName: "closeUpdates"
                 visible: !panel.api.transferring
                 glyph: "close"
-                hint: "Закрыть"
+                hint: qsTranslate("Reader", "Закрыть")
                 onClicked: panel.close()
             }
         }
@@ -75,7 +75,7 @@ AppPopup {
             color: win.kit.ink
             font.pixelSize: 15
             font.weight: Font.DemiBold
-            text: panel.api.transferring ? transfer.label : panel.api.busy ? "Проверяем обновления…" : panel.newer ? "Доступна версия " + panel.api.version + (panel.api.error ? "\n" + panel.api.error : "") : panel.api.error || "Установлена последняя версия"
+            text: panel.api.transferring ? transfer.label : panel.api.busy ? qsTranslate("Reader", "Проверяем обновления…") : panel.newer ? qsTranslate("Reader", "Доступна версия ") + panel.api.version + (panel.api.error ? "\n" + panel.api.error : "") : panel.api.error || qsTranslate("Reader", "Установлена последняя версия")
         }
         Flickable {
             id: scroll
@@ -135,7 +135,7 @@ AppPopup {
             Layout.fillWidth: true
             wrapMode: Text.Wrap
             visible: panel.newer
-            text: (panel.api.transferring || panel.api.canInstall) ? "После проверки пакета приложение перезапустится. Система может запросить подтверждение." : panel.api.direct ? "Автоустановка недоступна для этой копии. Можно скачать пакет в браузере." : "Подходящий пакет не найден. Выберите сборку на странице выпуска."
+            text: (panel.api.transferring || panel.api.canInstall) ? qsTranslate("Reader", "После проверки пакета приложение перезапустится. Система может запросить подтверждение.") : panel.api.direct ? qsTranslate("Reader", "Автоустановка недоступна для этой копии. Можно скачать пакет в браузере.") : qsTranslate("Reader", "Подходящий пакет не найден. Выберите сборку на странице выпуска.")
             color: win.kit.muted
             font.pixelSize: 13
         }
@@ -148,7 +148,7 @@ AppPopup {
         }
         ActionButton {
             visible: panel.api.canInstall && !panel.api.transferring && !panel.api.busy
-            text: "Скачать в браузере"
+            text: qsTranslate("Reader", "Скачать в браузере")
             ink: win.kit.accent
             onClicked: if (panel.api.download())
                 panel.close()
@@ -161,19 +161,19 @@ AppPopup {
             ActionButton {
                 objectName: "updateDismiss"
                 secondary: true
-                text: panel.newer ? "Позже" : "Закрыть"
+                text: panel.newer ? qsTranslate("Reader", "Позже") : qsTranslate("Reader", "Закрыть")
                 onClicked: panel.close()
             }
             ActionButton {
                 objectName: "updateAction"
                 primary: true
                 enabled: !panel.api.busy && !win.reader.busy
-                text: panel.api.canInstall ? "Скачать и установить" : panel.newer ? (panel.api.direct ? "Скачать" : "Открыть GitHub") : "Проверить ещё раз"
+                text: panel.api.canInstall ? qsTranslate("Reader", "Скачать и установить") : panel.newer ? (panel.api.direct ? qsTranslate("Reader", "Скачать") : qsTranslate("Reader", "Открыть GitHub")) : qsTranslate("Reader", "Проверить ещё раз")
                 onClicked: {
                     if (!panel.newer)
                         panel.api.check();
                     else if (panel.api.canInstall)
-                        panel.api.install(win.night);
+                        panel.api.install(win.night, win.reader.english);
                     else if (panel.api.download())
                         panel.close();
                 }
