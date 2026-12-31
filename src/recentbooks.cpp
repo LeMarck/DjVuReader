@@ -89,7 +89,8 @@ static bool publishJumpList(Reader &reader) {
                 break;
         }
         // An empty commit clears a stale category when Windows disables recent items.
-        const auto result = list->AppendCategory(L"Недавние книги", items.Get());
+        const auto result = list->AppendCategory(
+            QCoreApplication::translate("Reader", "Недавние книги").toStdWString().c_str(), items.Get());
         if (FAILED(result) && result != E_ACCESSDENIED)
             return false;
     }
@@ -106,6 +107,12 @@ RecentBooks::RecentBooks(Reader &source) : reader(source) {
     if (QGuiApplication::platformName() == "cocoa")
         menu.setAsDockMenu();
 #endif
+    connect(&reader, &Reader::languageChanged, this, [this] {
+#ifdef Q_OS_MACOS
+        shown.clear();
+#endif
+        refresh();
+    });
     connect(&reader, &Reader::changed, this, &RecentBooks::refresh);
     refresh();
 }
@@ -119,7 +126,7 @@ void RecentBooks::refresh() {
         return;
     menu.clear();
     if (!paths.isEmpty())
-        menu.addAction("Недавние книги")->setEnabled(false);
+        menu.addAction(QCoreApplication::translate("Reader", "Недавние книги"))->setEnabled(false);
     for (const auto &path : paths) {
         auto label = QFileInfo(path).fileName().simplified();
         label.replace("&", "&&");

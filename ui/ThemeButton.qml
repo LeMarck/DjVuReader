@@ -8,7 +8,7 @@ ActionButton {
     }
     objectName: "themeButton"
     glyph: win.reader.theme === 2 ? "system" : win.night ? "moon" : "sun"
-    hint: "Тема приложения"
+    hint: qsTranslate("Reader", "Тема приложения")
     onClicked: themeMenu.open()
     Popup {
         id: themeMenu

@@ -101,7 +101,7 @@ QString Installer::target(Package package) {
 void Installer::start(QNetworkAccessManager *manager, const Release &release) {
     destination = target(release.packageType);
     if (destination.isEmpty()) {
-        emit finished("Автоматическая установка недоступна.");
+        emit finished(QCoreApplication::translate("Reader", "Автоматическая установка недоступна."));
         return;
     }
     connect(this, &Installer::verified, this, &Installer::install);
@@ -110,24 +110,25 @@ void Installer::start(QNetworkAccessManager *manager, const Release &release) {
 
 void Installer::fetch(QNetworkAccessManager *manager, const Release &release, const QString &folder) {
     if (folder.isEmpty() || !release.verifiable() || release.download.isEmpty()) {
-        emit finished("Нет проверяемого пакета для этой версии.");
+        emit finished(QCoreApplication::translate("Reader", "Нет проверяемого пакета для этой версии."));
         return;
     }
     lock = std::make_unique<QLockFile>(folder + "/update.lock");
     lock->setStaleLockTime(0);
     if (!lock->tryLock()) {
-        emit finished("Обновление уже выполняется или каталог недоступен.");
+        emit finished(
+            QCoreApplication::translate("Reader", "Обновление уже выполняется или каталог недоступен."));
         return;
     }
     directory = UpdateFiles::create(folder);
     if (!directory) {
-        emit finished("Не удалось создать каталог обновления.");
+        emit finished(QCoreApplication::translate("Reader", "Не удалось создать каталог обновления."));
         return;
     }
     info = release;
     file.setFileName(directory->filePath("update." + QFileInfo(info.download.fileName()).suffix()));
     if (!file.open(QIODevice::WriteOnly | QIODevice::NewOnly)) {
-        emit finished("Не удалось создать временный файл.");
+        emit finished(QCoreApplication::translate("Reader", "Не удалось создать временный файл."));
         return;
     }
     QNetworkRequest req(info.download);
@@ -154,7 +155,8 @@ void Installer::fetch(QNetworkAccessManager *manager, const Release &release, co
         }
         if (failed || reply->error() != QNetworkReply::NoError ||
             reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt() != 200) {
-            emit finished("Не удалось загрузить обновление. Проверьте сеть и свободное место.");
+            emit finished(QCoreApplication::translate(
+                "Reader", "Не удалось загрузить обновление. Проверьте сеть и свободное место."));
             return;
         }
         phase = Verifying;
@@ -162,7 +164,8 @@ void Installer::fetch(QNetworkAccessManager *manager, const Release &release, co
         // Let the download animation settle before switching to installation.
         QTimer::singleShot(240, this, [this] {
             if (!file.flush() || file.size() != info.size || hash.result() != info.digest) {
-                emit finished("Размер или SHA-256 не совпадает. Установка отменена.");
+                emit finished(QCoreApplication::translate(
+                    "Reader", "Размер или SHA-256 не совпадает. Установка отменена."));
                 return;
             }
             file.close();
@@ -195,8 +198,8 @@ void Installer::cancel() {
 }
 
 void Installer::install() {
-    const QString failure =
-        "Установка не завершена. Закройте другие копии приложения или установите пакет вручную.";
+    const QString failure = QCoreApplication::translate(
+        "Reader", "Установка не завершена. Закройте другие копии приложения или установите пакет вручную.");
 #ifdef Q_OS_WIN
     // Run outside the application directory so Windows can replace the loaded DLLs.
     const QString helper = directory->filePath("ReaderUpdate.exe");
@@ -214,6 +217,8 @@ void Installer::install() {
     args << id;
     if (dark)
         args << "--dark";
+    if (english)
+        args << "--en";
     if (!painted || !proceed || !stop ||
         !QFile::copy(QCoreApplication::applicationDirPath() + "/ReaderUpdate.exe", helper) ||
         !QProcess::startDetached(helper, args, directory->path())) {
@@ -299,27 +304,29 @@ void Installer::install() {
                 emit changed();
                 // The new window may signal readiness before the launcher exits.
                 auto launch = new QFutureWatcher<LaunchResult>(this);
-                connect(launch, &QFutureWatcher<LaunchResult>::finished, this,
-                        [this, launch, ready, candidate, failure] {
-                            awaitRestart(
-                                ready, launch->result(), 30000,
-                                [this, candidate, failure](RestartResult outcome) {
-                                    if (outcome == RestartResult::Failed) {
-                                        if (!candidate.isEmpty() && !exchange(candidate, destination))
-                                            stage->setAutoRemove(false);
-                                        emit finished(failure);
-                                    } else if (outcome == RestartResult::Unconfirmed) {
-                                        if (stage)
-                                            stage->setAutoRemove(false);
-                                        emit finished(
-                                            "Новое окно не подтвердило запуск. Проверьте установку вручную.");
-                                    } else {
-                                        phase = Complete;
-                                        emit changed();
-                                        QTimer::singleShot(250, this, [] { QCoreApplication::exit(0); });
-                                    }
-                                });
-                        });
+                connect(
+                    launch, &QFutureWatcher<LaunchResult>::finished, this,
+                    [this, launch, ready, candidate, failure] {
+                        awaitRestart(
+                            ready, launch->result(), 30000,
+                            [this, candidate, failure](RestartResult outcome) {
+                                if (outcome == RestartResult::Failed) {
+                                    if (!candidate.isEmpty() && !exchange(candidate, destination))
+                                        stage->setAutoRemove(false);
+                                    emit finished(failure);
+                                } else if (outcome == RestartResult::Unconfirmed) {
+                                    if (stage)
+                                        stage->setAutoRemove(false);
+                                    emit finished(QCoreApplication::translate(
+                                        "Reader",
+                                        "Новое окно не подтвердило запуск. Проверьте установку вручную."));
+                                } else {
+                                    phase = Complete;
+                                    emit changed();
+                                    QTimer::singleShot(250, this, [] { QCoreApplication::exit(0); });
+                                }
+                            });
+                    });
                 launch->setFuture(QtConcurrent::run([env, id, path = destination, dir = QDir::homePath(),
                                                      mac = info.packageType == Package::Mac] {
                     QProcess restart;

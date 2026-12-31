@@ -9,6 +9,7 @@ class UpdateProgress {
     enum Phase { Installing, Restarting, Complete, Closed };
     std::atomic<Phase> phase{Installing};
     const bool dark;
+    const bool english;
     std::thread ui;
     Phase shown = Installing;
     ULONGLONG started = 0;
@@ -47,11 +48,12 @@ class UpdateProgress {
         SetBkMode(dc, TRANSPARENT);
         SetTextColor(dc, dark ? RGB(240, 243, 245) : RGB(25, 41, 44));
         RECT text{scale(22), scale(16), r.right, scale(44)};
-        DrawTextW(dc,
-                  shown == Installing   ? L"Устанавливаем обновление…"
-                  : shown == Restarting ? L"Перезапускаем приложение…"
-                                        : L"Обновление установлено",
-                  -1, &text, DT_SINGLELINE | DT_VCENTER);
+        const wchar_t *label = english ? L"Update installed" : L"Обновление установлено";
+        if (shown == Installing)
+            label = english ? L"Installing update…" : L"Устанавливаем обновление…";
+        else if (shown == Restarting)
+            label = english ? L"Restarting app…" : L"Перезапускаем приложение…";
+        DrawTextW(dc, label, -1, &text, DT_SINGLELINE | DT_VCENTER);
         const double t = double(GetTickCount64() - started) / (shown == Installing ? 30000 : 10000);
         const double left = t < 1 ? 1 - t : 0;
         const double eased = 1 - left * left * left;
@@ -150,7 +152,7 @@ class UpdateProgress {
     }
 
 public:
-    explicit UpdateProgress(bool night) : dark(night) {}
+    UpdateProgress(bool night, bool useEnglish) : dark(night), english(useEnglish) {}
     bool show(DWORD pid) {
         SetProcessDPIAware();
         std::promise<bool> ready;

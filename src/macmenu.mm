@@ -1,4 +1,5 @@
 #import <AppKit/AppKit.h>
+#include "reader.h"
 #include <QPointer>
 #include <QQuickWindow>
 
@@ -25,23 +26,37 @@
     if (window)
         QMetaObject::invokeMethod(window, "aboutReader");
 }
+- (void)showSettings:(id)sender {
+    if (window)
+        QMetaObject::invokeMethod(window, "showSettings");
+}
 - (void)checkUpdates:(id)sender {
     if (window)
         QMetaObject::invokeMethod(window, "requestUpdateCheck");
 }
 @end
 
-void installApplicationMenu(QQuickWindow *window) {
+void installApplicationMenu(QQuickWindow *window, Reader &reader) {
     NSMenu *menu = NSApp.mainMenu.itemArray.firstObject.submenu;
     if (!menu)
         return;
-    [menu insertItem:[[ReaderApplicationItem alloc] initWithTitle:@"О программе DjVu Reader"
-                                                           window:window
-                                                         selector:@selector(aboutReader:)]
-             atIndex:0];
-    [menu insertItem:[[ReaderApplicationItem alloc] initWithTitle:@"Проверить обновления…"
-                                                           window:window
-                                                         selector:@selector(checkUpdates:)]
-             atIndex:1];
+    auto add = [menu, window](SEL action, NSInteger index) {
+        auto item = [[ReaderApplicationItem alloc] initWithTitle:@"" window:window selector:action];
+        [menu insertItem:item atIndex:index];
+        return item;
+    };
+    auto about = add(@selector(aboutReader:), 0);
+    auto updates = add(@selector(checkUpdates:), 1);
     [menu insertItem:[NSMenuItem separatorItem] atIndex:2];
+    auto settings = add(@selector(showSettings:), 3);
+    settings.keyEquivalent = @",";
+    settings.keyEquivalentModifierMask = NSEventModifierFlagCommand;
+    [menu insertItem:[NSMenuItem separatorItem] atIndex:4];
+    auto translate = [about, updates, settings] {
+        about.title = QCoreApplication::translate("Reader", "О программе DjVu Reader").toNSString();
+        updates.title = QCoreApplication::translate("Reader", "Проверить обновления…").toNSString();
+        settings.title = QCoreApplication::translate("Reader", "Настройки…").toNSString();
+    };
+    QObject::connect(&reader, &Reader::languageChanged, window, translate);
+    translate();
 }

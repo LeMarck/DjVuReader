@@ -107,14 +107,14 @@ MenuBar {
     Section {
         id: fileMenu
         objectName: "fileMenu"
-        title: "Файл"
+        title: qsTranslate("Reader", "Файл")
         Entry {
             action: bar.cmd.open
         }
         Section {
             id: recent
             objectName: "recentMenu"
-            title: "Открыть недавние"
+            title: qsTranslate("Reader", "Открыть недавние")
             enabled: bar.cmd.available && count > 0
             width: 250
             Repeater {
@@ -137,8 +137,12 @@ MenuBar {
             action: bar.cmd.properties
         }
         Rule {}
+        Entry {
+            id: settingsItem
+            action: bar.cmd.preferences
+        }
         Action {
-            text: bar.cmd.mac ? "Закрыть окно" : "Выход"
+            text: bar.cmd.mac ? qsTranslate("Reader", "Закрыть окно") : qsTranslate("Reader", "Выход")
             shortcut: bar.cmd.mac ? "Ctrl+W" : bar.windows ? "Alt+F4" : "Ctrl+Q"
             enabled: !win.updates.transferring
             onTriggered: win.close()
@@ -146,7 +150,7 @@ MenuBar {
     }
     Section {
         id: viewMenu
-        title: "Вид"
+        title: qsTranslate("Reader", "Вид")
         objectName: "viewMenu"
         Entry {
             action: bar.cmd.zoomIn
@@ -165,11 +169,11 @@ MenuBar {
         }
         Rule {}
         Section {
-            title: "Режим страниц"
+            title: qsTranslate("Reader", "Режим страниц")
             enabled: bar.cmd.reading
             width: 184
             Repeater {
-                model: ["Лента", "Страница", "Разворот"]
+                model: [qsTranslate("Reader", "Лента"), qsTranslate("Reader", "Страница"), qsTranslate("Reader", "Разворот")]
                 Entry {
                     required property int index
                     required property string modelData
@@ -182,20 +186,20 @@ MenuBar {
             }
         }
         Section {
-            title: "Повернуть"
+            title: qsTranslate("Reader", "Повернуть")
             enabled: bar.cmd.reading
             width: 190
             Entry {
-                text: "Влево на 90°"
+                text: qsTranslate("Reader", "Влево на 90°")
                 onTriggered: bar.viewer.configure(bar.viewer.mode, bar.viewer.turns - 1, bar.viewer.zoom)
             }
             Entry {
-                text: "Вправо на 90°"
+                text: qsTranslate("Reader", "Вправо на 90°")
                 onTriggered: bar.viewer.configure(bar.viewer.mode, bar.viewer.turns + 1, bar.viewer.zoom)
             }
         }
         Entry {
-            text: "Убрать поля"
+            text: qsTranslate("Reader", "Убрать поля")
             enabled: bar.cmd.reading
             checkable: true
             checked: !!bar.viewer && bar.viewer.trim
@@ -203,7 +207,7 @@ MenuBar {
         }
         Rule {}
         Section {
-            title: "Тема приложения"
+            title: qsTranslate("Reader", "Тема приложения")
             enabled: bar.cmd.available
             width: 185
             Repeater {
@@ -232,7 +236,7 @@ MenuBar {
     }
     Section {
         id: goMenu
-        title: "Переход"
+        title: qsTranslate("Reader", "Переход")
         PageEntry {
             action: bar.cmd.previous
             hint: "←"
@@ -245,7 +249,7 @@ MenuBar {
         PageEntry {
             hint: "Home"
             action: Action {
-                text: "Первая страница"
+                text: qsTranslate("Reader", "Первая страница")
                 shortcut: bar.cmd.pageKeys ? "Home" : ""
                 enabled: bar.cmd.reading && bar.viewer.page > 0
                 onTriggered: bar.viewer.jump(0)
@@ -254,7 +258,7 @@ MenuBar {
         PageEntry {
             hint: "End"
             action: Action {
-                text: "Последняя страница"
+                text: qsTranslate("Reader", "Последняя страница")
                 shortcut: bar.cmd.pageKeys ? "End" : ""
                 enabled: bar.cmd.reading && bar.viewer.page + 1 < bar.viewer.count
                 onTriggered: bar.viewer.jump(bar.viewer.count - 1)
@@ -270,32 +274,32 @@ MenuBar {
     }
     Section {
         id: windowMenu
-        title: "Окно"
+        title: qsTranslate("Reader", "Окно")
         Action {
-            text: "Свернуть"
+            text: qsTranslate("Reader", "Свернуть")
             shortcut: bar.cmd.mac ? "Ctrl+M" : ""
             onTriggered: win.showMinimized()
         }
         Entry {
-            text: win.visibility === Window.Maximized ? "Восстановить" : "Увеличить"
+            text: win.visibility === Window.Maximized ? qsTranslate("Reader", "Восстановить") : qsTranslate("Reader", "Развернуть окно")
             onTriggered: win.visibility === Window.Maximized ? win.showNormal() : win.showMaximized()
         }
         Rule {}
         Entry {
-            text: "Все окна на передний план"
+            text: qsTranslate("Reader", "Все окна на передний план")
             onTriggered: win.bringForward()
         }
     }
     Section {
         id: helpMenu
-        title: "Справка"
+        title: qsTranslate("Reader", "Справка")
         Entry {
-            text: "Сочетания клавиш"
+            text: qsTranslate("Reader", "Сочетания клавиш")
             enabled: bar.cmd.available
             onTriggered: win.shortcuts()
         }
         Entry {
-            text: "Страница проекта"
+            text: qsTranslate("Reader", "Страница проекта")
             onTriggered: Qt.openUrlExternally("https://github.com/LeMarck/DjVuReader")
         }
         Rule {
@@ -307,7 +311,7 @@ MenuBar {
         }
         Entry {
             id: aboutItem
-            text: "О программе DjVu Reader"
+            text: qsTranslate("Reader", "О программе DjVu Reader")
             onTriggered: win.aboutReader()
         }
     }
@@ -315,6 +319,7 @@ MenuBar {
         if (!cmd.mac)
             takeMenu(3);
         if (nativeBar) {
+            fileMenu.removeItem(settingsItem);
             helpMenu.removeItem(updateItem);
             helpMenu.removeItem(aboutItem);
             helpMenu.removeItem(helpRule);

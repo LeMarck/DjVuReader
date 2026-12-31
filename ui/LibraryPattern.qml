@@ -27,7 +27,11 @@ Canvas {
         }
     }
     property bool loaded: false
-    Component.onCompleted: loadImage(tile)
+    Component.onCompleted: {
+        loadImage(tile);
+        // A cached tile can be ready synchronously, without an imageLoaded signal.
+        loaded = isImageLoaded(tile);
+    }
     onImageLoaded: {
         loaded = isImageLoaded(tile);
         requestPaint();

@@ -44,6 +44,9 @@ class Reader : public QObject {
     Q_PROPERTY(QString error MEMBER error NOTIFY changed)
     Q_PROPERTY(bool nativeMenus READ nativeMenus CONSTANT)
     Q_PROPERTY(bool systemDark READ systemDark NOTIFY systemDarkChanged)
+    Q_PROPERTY(bool english READ english NOTIFY languageChanged)
+    Q_PROPERTY(int language MEMBER language WRITE setLanguage NOTIFY languageChanged)
+    Q_PROPERTY(bool startInLibrary MEMBER startInLibrary WRITE setStartInLibrary NOTIFY startupChanged)
     Q_PROPERTY(int theme MEMBER theme WRITE setTheme NOTIFY themeChanged)
 public:
     Reader(const QString &folder, Pages *pages);
@@ -55,6 +58,12 @@ public:
     QString error;
     bool busy = false;
     int theme = 2;
+    int language = 0;
+    bool startInLibrary = false;
+    void setLanguage(int value);
+    void setStartInLibrary(bool value);
+    bool english() const;
+    static bool systemEnglish(const QStringList &languages);
     bool nativeMenus() const;
     bool systemDark() const;
     Q_INVOKABLE void inspect(int page);
@@ -77,6 +86,8 @@ signals:
     void menuRequested();
     void replacingBook(bool saveCurrent);
     void changed();
+    void languageChanged();
+    void startupChanged();
     void themeChanged();
     void layerMissing(int serial, int page, int layer);
     void systemDarkChanged();

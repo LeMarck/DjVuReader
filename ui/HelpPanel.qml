@@ -26,7 +26,7 @@ AppPopup {
     Item {
         anchors.fill: parent
         visible: panel.about
-        Accessible.name: "О программе DjVu Reader"
+        Accessible.name: qsTranslate("Reader", "О программе DjVu Reader")
         Rectangle {
             height: 136
             width: parent.width
@@ -70,7 +70,7 @@ AppPopup {
             }
             Text {
                 anchors.horizontalCenter: parent.horizontalCenter
-                text: "Версия " + Qt.application.version
+                text: qsTranslate("Reader", "Версия ") + Qt.application.version
                 color: win.kit.muted
                 font.pixelSize: 14
             }
@@ -98,7 +98,7 @@ AppPopup {
                 path: ""
             }
             LinkButton {
-                text: "Лицензия GPL  ↗"
+                text: qsTranslate("Reader", "Лицензия GPL  ↗")
                 path: "/blob/main/LICENSE"
             }
         }
@@ -165,9 +165,9 @@ AppPopup {
     Item {
         anchors.fill: parent
         visible: !panel.about
-        Accessible.name: "Сочетания клавиш"
+        Accessible.name: qsTranslate("Reader", "Сочетания клавиш")
         DialogHeader {
-            title: "Сочетания клавиш"
+            title: qsTranslate("Reader", "Сочетания клавиш")
             onDismissed: panel.close()
         }
         Flickable {
@@ -199,18 +199,18 @@ AppPopup {
                 width: list.width - 44
                 x: 22
                 KeyGroup {
-                    title: "Приложение"
-                    entries: [panel.mac ? ["Закрыть окно", "⌘ W"] : ["Меню приложения", "Alt"], ["Открыть книгу", panel.modifier + " O"], ["Вставить файл в библиотеке", panel.modifier + " V"], ["Найти книгу в библиотеке", panel.modifier + " F"], ["Свойства документа", panel.modifier + " I"]]
+                    title: qsTranslate("Reader", "Приложение")
+                    entries: [panel.mac ? [qsTranslate("Reader", "Закрыть окно"), "⌘ W"] : [qsTranslate("Reader", "Меню приложения"), "Alt"], [qsTranslate("Reader", "Открыть книгу"), panel.modifier + " O"], [qsTranslate("Reader", "Настройки"), panel.modifier + " ,"], [qsTranslate("Reader", "Вставить файл в библиотеке"), panel.modifier + " V"], [qsTranslate("Reader", "Найти книгу в библиотеке"), panel.modifier + " F"], [qsTranslate("Reader", "Свойства документа"), panel.modifier + " I"]]
                 }
                 Divider {}
                 KeyGroup {
-                    title: "Чтение"
-                    entries: [["Листать страницы", "← / →"], ["Прокрутить страницу", "↑ / ↓"], ["В начало или конец книги", "Home / End"], ["Скрыть или показать панели", "F8"], ["Фокус на верхнюю панель", "F6"], ["На весь экран", panel.mac ? "⌃ ⌘ F" : "F11"], ["Вернуться назад", "Esc"]]
+                    title: qsTranslate("Reader", "Чтение")
+                    entries: [[qsTranslate("Reader", "Листать страницы"), "← / →"], [qsTranslate("Reader", "Прокрутить страницу"), "↑ / ↓"], [qsTranslate("Reader", "В начало или конец книги"), "Home / End"], [qsTranslate("Reader", "Скрыть или показать панели"), "F8"], [qsTranslate("Reader", "Фокус на верхнюю панель"), "F6"], [qsTranslate("Reader", "На весь экран"), panel.mac ? "⌃ ⌘ F" : "F11"], [qsTranslate("Reader", "Вернуться назад"), "Esc"]]
                 }
                 Divider {}
                 KeyGroup {
-                    title: "Масштаб"
-                    entries: [["Увеличить", panel.modifier + " +"], ["Уменьшить", panel.modifier + " −"], ["Исходный масштаб", panel.modifier + " 0"], ["По ширине", panel.modifier + " 1"], ["Вписать страницу", panel.modifier + " 2"]]
+                    title: qsTranslate("Reader", "Масштаб")
+                    entries: [[qsTranslate("Reader", "Увеличить"), panel.modifier + " +"], [qsTranslate("Reader", "Уменьшить"), panel.modifier + " −"], [qsTranslate("Reader", "Исходный масштаб"), panel.modifier + " 0"], [qsTranslate("Reader", "По ширине"), panel.modifier + " 1"], [qsTranslate("Reader", "Вписать страницу"), panel.modifier + " 2"]]
                 }
             }
         }
@@ -229,7 +229,7 @@ AppPopup {
             border.color: dismissButton.visualFocus ? win.kit.accent : "transparent"
         }
         glyph: "close"
-        hint: "Закрыть"
+        hint: qsTranslate("Reader", "Закрыть")
         onClicked: panel.close()
     }
 }

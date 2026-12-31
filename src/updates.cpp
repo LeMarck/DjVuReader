@@ -66,7 +66,7 @@ Release Release::parse(const QByteArray &data, const QString &installed, Package
     static const QRegularExpression stable(R"(^v(0|[1-9]\d{0,8})\.(0|[1-9]\d{0,8})\.(0|[1-9]\d{0,8})\z)");
     Release result;
     if (!stable.match(tag).hasMatch() || json["draft"].toBool(true) || json["prerelease"].toBool(true)) {
-        result.error = "GitHub не вернул данные стабильного выпуска.";
+        result.error = QCoreApplication::translate("Reader", "GitHub не вернул данные стабильного выпуска.");
         return result;
     }
     const QString version = tag.mid(1);
@@ -136,11 +136,12 @@ void Updates::check() {
         const int status = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
         Release next;
         if (reply->bytesAvailable() > limit)
-            next.error = "Слишком большой ответ GitHub.";
+            next.error = QCoreApplication::translate("Reader", "Слишком большой ответ GitHub.");
         else if (status == 403 || status == 429)
-            next.error = "GitHub ограничил запросы. Попробуйте позже.";
+            next.error = QCoreApplication::translate("Reader", "GitHub ограничил запросы. Попробуйте позже.");
         else if (reply->error() != QNetworkReply::NoError || status != 200)
-            next.error = "Не удалось связаться с GitHub. Проверьте подключение и повторите попытку.";
+            next.error = QCoreApplication::translate(
+                "Reader", "Не удалось связаться с GitHub. Проверьте подключение и повторите попытку.");
         else
             next =
                 Release::parse(reply->readAll(), QCoreApplication::applicationVersion(), Release::package());
@@ -171,18 +172,26 @@ int Updates::progress() const {
     return installer ? installer->progress : 0;
 }
 
-void Updates::install(bool dark) {
+void Updates::clearError() {
+    if (!release.error.isEmpty()) {
+        release.error.clear();
+        emit changed();
+    }
+}
+
+void Updates::install(bool dark, bool english) {
     if (checking || transferring() || !canInstall())
         return;
     release.error.clear();
     installer = new Installer(this);
     installer->dark = dark;
+    installer->english = english;
     connect(installer, &Installer::changed, this, &Updates::changed);
     connect(installer, &Installer::finished, this, [this](const QString &error) {
         const bool cancelled = installer->wasCancelled();
         installer->deleteLater();
         installer = nullptr;
-        release.error = cancelled ? QStringLiteral("Загрузка отменена.") : error;
+        release.error = cancelled ? QCoreApplication::translate("Reader", "Загрузка отменена.") : error;
         emit changed();
     });
     emit changed();
@@ -203,7 +212,7 @@ bool Updates::download() {
         emit changed();
         return true;
     }
-    release.error = "Не удалось открыть браузер.";
+    release.error = QCoreApplication::translate("Reader", "Не удалось открыть браузер.");
     emit changed();
     return false;
 }

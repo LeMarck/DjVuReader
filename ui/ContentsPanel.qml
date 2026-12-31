@@ -66,7 +66,7 @@ SidePanel {
     contentItem: ColumnLayout {
         spacing: 0
         PanelHeader {
-            title: "Содержание"
+            title: qsTranslate("Reader", "Содержание")
             titleName: "contentsTitle"
             closeName: "closeContents"
             onDismissed: toc.close()
@@ -96,7 +96,7 @@ SidePanel {
                 rightPadding: 14
                 verticalPadding: 6
                 hoverEnabled: true
-                Accessible.name: modelData.title + ", страница " + (modelData.page + 1)
+                Accessible.name: modelData.title + qsTranslate("Reader", ", страница ") + (modelData.page + 1)
                 contentItem: RowLayout {
                     ActionButton {
                         visible: chapter.modelData.branch
@@ -105,7 +105,7 @@ SidePanel {
                         Layout.preferredHeight: 28
                         glyph: "next"
                         rotation: chapter.modelData.folded ? 0 : 90
-                        hint: chapter.modelData.folded ? "Раскрыть" : "Свернуть"
+                        hint: chapter.modelData.folded ? qsTranslate("Reader", "Раскрыть") : qsTranslate("Reader", "Свернуть раздел")
                         onClicked: toc.toggle(chapter.modelData.sourceIndex)
                     }
                     Text {

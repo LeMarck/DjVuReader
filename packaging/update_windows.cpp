@@ -135,10 +135,20 @@ static void install(const fs::path &payload, const fs::path &exe, bool setup, Up
 }
 
 int wmain(int argc, wchar_t **argv) {
-    const bool test = argc == 7 && wstring(argv[6]) == L"--test";
-    const bool dark = argc == 7 && wstring(argv[6]) == L"--dark";
-    if (argc != 6 && !dark && !test)
+    if (argc < 6 || argc > 9)
         return 2;
+    bool test = false, dark = false, english = false;
+    for (int i = 6; i < argc; ++i) {
+        const wstring option = argv[i];
+        if (option == L"--test" && !test)
+            test = true;
+        else if (option == L"--dark" && !dark)
+            dark = true;
+        else if (option == L"--en" && !english)
+            english = true;
+        else
+            return 2;
+    }
     const wstring id = argv[5];
     if (id.size() != 32 || id.find_first_not_of(L"0123456789abcdef") != wstring::npos)
         return 2;
@@ -151,15 +161,17 @@ int wmain(int argc, wchar_t **argv) {
         HANDLE lock = CreateMutexW(nullptr, TRUE, L"Local\\OpenReader.DjVuReader.Update");
         if (!lock || GetLastError() == ERROR_ALREADY_EXISTS) {
             if (!test)
-                MessageBoxW(nullptr, L"Другая копия уже устанавливает обновление.", L"DjVu Reader",
-                            MB_OK | MB_ICONINFORMATION);
+                MessageBoxW(nullptr,
+                            english ? L"Another copy is already installing an update."
+                                    : L"Другая копия уже устанавливает обновление.",
+                            L"DjVu Reader", MB_OK | MB_ICONINFORMATION);
             return 3;
         }
         const DWORD pid = std::stoul(argv[1]);
         HANDLE app = OpenProcess(SYNCHRONIZE, FALSE, pid);
         if (!app)
             return 3;
-        UpdateProgress progress(dark);
+        UpdateProgress progress(dark, english);
         if (!progress.show(pid)) {
             CloseHandle(app);
             return 3;
@@ -196,16 +208,21 @@ int wmain(int argc, wchar_t **argv) {
         fs::remove(payload, ec);
         return 0;
     } catch (const StillRunning &) {
-        const wstring message = L"Время ожидания истекло. Дождитесь завершения установщика перед новой "
-                                L"попыткой. Папка восстановления:\n" +
-                                payload.parent_path().wstring();
+        const wstring message =
+            (english ? L"Timed out. Wait for the installer to finish before trying again. Recovery folder:\n"
+                     : L"Время ожидания истекло. Дождитесь завершения установщика перед новой "
+                       L"попыткой. Папка восстановления:\n") +
+            payload.parent_path().wstring();
         if (!test)
             MessageBoxW(nullptr, message.c_str(), L"DjVu Reader", MB_OK | MB_ICONWARNING);
         return 4;
     } catch (...) {
-        const wstring message = L"Обновление не завершено. Закройте другие копии программы и установите "
-                                L"пакет вручную. Папка восстановления:\n" +
-                                payload.parent_path().wstring();
+        const wstring message =
+            (english ? L"Update incomplete. Close other copies and install the package manually. Recovery "
+                       L"folder:\n"
+                     : L"Обновление не завершено. Закройте другие копии программы и установите "
+                       L"пакет вручную. Папка восстановления:\n") +
+            payload.parent_path().wstring();
         if (!test)
             MessageBoxW(nullptr, message.c_str(), L"DjVu Reader", MB_OK | MB_ICONERROR);
         return 1;
