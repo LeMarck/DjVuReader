@@ -14,10 +14,7 @@
 
 using Microsoft::WRL::ComPtr;
 
-static bool rememberRemoved(IObjectArray *removed, Reader &reader) {
-    UINT count = 0;
-    if (FAILED(removed->GetCount(&count)))
-        return false;
+static bool rememberRemoved(IObjectArray *removed, UINT count, Reader &reader) {
     for (UINT i = 0; i < count; ++i) {
         ComPtr<IShellLinkW> link;
         if (FAILED(removed->GetAt(i, IID_PPV_ARGS(link.GetAddressOf()))))
@@ -74,9 +71,19 @@ static bool publishJumpList(Reader &reader) {
     if (FAILED(list->BeginList(&capacity, IID_PPV_ARGS(removed.GetAddressOf()))))
         return false;
     auto abort = qScopeGuard([&list] { list->AbortList(); });
-    if (!rememberRemoved(removed.Get(), reader))
-        return false;
-    const auto paths = reader.recentPaths(5);
+    // An empty commit must still clear our category when history was cleared or
+    // publishing was disabled. Don't store shell removals for an empty list.
+    auto paths = reader.recentPaths(5);
+    if (!paths.isEmpty()) {
+        UINT count = 0;
+        if (FAILED(removed->GetCount(&count)))
+            return false;
+        if (count) {
+            if (!rememberRemoved(removed.Get(), count, reader))
+                return false;
+            paths = reader.recentPaths(5);
+        }
+    }
     if (capacity && !paths.isEmpty()) {
         ComPtr<IObjectCollection> items;
         if (FAILED(CoCreateInstance(CLSID_EnumerableObjectCollection, nullptr, CLSCTX_INPROC_SERVER,
@@ -109,6 +116,7 @@ RecentBooks::RecentBooks(Reader &source) : reader(source) {
 #endif
     connect(&reader, &Reader::languageChanged, this, [this] {
 #ifdef Q_OS_MACOS
+        menu.clear();
         shown.clear();
 #endif
         refresh();
@@ -119,8 +127,6 @@ RecentBooks::RecentBooks(Reader &source) : reader(source) {
 
 void RecentBooks::refresh() {
 #ifdef Q_OS_MACOS
-    if (reader.busy)
-        return;
     const auto paths = reader.recentPaths(5);
     if (paths == shown)
         return;

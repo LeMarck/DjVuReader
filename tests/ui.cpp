@@ -92,6 +92,30 @@ private slots:
         QCoreApplication::instance()->installEventFilter(&observer);
         menu.actions().last()->trigger();
         QTRY_COMPARE(observer.opened, QUrl::fromLocalFile(path));
+
+        reader.setSystemRecentEnabled(false);
+        QVERIFY(menu.actions().isEmpty());
+        QCOMPARE(reader.recent().size(), 1);
+        reader.setLanguage(2);
+        QVERIFY(menu.actions().isEmpty());
+        const auto other = dir.filePath("Second.djvu");
+        QVERIFY(QFile::copy(QFINDTESTDATA("single.djvu"), other));
+        reader.open(QUrl::fromLocalFile(other));
+        QTRY_VERIFY(!reader.busy);
+        reader.back();
+        QCOMPARE(reader.recent().size(), 2);
+        QVERIFY(menu.actions().isEmpty());
+        reader.setSystemRecentEnabled(true);
+        QCOMPARE(menu.actions().size(), 3);
+        const auto firstTitle = menu.actions().at(1)->text();
+        reader.openPrivate(QUrl::fromLocalFile(path));
+        QTRY_VERIFY(!reader.busy);
+        QVERIFY(reader.isPrivate());
+        QCOMPARE(menu.actions().size(), 3);
+        QCOMPARE(menu.actions().at(1)->text(), firstTitle);
+        reader.back();
+        QVERIFY(reader.clearHistory());
+        QVERIFY(menu.actions().isEmpty());
     }
 #endif
     void geometry() {
@@ -133,6 +157,193 @@ private slots:
         emit qGuiApp->applicationStateChanged(Qt::ApplicationActive);
         QTRY_COMPARE(next.size(), QSize(540, 510));
 #endif
+    }
+    void historyAcrossWindows() {
+        QTemporaryDir dir;
+        auto pages = new Pages;
+        Reader reader(dir.path(), pages);
+        Pages otherPages;
+        Reader other(dir.path(), &otherPages);
+        ReleaseNetwork network;
+        Updates updates(dir.path(), &network);
+        QQmlApplicationEngine engine;
+        engine.addImageProvider("pages", pages);
+        engine.setInitialProperties(
+            {{"reader", QVariant::fromValue(&reader)}, {"updates", QVariant::fromValue(&updates)}});
+        engine.load(QUrl::fromLocalFile(QFINDTESTDATA("../ui/Main.qml")));
+        QCOMPARE(engine.rootObjects().size(), 1);
+        auto window = qobject_cast<QQuickWindow *>(engine.rootObjects().first());
+        QVERIFY(window);
+        QTRY_VERIFY(window->isActive());
+        auto recent = window->findChild<QObject *>("recentMenu");
+        auto message = window->findChild<QObject *>("readerMessage");
+        QVERIFY(recent && message);
+        auto first = [&] { return visualChild(window->contentItem(), "recent0"); };
+        const auto url = QUrl::fromLocalFile(QFINDTESTDATA("single.djvu"));
+        QWindow second;
+        second.show();
+        second.requestActivate();
+        QTRY_VERIFY(!window->isActive());
+        other.open(url);
+        QTRY_VERIFY(!other.busy);
+        window->requestActivate();
+        QTRY_VERIFY(window->isActive());
+        QTRY_VERIFY(first());
+        QTRY_COMPARE(recent->property("count").toInt(), 1);
+
+        second.requestActivate();
+        QTRY_VERIFY(!window->isActive());
+        other.setSystemRecentEnabled(false);
+        window->requestActivate();
+        QTRY_VERIFY(window->isActive());
+        QTRY_VERIFY(!reader.systemRecentEnabled);
+        QVERIFY(first());
+
+        second.requestActivate();
+        QTRY_VERIFY(!window->isActive());
+        QVERIFY(other.clearHistory());
+        window->requestActivate();
+        QTRY_VERIFY(window->isActive());
+        QTRY_VERIFY(!first());
+        QTRY_COMPARE(recent->property("count").toInt(), 0);
+
+        reader.open(url);
+        QTRY_VERIFY(!reader.busy && !reader.book.isEmpty());
+        for (int attempt = 0; attempt < 2; ++attempt) {
+            reader.open(QUrl::fromLocalFile(dir.filePath("missing.djvu")));
+            QTRY_VERIFY(message->property("visible").toBool());
+            QVERIFY(QMetaObject::invokeMethod(message, "reject"));
+            QTRY_VERIFY(!message->property("visible").toBool());
+            reader.setSystemRecentEnabled(!reader.systemRecentEnabled);
+            QVERIFY(!message->property("visible").toBool());
+        }
+    }
+    void privacyAndReload() {
+        QCoreApplication::setApplicationVersion(READER_VERSION);
+        QTemporaryDir dir;
+        auto pages = new Pages;
+        Reader reader(dir.path(), pages);
+        reader.setLanguage(1);
+        reader.setTheme(0);
+        ReleaseNetwork network;
+        network.status = 0;
+        Updates updates(dir.path(), &network);
+        QQmlApplicationEngine engine;
+        installLocalization(reader, engine);
+        engine.addImageProvider("pages", pages);
+        engine.setInitialProperties(
+            {{"reader", QVariant::fromValue(&reader)}, {"updates", QVariant::fromValue(&updates)}});
+        engine.load(QUrl::fromLocalFile(QFINDTESTDATA("../ui/Main.qml")));
+        QCOMPARE(engine.rootObjects().size(), 1);
+        auto window = qobject_cast<QQuickWindow *>(engine.rootObjects().first());
+        QVERIFY(window);
+        auto panel = window->findChild<QObject *>("settingsPanel");
+        QVERIFY(panel);
+        auto visible = [panel] { return panel->property("visible").toBool(); };
+        auto item = [window](const QString &name) { return visualChild(window->contentItem(), name); };
+        auto click = [&](const QString &name) {
+            QTRY_VERIFY2(item(name) && item(name)->isVisible(), qPrintable(name));
+            auto target = item(name);
+            // Popup and tab transitions schedule layout for the next frame.
+            QSignalSpy frame(window, &QQuickWindow::frameSwapped);
+            window->update();
+            QTRY_VERIFY(!frame.isEmpty());
+            auto center = [target] { return target->mapToScene(target->boundingRect().center()).toPoint(); };
+            QTRY_VERIFY(QRect(QPoint(), window->size()).contains(center()));
+            QTest::mouseClick(window, Qt::LeftButton, {}, center());
+        };
+        auto capture = [&](const QString &name) {
+            QTest::qWait(150);
+            if (qEnvironmentVariableIsSet("READER_SCREENSHOTS"))
+                window->grabWindow().save(name + ".png");
+        };
+        QTRY_VERIFY(window->isActive());
+        auto picker = window->findChild<QObject *>("filePicker");
+        auto commands = window->property("commands").value<QObject *>();
+        QVERIFY(picker && commands);
+        auto action = commands->property("openPrivate").value<QObject *>();
+        QVERIFY(action);
+        QVERIFY(QMetaObject::invokeMethod(action, "trigger"));
+        QTRY_VERIFY(picker->property("visible").toBool());
+        QVERIFY(picker->property("withoutHistory").toBool());
+        QVERIFY(QMetaObject::invokeMethod(picker, "reject"));
+        QTRY_VERIFY(!picker->property("withoutHistory").toBool());
+        window->requestActivate();
+        QTRY_VERIFY(window->isActive());
+        const auto path = dir.filePath("test.djvu");
+        QVERIFY(QFile::copy(QFINDTESTDATA("book.djvu"), path));
+        const auto url = QUrl::fromLocalFile(path);
+        QVERIFY(
+            QMetaObject::invokeMethod(window, "openSelection", Q_ARG(QVariant, url), Q_ARG(QVariant, true)));
+        QTRY_VERIFY(commands->property("reading").toBool());
+        QVERIFY(reader.isPrivate());
+        QVERIFY(reader.recent().isEmpty());
+        QVERIFY(QMetaObject::invokeMethod(window, "openBook", Q_ARG(QVariant, url)));
+        QTRY_VERIFY(commands->property("reading").toBool());
+        QVERIFY(!reader.isPrivate());
+        QCOMPARE(reader.recent().size(), 1);
+        auto reload = window->findChild<QObject *>("reloadPanel");
+        QVERIFY(reload);
+        auto modify = [&] {
+            QSaveFile file(path);
+            QFile src(QFINDTESTDATA("book.djvu"));
+            QVERIFY(src.open(QIODevice::ReadOnly));
+            QVERIFY(file.open(QIODevice::WriteOnly));
+            QCOMPARE(file.write(src.readAll()), src.size());
+            QVERIFY(file.commit());
+        };
+        int serial = reader.book["serial"].toInt();
+        for (int language : {1, 2}) {
+            reader.setLanguage(language);
+            const auto tab = language == 1 ? "choiceПриватность и история" : "choicePrivacy & History";
+            for (int theme : {0, 1}) {
+                const auto suffix = QString("-%1-%2").arg(language).arg(theme);
+                reader.setTheme(theme);
+                window->resize(theme ? QSize(480, 500) : QSize(960, 740));
+                QTRY_COMPARE(window->contentItem()->width(), window->width());
+                QVERIFY(QMetaObject::invokeMethod(window, "showSettings"));
+                QTRY_VERIFY(visible());
+                click(tab);
+                capture("privacy" + suffix);
+                QVERIFY(panel->property("privacy").toBool());
+#if defined(Q_OS_MACOS) || defined(Q_OS_WIN)
+                click("systemRecentSwitch");
+                QTRY_VERIFY(!reader.systemRecentEnabled);
+                click("systemRecentSwitch");
+                QTRY_VERIFY(reader.systemRecentEnabled);
+#else
+                QVERIFY(!item("systemRecentSwitch") || !item("systemRecentSwitch")->isVisible());
+#endif
+                click("clearHistory");
+                capture("clear" + suffix);
+                click("cancelClearHistory");
+                QCOMPARE(reader.recent().size(), 1);
+                QTest::keyClick(window, Qt::Key_Escape);
+                QTRY_VERIFY(!visible());
+                modify();
+                QTRY_VERIFY(reload->property("visible").toBool());
+                capture("reload" + suffix);
+                if (theme == 0) {
+                    click("keepDocument");
+                    QTRY_VERIFY(!reader.hasFileChanged());
+                    QCOMPARE(reader.book["serial"].toInt(), serial);
+                } else {
+                    click("reloadDocument");
+                    QTRY_VERIFY(reader.book["serial"].toInt() > serial);
+                    serial = reader.book["serial"].toInt();
+                }
+                QTRY_VERIFY(commands->property("reading").toBool());
+            }
+        }
+        QCOMPARE(action->property("text").toString(), QStringLiteral("Open Without Saving History…"));
+        QVERIFY(QMetaObject::invokeMethod(window, "showSettings"));
+        QTRY_VERIFY(visible());
+        click("choicePrivacy & History");
+        click("clearHistory");
+        click("confirmClearHistory");
+        QTRY_VERIFY(reader.recent().isEmpty());
+        QVERIFY(QFileInfo::exists(path));
+        QVERIFY(reader.isPrivate());
     }
     void preferences() {
         QCoreApplication::setApplicationVersion(READER_VERSION);
@@ -182,7 +393,12 @@ private slots:
         QTRY_COMPARE(reader.language, 2);
         QTRY_VERIFY(item("choiceResume reading"));
         capture("preferences-en");
-        QCOMPARE(item("settingsUpdates")->property("text").toString(), QStringLiteral("Check for updates"));
+        QVERIFY(!item("settingsUpdates"));
+        if (qEnvironmentVariableIsSet("READER_SCREENSHOTS")) {
+            reader.setTheme(0);
+            capture("preferences-en-light");
+            reader.setTheme(1);
+        }
         QVERIFY(visible());
         QTest::keyClick(window, Qt::Key_Escape);
         QTRY_VERIFY(!visible());
@@ -224,8 +440,13 @@ private slots:
         QTRY_COMPARE(reader.language, 2);
         QCOMPARE(layer->property("displayText").toString(), QStringLiteral("Foreground"));
         QCOMPARE(viewer->property("documentLayer").toInt(), 2);
-        click("settingsUpdates");
+        QTest::keyClick(window, Qt::Key_Escape);
         QTRY_VERIFY(!visible());
+        QCOMPARE(network.requests, 0);
+        auto check = window->findChild<QObject *>("checkUpdatesAction");
+        QVERIFY(check);
+        QCOMPARE(check->property("text").toString(), QStringLiteral("Check for Updates…"));
+        QVERIFY(QMetaObject::invokeMethod(check, "trigger"));
         QTRY_VERIFY(window->property("updatePanelVisible").toBool());
         QTRY_COMPARE(network.requests, 1);
         QTRY_VERIFY(updates.error().startsWith("Could not reach GitHub"));
@@ -233,6 +454,41 @@ private slots:
         QTRY_VERIFY(!window->property("updatePanelVisible").toBool());
         reader.setLanguage(1);
         QVERIFY(updates.error().isEmpty());
+        QCOMPARE(network.requests, 1);
+    }
+    void cachedReleaseNotes() {
+        QCoreApplication::setApplicationVersion(READER_VERSION);
+        QTemporaryDir dir;
+        auto pages = new Pages;
+        Reader reader(dir.path(), pages);
+        reader.setLanguage(1);
+        ReleaseNetwork network;
+        network.body =
+            QJsonDocument(QJsonObject{{"draft", false},
+                                      {"prerelease", false},
+                                      {"tag_name", "v9.0.0"},
+                                      {"body", "- Изменения\n## Скачать\nlinks\n## What's new\n- Changes"}})
+                .toJson();
+        Updates updates(dir.path(), &network);
+        QQmlApplicationEngine engine;
+        installLocalization(reader, engine);
+        engine.addImageProvider("pages", pages);
+        engine.setInitialProperties(
+            {{"reader", QVariant::fromValue(&reader)}, {"updates", QVariant::fromValue(&updates)}});
+        engine.load(QUrl::fromLocalFile(QFINDTESTDATA("../ui/Main.qml")));
+        QCOMPARE(engine.rootObjects().size(), 1);
+        auto window = qobject_cast<QQuickWindow *>(engine.rootObjects().first());
+        QVERIFY(window);
+        updates.startup();
+        auto note = [&]() {
+            auto entry = visualChild(window->contentItem(), "noteEntry");
+            return entry ? entry->property("modelData").toString() : QString();
+        };
+        QTRY_COMPARE(note(), QStringLiteral("- Изменения"));
+        reader.setLanguage(2);
+        QTRY_COMPARE(note(), QStringLiteral("- Changes"));
+        reader.setLanguage(1);
+        QTRY_COMPARE(note(), QStringLiteral("- Изменения"));
         QCOMPARE(network.requests, 1);
     }
     void flow() {

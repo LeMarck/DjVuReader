@@ -36,6 +36,15 @@ Item {
                 c.stroke();
             }
             switch (name) {
+            case "lock":
+                c.beginPath();
+                c.arc(12, 7, 4, Math.PI, 2 * Math.PI);
+                c.stroke();
+                line([8, 7, 8, 10]);
+                line([16, 7, 16, 10]);
+                line([5, 10, 19, 10, 19, 21, 5, 21, 5, 10]);
+                line([12, 15, 12, 17]);
+                break;
             case "file":
                 line([5, 2, 14, 2, 19, 7, 19, 22, 5, 22, 5, 2]);
                 line([14, 2, 14, 7, 19, 7]);

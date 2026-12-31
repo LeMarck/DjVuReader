@@ -75,8 +75,17 @@ Release Release::parse(const QByteArray &data, const QString &installed, Package
 
     result.version = version;
     result.packageType = package;
-    // Our release template appends a download table after the changelog.
-    result.notes = json["body"].toString().remove('\r').section("\n## Скачать", 0, 0).trimmed();
+    // The leading section is readable by older clients. Skip downloads and build metadata.
+    const auto lines = json["body"].toString().split('\n');
+    QString *section = &result.notes;
+    for (const auto &line : lines) {
+        if (line.startsWith("## "))
+            section = line.trimmed() == "## What's new" ? &result.englishNotes : nullptr;
+        else if (section)
+            *section += line.trimmed() + '\n';
+    }
+    result.notes = result.notes.trimmed();
+    result.englishNotes = result.englishNotes.trimmed();
     const QString name = assetName(package, version);
     const QString url = releases + "download/" + tag + "/" + name;
     for (const auto &item : json["assets"].toArray()) {

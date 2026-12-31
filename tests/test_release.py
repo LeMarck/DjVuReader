@@ -14,6 +14,7 @@ class ReleaseTests(unittest.TestCase):
         self.root = Path(temp.name)
         (self.root / "CMakeLists.txt").write_text("project(DjVuReader VERSION 1.2.3 LANGUAGES CXX)")
         (self.root / "CHANGELOG.md").write_text("## 1.2.3 — Test\nCurrent\n## 1.2.2\nOld")
+        (self.root / "CHANGELOG.en.md").write_text("## 1.2.3 — Test\nChanges\n## 1.2.2\nOld")
         screens = self.root / "docs/screenshots"
         screens.mkdir(parents=True)
         (screens / "reader.png").write_bytes(b"image")
@@ -28,7 +29,9 @@ class ReleaseTests(unittest.TestCase):
     def test_manifest(self):
         assemble(self.root, "v1.2.3")
         body = (self.root / "release-notes.md").read_text()
-        self.assertIn("Current", body)
+        # Readers through 1.1.10 stop at the downloads heading.
+        self.assertEqual(body.partition("\n## Скачать")[0].strip(), "Current")
+        self.assertTrue(body.endswith("\n## What's new\n\nChanges\n"))
         self.assertNotIn("Old", body)
         lines = (self.out / "SHA256SUMS.txt").read_text().splitlines()
         self.assertEqual(len(lines), 6)
@@ -47,6 +50,16 @@ class ReleaseTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             assemble(self.root)
 
+    def test_both_languages_required(self):
+        for name in ("CHANGELOG.md", "CHANGELOG.en.md"):
+            path = self.root / name
+            original = path.read_text()
+            for invalid in ("## 1.2.2\nOld", "## 1.2.3\n   \n"):
+                with self.subTest(name=name, text=invalid), self.assertRaises(ValueError):
+                    path.write_text(invalid)
+                    assemble(self.root)
+            path.write_text(original)
+
     def test_wrong_notes(self):
         for text in ["## 1.2.30\nOther", "## 1.2.3\n", "## 1.2.3\nA\n## 1.2.3\nB"]:
             with self.assertRaises(ValueError):
@@ -60,6 +73,7 @@ class ReleaseTests(unittest.TestCase):
         self.assertEqual(before, {p.name: p.read_bytes() for p in self.out.iterdir()})
         notes = (self.root / "release-notes.md").read_text()
         self.assertIn("actions/runs/555", notes)
+        self.assertTrue(notes.endswith("\n## What's new\n\nChanges\n"))
         self.assertNotIn("stale", notes)
 
     def test_promote_rejects_modified_package(self):

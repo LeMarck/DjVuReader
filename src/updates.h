@@ -10,6 +10,7 @@ struct Release {
     enum class Package { Mac, Setup, Portable, AppImage, Debian, Other };
     QString version;
     QString notes;
+    QString englishNotes;
     QUrl download;
     QString error;
     Package packageType = Package::Other;
@@ -25,6 +26,7 @@ class Updates : public QObject {
     Q_PROPERTY(bool busy READ busy NOTIFY changed)
     Q_PROPERTY(QString version READ version NOTIFY changed)
     Q_PROPERTY(QString notes READ notes NOTIFY changed)
+    Q_PROPERTY(QString englishNotes READ englishNotes NOTIFY changed)
     Q_PROPERTY(QString error READ error NOTIFY changed)
     Q_PROPERTY(bool canInstall READ canInstall NOTIFY changed)
     Q_PROPERTY(bool transferring READ transferring NOTIFY changed)
@@ -36,7 +38,8 @@ public:
     explicit Updates(const QString &folder, QNetworkAccessManager *network = nullptr);
     bool busy() const { return checking; }
     QString version() const { return release.version; }
-    QString notes() const { return release.notes; }
+    QString notes() const { return release.notes.isEmpty() ? release.englishNotes : release.notes; }
+    QString englishNotes() const { return release.englishNotes; }
     QString error() const { return release.error; }
     bool direct() const { return !release.download.isEmpty(); }
     bool canInstall() const;
