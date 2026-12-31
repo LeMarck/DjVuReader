@@ -4,6 +4,7 @@ import QtQuick
 Canvas {
     id: pattern
     objectName: "libraryPattern"
+    property bool headerMode: false
     property bool verticalFade: false
     required property bool compact
     required property bool dragging
@@ -43,14 +44,20 @@ Canvas {
         c.scale(density, density);
         c.roundedRect(0, 0, wBox, hBox, 20, 20);
         c.clip();
-        const h = compact ? 148 : 184;
+        const h = headerMode ? 115 : compact ? 148 : 184;
         const w = h * 520 / 184;
         const top = (hBox - h) / 2;
-        for (let x = wBox - w; x + w > 0; x -= w)
+        for (let x = wBox - (headerMode ? 35 : 0) - w; x + w > 0; x -= w)
             for (let y = top > 0 ? top - h : top; y < hBox; y += h)
                 c.drawImage(tile, x, y, w, h);
         let fade;
-        if (verticalFade) {
+        if (headerMode) {
+            fade = c.createLinearGradient(0, 0, wBox, 0);
+            fade.addColorStop(.4, Qt.rgba(ink.r, ink.g, ink.b, 0));
+            fade.addColorStop(.7, ink);
+            fade.addColorStop(.86, ink);
+            fade.addColorStop(1, Qt.rgba(ink.r, ink.g, ink.b, 0));
+        } else if (verticalFade) {
             fade = c.createLinearGradient(0, 0, 0, hBox);
             fade.addColorStop(.2, ink);
             fade.addColorStop(1, Qt.rgba(ink.r, ink.g, ink.b, 0));

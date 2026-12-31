@@ -6,6 +6,8 @@
 #include <QStyleHints>
 #include <QNativeGestureEvent>
 #include <utility>
+#include <QClipboard>
+#include <QDesktopServices>
 
 static QString displayKey(const QString &path) {
     return "display/" + QCryptographicHash::hash(path.toUtf8(), QCryptographicHash::Sha256).toHex();
@@ -22,6 +24,12 @@ void Reader::saveDisplay(const QVariantMap &options) {
 Reader::Reader(const QString &folder, Pages *pages)
     : root(folder), provider(pages), db(QSqlDatabase::addDatabase("QSQLITE", QUuid::createUuid().toString())),
       settings(root + "/session.ini", QSettings::IniFormat) {
+    removal.setSingleShot(true);
+    removal.setTimerType(Qt::PreciseTimer);
+    connect(&removal, &QTimer::timeout, this, [this] {
+        finishRemoval();
+        emit changed();
+    });
     connect(pages, &Pages::layerMissing, this, &Reader::layerMissing);
     QDir().mkpath(root);
     // 0 and 1 retain explicit choices. The former sepia slot now follows the OS.
@@ -46,6 +54,7 @@ Reader::Reader(const QString &folder, Pages *pages)
     }
 }
 Reader::~Reader() {
+    finishRemoval();
     auto name = db.connectionName();
     db = {};
     QSqlDatabase::removeDatabase(name);
@@ -117,7 +126,10 @@ QVariantList Reader::recent() const {
     QSqlQuery q(db);
     if (q.exec("SELECT * FROM books ORDER BY stamp DESC")) {
         while (q.next()) {
-            QVariantMap row;
+            auto path = q.value("path").toString();
+            if (pending.contains(path) && pending.value(path) == q.value("stamp").toLongLong())
+                continue;
+            QVariantMap row{{"missing", missing.contains(path)}};
             for (auto key : {"path", "title", "total", "page", "fraction", "zoom", "horizontal", "cover"})
                 row[key] = q.value(key);
             row["url"] = QUrl::fromLocalFile(row["path"].toString());
@@ -132,38 +144,120 @@ void Reader::resume() {
         open(QUrl::fromLocalFile(path));
 }
 void Reader::open(const QUrl &url) {
+    relocate(url, {});
+}
+
+static QString coverPath(const QString &root, const QString &path) {
+    return root + "/" + QCryptographicHash::hash(path.toUtf8(), QCryptographicHash::Sha256).toHex() + ".png";
+}
+
+bool Reader::record(const Document &doc, const QString &previous) {
+    const bool moving = !previous.isEmpty() && previous != doc.path;
+    if (!previous.isEmpty()) {
+        const auto expected = settings.value("hash/" + displayKey(previous)).toByteArray();
+        // Pre-1.1.9 entries have only the cover and page count.
+        if (expected.isEmpty()) {
+            QSqlQuery check(db);
+            check.prepare("SELECT total FROM books WHERE path=?");
+            check.addBindValue(previous);
+            if (!check.exec() || !check.next() || check.value(0).toInt() != doc.ratios.size() ||
+                QImage(coverPath(root, previous)).convertToFormat(QImage::Format_RGB32) !=
+                    doc.cover.convertToFormat(QImage::Format_RGB32))
+                return false;
+        } else if (expected != doc.fingerprint)
+            return false;
+    }
+    const auto cover = coverPath(root, doc.path);
+    if (!db.transaction())
+        return false;
+    QSqlQuery q(db);
+    // Only finalize a pending deletion when this particular file reopens successfully.
+    bool reset = false;
+    if (!moving && pending.contains(doc.path)) {
+        q.prepare("DELETE FROM books WHERE path=? AND stamp=?");
+        q.addBindValue(doc.path);
+        q.addBindValue(pending.value(doc.path));
+        if (!q.exec()) {
+            db.rollback();
+            return false;
+        }
+        reset = q.numRowsAffected() == 1;
+    }
+    if (moving) {
+        q.prepare("UPDATE OR REPLACE books SET path=? WHERE path=?");
+        q.addBindValue(doc.path);
+        q.addBindValue(previous);
+        if (!q.exec() || q.numRowsAffected() != 1) {
+            db.rollback();
+            return false;
+        }
+    }
+    q.prepare("INSERT INTO books(path,title,total,stamp,cover) VALUES(?,?,?,?,?) "
+              "ON CONFLICT(path) DO UPDATE SET stamp=max(stamp+1,excluded.stamp),total=excluded.total,"
+              "title=excluded.title,cover=excluded.cover,page=min(page,excluded.total-1)");
+    q.addBindValue(doc.path);
+    q.addBindValue(doc.title);
+    q.addBindValue(doc.ratios.size());
+    q.addBindValue(QDateTime::currentMSecsSinceEpoch());
+    q.addBindValue(QUrl::fromLocalFile(cover).toString());
+    if (!q.exec() || !db.commit()) {
+        db.rollback();
+        return false;
+    }
+    pending.remove(doc.path);
+    if (pending.isEmpty())
+        removal.stop();
+    if (reset)
+        settings.remove(displayKey(doc.path));
+    doc.cover.save(cover);
+    if (moving) {
+        settings.setValue(displayKey(doc.path), settings.value(displayKey(previous)).toMap());
+        settings.remove(displayKey(previous));
+        settings.remove("hash/" + displayKey(previous));
+        QFile::remove(coverPath(root, previous));
+        missing.remove(previous);
+    }
+    missing.remove(doc.path);
+    settings.setValue("hash/" + displayKey(doc.path), doc.fingerprint);
+    return true;
+}
+
+void Reader::relocate(const QUrl &url, const QString &previous) {
     if (busy)
         return;
     busy = true;
     error.clear();
     emit changed();
     auto watcher = new QFutureWatcher<std::shared_ptr<Document>>(this);
-    connect(watcher, &QFutureWatcherBase::finished, this, [this, watcher] {
+    connect(watcher, &QFutureWatcherBase::finished, this, [this, watcher, url, previous] {
         auto doc = watcher->result();
         watcher->deleteLater();
         busy = false;
         if (book.isEmpty())
             settings.remove("last");
         error = doc->error;
-        if (error.isEmpty()) {
-            auto cover = root + "/" +
-                         QCryptographicHash::hash(doc->path.toUtf8(), QCryptographicHash::Sha256).toHex() +
-                         ".png";
-            doc->cover.save(cover);
-            QSqlQuery q(db);
-            q.prepare("INSERT INTO books(path,title,total,stamp,cover) VALUES(?,?,?,?,?) "
-                      "ON CONFLICT(path) DO UPDATE SET stamp=excluded.stamp,total=excluded.total,"
-                      "title=excluded.title,cover=excluded.cover,page=min(page,excluded.total-1)");
-            q.addBindValue(doc->path);
-            q.addBindValue(doc->title);
-            q.addBindValue(doc->ratios.size());
-            q.addBindValue(QDateTime::currentMSecsSinceEpoch());
-            q.addBindValue(QUrl::fromLocalFile(cover).toString());
-            if (!q.exec())
-                error = q.lastError().text();
+        if (!error.isEmpty() && doc->path.isEmpty() && url.isLocalFile()) {
+            const QFileInfo file(url.toLocalFile());
+            QSqlQuery check(db);
+            check.prepare("SELECT 1 FROM books WHERE path=?");
+            check.addBindValue(file.absoluteFilePath());
+            if (check.exec() && check.next() && !pending.contains(file.absoluteFilePath())) {
+                missing.insert(file.absoluteFilePath());
+                if (book.isEmpty())
+                    error.clear();
+            } else {
+                error = QString("Не удалось открыть «%1»\nФайл недоступен").arg(file.fileName().simplified());
+            }
+        } else if (!error.isEmpty() && url.isLocalFile()) {
+            error = QString("Не удалось открыть «%1»\n%2").arg(doc->title.simplified(), error);
+        } else if (error.isEmpty()) {
+            if (!record(*doc, previous))
+                error = previous.isEmpty() ? "Не удалось сохранить книгу в истории."
+                                           : "Не удалось восстановить книгу. Выберите тот же файл.";
             else {
                 if (!book.isEmpty())
-                    emit replacingBook();
+                    emit replacingBook(previous.isEmpty() || previous == doc->path ||
+                                       book.value("path") != doc->path);
                 for (const auto &row : recent()) {
                     if (row.toMap()["path"] != doc->path)
                         continue;
@@ -210,13 +304,90 @@ void Reader::back() {
 void Reader::forget(const QString &path) {
     if (busy || !book.isEmpty())
         return;
-    QSqlQuery q(db);
-    q.prepare("DELETE FROM books WHERE path=? RETURNING cover");
-    q.addBindValue(path);
-    if (q.exec() && q.next()) {
-        settings.remove(displayKey(path));
-        QFile::remove(QUrl(q.value(0).toString()).toLocalFile());
-        q.finish();
-    }
+    QSqlQuery check(db);
+    check.prepare("SELECT stamp FROM books WHERE path=?");
+    check.addBindValue(path);
+    if (!check.exec() || !check.next())
+        return;
+    pending.insert(path, check.value(0).toLongLong());
+    removal.start(6000);
     emit changed();
+}
+
+void Reader::undoForget() {
+    removal.stop();
+    pending.clear();
+    emit changed();
+}
+
+void Reader::finishRemoval() {
+    removal.stop();
+    for (auto it = pending.cbegin(); it != pending.cend(); ++it) {
+        const auto &path = it.key();
+        QSqlQuery q(db);
+        q.prepare("DELETE FROM books WHERE path=? AND stamp=?");
+        q.addBindValue(path);
+        q.addBindValue(it.value());
+        if (q.exec() && q.numRowsAffected() == 1) {
+            settings.remove(displayKey(path));
+            settings.remove("hash/" + displayKey(path));
+            QFile::remove(coverPath(root, path));
+            missing.remove(path);
+        }
+    }
+    pending.clear();
+}
+
+void Reader::pasteFile() {
+    if (busy || !book.isEmpty())
+        return;
+    const auto *mime = QGuiApplication::clipboard()->mimeData();
+    if (!mime)
+        return;
+    const auto urls = mime->urls();
+    for (const auto &url : urls) {
+        const auto suffix = QFileInfo(url.toLocalFile()).suffix().toLower();
+        if (url.isLocalFile() && (suffix == "djvu" || suffix == "djv")) {
+            open(url);
+            return;
+        }
+    }
+}
+
+void Reader::copyPath() {
+    if (!book.isEmpty())
+        QGuiApplication::clipboard()->setText(QDir::toNativeSeparators(book.value("path").toString()));
+}
+
+bool Reader::reveal(const QString &path) {
+    if (!QFileInfo(path).isFile())
+        return false;
+#ifdef Q_OS_MACOS
+    if (QProcess::startDetached("/usr/bin/open", {"-R", path}))
+        return true;
+#elif defined(Q_OS_WIN)
+    if (QProcess::startDetached(qEnvironmentVariable("SystemRoot") + "/explorer.exe",
+                                {"/select,", QDir::toNativeSeparators(path)}))
+        return true;
+#else
+    const auto uri = QUrl::fromLocalFile(path).toEncoded().replace(",", "%2C");
+    const auto folder = QUrl::fromLocalFile(QFileInfo(path).absolutePath());
+    auto reply = new QFutureWatcher<bool>(this);
+    connect(reply, &QFutureWatcherBase::finished, this, [reply, folder] {
+        if (!reply->result())
+            QDesktopServices::openUrl(folder);
+        reply->deleteLater();
+    });
+    reply->setFuture(QtConcurrent::run([uri] {
+        return QProcess::execute("/usr/bin/dbus-send",
+                                 {"--session", "--print-reply", "--reply-timeout=3000",
+                                  "--dest=org.freedesktop.FileManager1", "/org/freedesktop/FileManager1",
+                                  "org.freedesktop.FileManager1.ShowItems",
+                                  "array:string:" + QString::fromLatin1(uri), "string:"}) == 0;
+    }));
+    return true;
+#endif
+#if defined(Q_OS_MACOS) || defined(Q_OS_WIN)
+    return QDesktopServices::openUrl(QUrl::fromLocalFile(QFileInfo(path).absolutePath()));
+#endif
 }

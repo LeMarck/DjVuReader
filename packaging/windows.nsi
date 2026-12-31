@@ -16,6 +16,8 @@ VIAddVersionKey "OriginalFilename" "DjVuReader-${VERSION}-Windows-x64-Setup.exe"
 VIAddVersionKey "LegalCopyright" "© 2026 LeMarck"
 VIAddVersionKey "Comments" "GPL-2.0-or-later"
 SetCompressor /SOLID lzma
+!define CLASSES "Software\Classes"
+!define DOC "OpenReader.DjVuReader.Document"
 !define REG "Software\Microsoft\Windows\CurrentVersion\Uninstall\OpenReader.DjVuReader"
 !define MUI_ICON "assets\DjVuReader.ico"
 !define MUI_UNICON "assets\DjVuReader.ico"
@@ -37,6 +39,12 @@ FunctionEnd
 Section
   SetOutPath "$INSTDIR"
   File /r "win\DjVu Reader\*"
+  WriteRegStr HKCU "${CLASSES}\${DOC}" "" "DjVu Reader"
+  WriteRegStr HKCU "${CLASSES}\${DOC}\DefaultIcon" "" '"$INSTDIR\DjVuReader.exe",0'
+  WriteRegStr HKCU "${CLASSES}\${DOC}\shell\open\command" "" '"$INSTDIR\DjVuReader.exe" "%1"'
+  WriteRegStr HKCU "${CLASSES}\.djvu\OpenWithProgids" "${DOC}" ""
+  WriteRegStr HKCU "${CLASSES}\.djv\OpenWithProgids" "${DOC}" ""
+  System::Call 'shell32::SHChangeNotify(i 0x08000000, i 0, p 0, p 0)'
   WriteUninstaller "$INSTDIR\Uninstall.exe"
   CreateShortcut "$SMPROGRAMS\DjVu Reader.lnk" "$INSTDIR\DjVuReader.exe"
   WriteRegStr HKCU "${REG}" "Publisher" "LeMarck"
@@ -47,6 +55,10 @@ Section
 SectionEnd
 Section "Uninstall"
   Delete "$SMPROGRAMS\DjVu Reader.lnk"
+  DeleteRegValue HKCU "${CLASSES}\.djvu\OpenWithProgids" "${DOC}"
+  DeleteRegValue HKCU "${CLASSES}\.djv\OpenWithProgids" "${DOC}"
+  DeleteRegKey HKCU "${CLASSES}\${DOC}"
+  System::Call 'shell32::SHChangeNotify(i 0x08000000, i 0, p 0, p 0)'
   DeleteRegKey HKCU "${REG}"
   !include "files.nsh"
   Delete "$INSTDIR\Uninstall.exe"

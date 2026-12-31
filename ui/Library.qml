@@ -10,6 +10,12 @@ Item {
         let query = search.text.trim().toLowerCase();
         return query ? books.filter(b => b.title.toLowerCase().includes(query)) : books;
     }
+    readonly property color warning: win.night ? "#ffafa3" : "#ac3b2b"
+    Shortcut {
+        sequences: [StandardKey.Paste]
+        enabled: !search.activeFocus && !win.blocked && !home.api.busy
+        onActivated: home.api.pasteFile()
+    }
     readonly property bool compact: width < 680
     Shortcut {
         sequences: [StandardKey.Find]
@@ -91,7 +97,7 @@ Item {
                     onClicked: search.clear()
                 }
                 onAccepted: if (home.results.length)
-                    home.api.open(home.results[0].url)
+                    win.openRecent(home.results[0])
                 Keys.onEscapePressed: {
                     clear();
                     home.forceActiveFocus();
@@ -167,18 +173,11 @@ Item {
                 }
             }
         }
-        Text {
-            visible: text.length > 0
-            Layout.fillWidth: true
-            wrapMode: Text.Wrap
-            text: home.api.error
-            color: win.night ? "#ffafa3" : "#ac3b2b"
-        }
         RowLayout {
             Layout.topMargin: 6
             spacing: 10
             Text {
-                text: search.text.trim() ? "Результаты поиска" : "Недавние"
+                text: search.visible && search.text.trim() ? "Результаты поиска" : "Недавние"
                 color: win.ink
                 font.pixelSize: 19
                 font.weight: Font.DemiBold
@@ -195,19 +194,30 @@ Item {
             Layout.fillWidth: true
             Layout.fillHeight: true
             clip: true
+            bottomMargin: notices.height
             spacing: 4
             model: home.results
             ScrollBar.vertical: ScrollBar {}
             Column {
                 visible: !list.count
                 anchors.horizontalCenter: parent.horizontalCenter
-                y: Math.min(56, list.height * .15)
+                anchors.verticalCenter: parent.verticalCenter
+                anchors.verticalCenterOffset: -notices.height / 2
                 spacing: 12
+                Image {
+                    objectName: "libraryCat"
+                    visible: !home.books.length && list.height > 70
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    width: height * 1.6
+                    height: Math.max(0, Math.min(104, list.height - notices.height - 52))
+                    source: visible ? (win.night ? "cat-dark.svg" : "cat-light.svg") : ""
+                }
                 Glyph {
+                    visible: home.books.length > 0
                     anchors.horizontalCenter: parent.horizontalCenter
                     width: 36
                     height: 36
-                    name: home.books.length ? "search" : "book"
+                    name: "search"
                     ink: win.muted
                 }
                 Text {
@@ -227,7 +237,20 @@ Item {
                 padding: 0
                 hoverEnabled: true
                 Accessible.name: modelData.title
-                onClicked: home.api.open(modelData.url)
+                Accessible.description: modelData.missing ? "Файл недоступен. Выберите его заново." : ""
+                onClicked: win.openRecent(modelData)
+                TapHandler {
+                    acceptedButtons: Qt.RightButton
+                    onTapped: contextMenu.popup()
+                }
+                Keys.onMenuPressed: contextMenu.popup()
+                Menu {
+                    id: contextMenu
+                    MenuItem {
+                        text: win.commands.revealTitle
+                        onTriggered: win.commands.reveal(entry.modelData.path)
+                    }
+                }
                 HoverHandler {
                     cursorShape: Qt.PointingHandCursor
                 }
@@ -263,10 +286,24 @@ Item {
                             color: win.ink
                             elide: Text.ElideMiddle
                         }
-                        Text {
-                            text: "Страница " + (entry.modelData.page + 1) + " из " + entry.modelData.total
-                            color: win.muted
-                            font.pixelSize: 13
+                        RowLayout {
+                            Layout.fillWidth: true
+                            spacing: 5
+                            Glyph {
+                                visible: entry.modelData.missing
+                                name: "warning"
+                                ink: home.warning
+                                Layout.preferredWidth: 16
+                                Layout.preferredHeight: 16
+                            }
+                            Text {
+                                objectName: "recentStatus" + entry.index
+                                Layout.fillWidth: true
+                                wrapMode: Text.Wrap
+                                text: entry.modelData.missing ? "Файл недоступен. Выберите его заново." : "Страница " + (entry.modelData.page + 1) + " из " + entry.modelData.total
+                                color: entry.modelData.missing ? home.warning : win.muted
+                                font.pixelSize: 13
+                            }
                         }
                     }
                     Rectangle {
@@ -294,11 +331,40 @@ Item {
                         Layout.rightMargin: 12
                         glyph: "close"
                         ink: win.muted
+                        objectName: "forget" + entry.index
                         hint: "Убрать из истории"
                         onClicked: home.api.forget(entry.modelData.path)
                     }
                 }
             }
+        }
+    }
+    Column {
+        id: notices
+        width: parent.width
+        anchors.bottom: parent.bottom
+        anchors.bottomMargin: 16
+        spacing: 8
+        NotificationBar {
+            objectName: "openFailure"
+            visible: !!home.api.error
+            anchors.horizontalCenter: parent.horizontalCenter
+            message: home.api.error
+            buttonName: "dismissFailure"
+            onTriggered: home.api.error = ""
+            Timer {
+                running: !!home.api.error
+                interval: 6000
+                onTriggered: home.api.error = ""
+            }
+        }
+        NotificationBar {
+            visible: home.api.pendingCount > 0
+            anchors.horizontalCenter: parent.horizontalCenter
+            message: home.api.pendingCount > 1 ? "Удалено из недавних · " + home.api.pendingCount : "Книга удалена из недавних"
+            buttonName: "undoForget"
+            actionText: "Отменить"
+            onTriggered: home.api.undoForget()
         }
     }
 }

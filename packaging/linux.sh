@@ -84,12 +84,16 @@ QT_QPA_PLATFORM=offscreen APPIMAGE_EXTRACT_AND_RUN=1 sh src/install.sh appimage 
 for exe in unpacked/usr/bin/djvureader squashfs-root/AppRun; do
     QT_QPA_PLATFORM=offscreen "$exe" --check-tls
     profile=$(mktemp -d)
-    HOME="$profile" QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software "$exe" "$PWD/tests/book.djvu" &
+    suffix=djvu
+    if [[ $exe = squashfs-root/AppRun ]]; then suffix=djv; fi
+    sample="$profile/Книга 1.$suffix"
+    cp tests/book.djvu "$sample"
+    HOME="$profile" QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software "$exe" "$sample" &
     pid=$!
     sleep 4
     kill "$pid"
     wait "$pid" || true
-    grep -q book.djvu "$profile/.local/share/OpenReader/DjVuReader/session.ini"
+    grep -Fq ".$suffix" "$profile/.local/share/OpenReader/DjVuReader/session.ini"
 done
 
 # Exercise the packaged XCB plugins with real OpenGL through Mesa under Xvfb.

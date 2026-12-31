@@ -6,6 +6,7 @@
 #include <QQmlApplicationEngine>
 #include <QQuickWindow>
 #include <QStyleHints>
+#include <QClipboard>
 #include <QQuickItem>
 
 // Exercise the real popup without downloading or installing software.
@@ -224,8 +225,13 @@ private slots:
         capture("toc");
         auto drawer = window->findChild<QObject *>("drawer");
         QVERIFY(drawer && drawer->property("opened").toBool());
+        const auto outline = reader.book.value("outline").toList();
+        QVERIFY(outline.size() >= 2);
+        const int destination = outline.at(1).toMap().value("page").toInt();
+        if (!qEnvironmentVariableIsSet("READER_SAMPLE"))
+            QCOMPARE(destination, 1);
         QTest::mouseClick(window, Qt::LeftButton, {}, QPoint(65, 126));
-        QTRY_COMPARE(viewer()->property("page").toInt(), 1);
+        QTRY_COMPARE(viewer()->property("page").toInt(), destination);
         QTRY_VERIFY(!drawer->property("visible").toBool());
         QTest::qWait(400);
         QVERIFY(viewer());
@@ -355,6 +361,153 @@ private slots:
         QTRY_VERIFY(info->property("visible").toBool());
         QTRY_VERIFY(info->property("details").toMap().contains("width"));
         capture("properties");
+    }
+    void libraryFiles() {
+        if (QGuiApplication::platformName() != "offscreen")
+            QSKIP("Use the isolated offscreen clipboard");
+        QTemporaryDir dir;
+        auto pages = new Pages;
+        Reader reader(dir.path(), pages);
+        ReleaseNetwork network;
+        Updates updates(dir.path(), &network);
+        QQmlApplicationEngine engine;
+        engine.addImageProvider("pages", pages);
+        engine.setInitialProperties(
+            {{"reader", QVariant::fromValue(&reader)}, {"updates", QVariant::fromValue(&updates)}});
+        engine.load(QUrl::fromLocalFile(QFINDTESTDATA("../ui/Main.qml")));
+        QCOMPARE(engine.rootObjects().size(), 1);
+        auto window = qobject_cast<QQuickWindow *>(engine.rootObjects().first());
+        QVERIFY(window);
+        window->resize(480, 500);
+        QTRY_VERIFY(window->isActive());
+        auto child = [&](const QString &name) { return visualChild(window->contentItem(), name); };
+        auto click = [&](const QString &name) {
+            // The notification column is positioned during the next Qt Quick polish pass.
+            QTRY_VERIFY(child(name) && child(name)->isVisible() && child(name)->width() > 12 &&
+                        child(name)->height() > 12 &&
+                        window->contentItem()->contains(child(name)->mapToScene({12, 12})));
+            QTest::mouseClick(window, Qt::LeftButton, {}, child(name)->mapToScene({12, 12}).toPoint());
+        };
+        auto clipboard = QGuiApplication::clipboard();
+        auto absent = new QMimeData;
+        absent->setUrls({QUrl::fromLocalFile(dir.filePath("Три мушкетёра.djvu"))});
+        clipboard->setMimeData(absent);
+        reader.pasteFile();
+        QTRY_VERIFY(!reader.busy);
+        QVERIFY(reader.recent().isEmpty());
+        QVERIFY(reader.error.contains("Три мушкетёра.djvu"));
+        QTRY_VERIFY(child("dismissFailure") && child("dismissFailure")->isVisible());
+        QTest::qWait(100);
+        if (qEnvironmentVariableIsSet("READER_SCREENSHOTS"))
+            window->grabWindow().save("unavailable.png");
+        QTRY_VERIFY_WITH_TIMEOUT(reader.error.isEmpty(), 7500);
+        reader.open(QUrl::fromLocalFile(dir.filePath("Вторая книга.djvu")));
+        QTRY_VERIFY(!reader.busy);
+        QTest::qWait(100);
+        click("dismissFailure");
+        QTRY_VERIFY(reader.error.isEmpty());
+        clipboard->setText("no file");
+        reader.pasteFile();
+        QVERIFY(!reader.busy);
+        for (const auto &ext : {".djv", ".DJVU"}) {
+            const auto path = dir.filePath(
+                QString("Книга с пробелами и очень длинным именем для проверки переноса строки") + ext);
+            // Exercise the real metadata path instead of assigning a map to a QML var.
+            QFile source(QFINDTESTDATA("single.djvu"));
+            QVERIFY(source.open(QIODevice::ReadOnly));
+            auto data = source.readAll();
+            const auto title = QByteArray(450, 'x');
+            const auto annotation = QByteArray("(metadata (Title \"") + title +
+                                    "\") (Author \"Example\") (Year \"2026\") (Subject \"Test\"))";
+            QDataStream out(&data, QIODevice::ReadWrite);
+            QVERIFY(out.device()->seek(data.size()));
+            out.writeRawData("ANTa", 4);
+            out << quint32(annotation.size());
+            out.writeRawData(annotation.constData(), annotation.size());
+            if (annotation.size() % 2)
+                out << quint8(0);
+            QVERIFY(out.device()->seek(8));
+            out << quint32(data.size() - 12);
+            QFile target(path);
+            QVERIFY(target.open(QIODevice::WriteOnly));
+            QCOMPARE(target.write(data), data.size());
+            target.close();
+            auto mime = new QMimeData;
+            mime->setUrls({QUrl::fromLocalFile(path)});
+            clipboard->setMimeData(mime);
+            QTest::keyClick(window, Qt::Key_V, Qt::ControlModifier);
+            QTRY_COMPARE(reader.book.value("path").toString(), path);
+            QTRY_VERIFY(child("viewer") && child("viewer")->property("ready").toBool());
+            QTest::keyClick(window, Qt::Key_I, Qt::ControlModifier);
+            QTRY_VERIFY(child("copyPath"));
+            QPointer<QObject> panel = child("viewer")->findChild<QObject *>("bookInfo");
+            QVERIFY(panel);
+            QTRY_VERIFY(panel->property("details").toMap().contains("width"));
+            const auto fields = panel->property("details").toMap().value("fields").toMap();
+            QCOMPARE(fields.value("Title").toString(), QString::fromLatin1(title));
+            QTRY_VERIFY(child("propertyValue_Название"));
+            QTRY_VERIFY(child("propertyValue_Название")->property("lineCount").toInt() > 1);
+            auto scroll = child("propertyScroll");
+            QVERIFY(scroll);
+            QTRY_VERIFY(scroll->property("contentHeight").toReal() > scroll->height());
+            // Wait for the popup to finish resizing before using its keyboard and footer controls.
+            QTRY_VERIFY(panel && panel->property("opened").toBool());
+            QTRY_VERIFY(scroll->height() > 0);
+            scroll->forceActiveFocus();
+            QTRY_VERIFY(scroll->hasActiveFocus());
+            QTest::keyClick(window, Qt::Key_End);
+            QTRY_VERIFY(scroll->property("contentY").toReal() > 0);
+            QTest::keyClick(window, Qt::Key_Home);
+            QTRY_COMPARE(scroll->property("contentY").toReal(), 0.);
+            click("copyPath");
+            QCOMPARE(clipboard->text(), QDir::toNativeSeparators(path));
+            QTest::keyClick(window, Qt::Key_Escape);
+            QTRY_VERIFY(panel && !panel->property("visible").toBool());
+            QMetaObject::invokeMethod(window, "leave");
+            QTRY_VERIFY(panel.isNull());
+            QTRY_VERIFY(child("forget0"));
+            click("forget0");
+            QTRY_COMPARE(reader.pendingCount(), 1);
+            click("undoForget");
+            QCOMPARE(reader.pendingCount(), 0);
+            QCOMPARE(reader.recent().value(0).toMap().value("path").toString(), path);
+            QTRY_VERIFY(child("search"));
+            child("search")->forceActiveFocus();
+            clipboard->setText("Книга");
+            QTest::keyClick(window, Qt::Key_V, Qt::ControlModifier);
+            QCOMPARE(child("search")->property("text").toString(), QString("Книга"));
+            child("search")->setProperty("text", "");
+            QTest::keyClick(window, Qt::Key_Escape);
+            QTRY_VERIFY(!child("search")->hasActiveFocus());
+        }
+        QCOMPARE(reader.recent().size(), 2);
+        const auto removed = reader.recent().first().toMap().value("path").toString();
+        QVERIFY(QFile::remove(removed));
+        click("recent0");
+        QTRY_VERIFY(!reader.busy);
+        QVERIFY(reader.error.isEmpty());
+        QTRY_VERIFY(child("recentStatus0"));
+        QCOMPARE(child("recentStatus0")->property("text").toString(),
+                 QString("Файл недоступен. Выберите его заново."));
+        QCOMPARE(reader.recent().size(), 2);
+        click("forget1");
+        reader.open(QUrl::fromLocalFile(dir.filePath("Нет файла.djvu")));
+        QTRY_VERIFY(!reader.busy);
+        QVERIFY(!reader.error.isEmpty());
+        QTRY_VERIFY(child("undoForget")->isVisible());
+        QTRY_VERIFY(child("dismissFailure")->isVisible());
+        QTest::qWait(100);
+        QVERIFY(child("dismissFailure")->mapToScene({0, 34}).y() <
+                child("undoForget")->mapToScene({0, 0}).y());
+        click("openFailure");
+        QVERIFY(!reader.busy);
+        QVERIFY(!window->findChild<QObject *>("filePicker")->property("visible").toBool());
+        click("undoForget");
+        QCOMPARE(reader.recent().size(), 2);
+        QVERIFY(!reader.error.isEmpty());
+        reader.open(QUrl::fromLocalFile(removed));
+        QVERIFY(reader.error.isEmpty());
+        QTRY_VERIFY(!reader.busy);
     }
     void menusAndSwitching() {
         QCoreApplication::setApplicationVersion(READER_VERSION);
