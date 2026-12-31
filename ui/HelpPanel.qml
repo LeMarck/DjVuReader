@@ -176,17 +176,9 @@ Popup {
         anchors.fill: parent
         visible: !panel.about
         Accessible.name: "Сочетания клавиш"
-        Text {
-            x: 22
-            height: 60
-            verticalAlignment: Text.AlignVCenter
-            text: "Сочетания клавиш"
-            font.bold: true
-            font.pixelSize: 20
-            color: win.ink
-        }
-        Divider {
-            y: 60
+        DialogHeader {
+            title: "Сочетания клавиш"
+            onDismissed: panel.close()
         }
         Flickable {
             id: list
@@ -218,7 +210,7 @@ Popup {
                 x: 22
                 KeyGroup {
                     title: "Приложение"
-                    entries: [panel.mac ? ["Закрыть окно", "⌘ W"] : ["Меню приложения", "Alt"], ["Открыть книгу", panel.modifier + " O"], ["Найти книгу в библиотеке", panel.modifier + " F"], ["Свойства документа", panel.modifier + " I"]]
+                    entries: [panel.mac ? ["Закрыть окно", "⌘ W"] : ["Меню приложения", "Alt"], ["Открыть книгу", panel.modifier + " O"], ["Вставить файл в библиотеке", panel.modifier + " V"], ["Найти книгу в библиотеке", panel.modifier + " F"], ["Свойства документа", panel.modifier + " I"]]
                 }
                 Divider {}
                 KeyGroup {
@@ -235,6 +227,7 @@ Popup {
     }
     ActionButton {
         id: dismissButton
+        visible: panel.about
         objectName: "helpClose"
         anchors.right: parent.right
         anchors.rightMargin: 14

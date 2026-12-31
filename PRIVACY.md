@@ -1,4 +1,4 @@
-# Privacy Policy · DjVu Reader 1.1.8
+# Privacy Policy · DjVu Reader 1.1.9
 
 ## Какие данные остаются на устройстве
 
@@ -7,7 +7,7 @@ DjVu Reader открывает выбранные вами документы л
 | Файл | Содержимое |
 | --- | --- |
 | `books.sqlite` | Пути и имена файлов, число страниц, время открытия, позиция, масштаб и путь к обложке |
-| `session.ini` | Тема, настройки отображения, размер и положение окна, имя и координаты экрана и путь для восстановления последнего сеанса |
+| `session.ini` | Локальные контрольные суммы книг для восстановления пути, тема, настройки отображения, размер и положение окна, имя и координаты экрана и путь для восстановления последнего сеанса |
 | `*.png` в папке данных приложения | Миниатюры первых страниц |
 
 Эти данные хранятся без отдельного шифрования приложения. Для конфиденциальных документов учитывайте доступ к вашей учётной записи и резервным копиям.
@@ -19,6 +19,8 @@ DjVu Reader открывает выбранные вами документы л
 GitHub видит IP-адрес и заголовки запроса, включая имя приложения DjVuReader. Сравнение версий и выбор пакета происходят на устройстве. Документы, их пути, история, настройки и установленная версия в запрос не включаются. По команде «Скачать и установить» программа загружает выбранный пакет с GitHub и его серверов раздачи файлов. По имени файла видны платформа и запрошенная версия. Во временных каталогах могут оставаться файлы установки и восстановления. При установке DEB системный менеджер пакетов может обратиться к настроенным репозиториям. Вариант ручной загрузки открывает браузер.
 
 Встроенный установщик использует папку `update-cache` в каталоге данных. При запуске читалка повторяет очистку помеченных временных пакетов и копий помощника Windows. Файлы восстановления, неизвестные папки и загрузки из браузера сохраняются.
+
+В библиотеке приложение читает список файлов из буфера обмена только при вставке. Команда «Скопировать путь» помещает полный путь в системный буфер обмена.
 
 ## Удаление
 
@@ -35,6 +37,8 @@ GitHub видит IP-адрес и заголовки запроса, включ
 ## English
 
 The reader works offline without an account, ads, analytics or crash uploads. It does not send documents or reading history to the developer. The data folder listed above stores file names and paths, page counts, last-opened times, positions, zoom, cover locations, first-page thumbnails, display preferences, window size and position, screen name and coordinates and the last session. The app does not separately encrypt these files.
+
+The app saves local file checksums to recognize moved books. The library reads file URLs from the clipboard only when you paste. Copy Path writes the full path to the system clipboard.
 
 The project and license links open GitHub in your browser. The app requests the latest stable release from GitHub over HTTPS when you check for updates. Reopening an available update shows the cached result until you request a refresh. Since 1.1.5, the app also checks on every startup. This applies to everyone. The previous opt-out setting is removed. GitHub receives your IP address and request headers including the DjVuReader user agent. Version comparison and package selection happen locally. The request excludes your installed version, files, paths, history and settings. Choosing download and install retrieves a temporary package from GitHub and its content delivery servers. The URL identifies the requested platform and version. The built-in installer uses the `update-cache` folder in the app data directory. At startup, the reader retries cleanup of marked temporary packages and Windows helper copies. Recovery files, unknown folders and browser downloads are preserved. APT may contact configured repositories to resolve dependencies. Manual downloads open in the browser. [GitHub Privacy Statement](https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement).
 

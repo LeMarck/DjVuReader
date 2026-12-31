@@ -30,6 +30,11 @@ test "$(plutil -extract CFBundleShortVersionString raw "$app/Contents/Info.plist
 # Qt deploys nested code first. Sign the final bundle locally without a Developer ID.
 codesign --force --deep --sign - "$app"
 codesign --verify --deep --strict "$app"
+plist="$app/Contents/Info.plist"
+test "$(plutil -extract CFBundleDocumentTypes.0.CFBundleTypeRole raw "$plist")" = Viewer
+for suffix in djvu djv; do
+    plutil -extract UTImportedTypeDeclarations.0.UTTypeTagSpecification xml1 -o - "$plist" | grep "<string>$suffix</string>" >/dev/null
+done
 unset QT_PLUGIN_PATH QML_IMPORT_PATH QML2_IMPORT_PATH
 "$binary" --check-tls
 profile=$(mktemp -d)

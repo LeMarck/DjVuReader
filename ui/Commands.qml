@@ -25,6 +25,16 @@ QtObject {
         enabled: commands.reading
         onTriggered: win.leave()
     }
+    readonly property string revealTitle: mac ? "Показать в Finder" : "Показать в папке"
+    function reveal(path) {
+        if (!win.reader.reveal(path))
+            win.explain(revealTitle, "Файл недоступен.");
+    }
+    readonly property Action showFile: Action {
+        text: commands.revealTitle
+        enabled: commands.reading
+        onTriggered: commands.reveal(win.reader.book.path)
+    }
     readonly property Action properties: Action {
         text: "Свойства документа…"
         shortcut: "Ctrl+I"

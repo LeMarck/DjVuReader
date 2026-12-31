@@ -43,12 +43,12 @@ Read offline with no ads or sign-up. The app interface is in Russian.
 
 ## Installation
 
-| Platform | Download 1.1.8 | First launch |
+| Platform | Download 1.1.9 | First launch |
 | --- | --- | --- |
-| macOS 14.4+ · Apple Silicon | [DMG](https://github.com/LeMarck/DjVuReader/releases/download/v1.1.8/DjVuReader-1.1.8-macOS-arm64.dmg) | Drag the app to Applications and open it there. |
-| Windows x64 | [Installer](https://github.com/LeMarck/DjVuReader/releases/download/v1.1.8/DjVuReader-1.1.8-Windows-x64-Setup.exe) · [Portable ZIP](https://github.com/LeMarck/DjVuReader/releases/download/v1.1.8/DjVuReader-1.1.8-Windows-x64.zip) | Run the installer or extract the entire ZIP into its own folder and open `DjVuReader.exe`. |
-| Linux x86-64 | [AppImage](https://github.com/LeMarck/DjVuReader/releases/download/v1.1.8/DjVuReader-1.1.8-x86_64.AppImage) | Make the file executable. Requires glibc 2.39+ and X11 or XWayland. |
-| Debian 13 amd64 | [DEB](https://github.com/LeMarck/DjVuReader/releases/download/v1.1.8/djvureader_1.1.8-1_amd64.deb) | Use APT to install the package and its dependencies. |
+| macOS 14.4+ · Apple Silicon | [DMG](https://github.com/LeMarck/DjVuReader/releases/download/v1.1.9/DjVuReader-1.1.9-macOS-arm64.dmg) | Drag the app to Applications and open it there. |
+| Windows x64 | [Installer](https://github.com/LeMarck/DjVuReader/releases/download/v1.1.9/DjVuReader-1.1.9-Windows-x64-Setup.exe) · [Portable ZIP](https://github.com/LeMarck/DjVuReader/releases/download/v1.1.9/DjVuReader-1.1.9-Windows-x64.zip) | Run the installer or extract the entire ZIP into its own folder and open `DjVuReader.exe`. |
+| Linux x86-64 | [AppImage](https://github.com/LeMarck/DjVuReader/releases/download/v1.1.9/DjVuReader-1.1.9-x86_64.AppImage) | Make the file executable. Requires glibc 2.39+ and X11 or XWayland. |
+| Debian 13 amd64 | [DEB](https://github.com/LeMarck/DjVuReader/releases/download/v1.1.9/djvureader_1.1.9-1_amd64.deb) | Use APT to install the package and its dependencies. |
 
 The Windows installer is unsigned. The macOS app is signed ad hoc and lacks Apple notarization. If your system warns you, [verify the checksum and package provenance](CODE_SIGNING.md). Stop if they do not match. Keep system protections enabled. On macOS, see [Apple’s instructions](https://support.apple.com/102445).
 
@@ -58,14 +58,14 @@ The Windows installer is unsigned. The macOS app is signed ad hoc and lacks Appl
 **AppImage**
 
 ```sh
-chmod +x DjVuReader-1.1.8-x86_64.AppImage
-./DjVuReader-1.1.8-x86_64.AppImage
+chmod +x DjVuReader-1.1.9-x86_64.AppImage
+./DjVuReader-1.1.9-x86_64.AppImage
 ```
 
 **Debian 13**
 
 ```sh
-sudo apt install ./djvureader_1.1.8-1_amd64.deb
+sudo apt install ./djvureader_1.1.9-1_amd64.deb
 ```
 
 </details>
@@ -84,7 +84,7 @@ The updater replaces a writable macOS app from its DMG, runs the Windows install
 2. Click **Навигация** (Navigation) beside the progress bar to open the outline. If there is no outline, the page number field is selected. Enter a number or drag the slider to jump to a page.
 3. **Close the window while reading** to reopen the same book next time. Click **←** before closing to start in the library instead.
 
-Select a recent book to resume reading. **×** removes its history entry and leaves the original file on disk. Search recent titles with `Ctrl+F` or `⌘F` on Mac.
+Select a recent book to resume reading. **×** removes its history entry and leaves the original file on disk. You have six seconds to undo the removal. To open a copied file, press Ctrl+V (⌘V on Mac) outside the search field. Search recent titles with `Ctrl+F` or `⌘F` on Mac.
 
 Open **Настройки чтения** (Reading settings) to choose a mode and adjust the image. Page settings and scrolling speed are saved per book. The magnifier and auto-scroll start disabled. Removing a book from history clears its settings.
 
@@ -120,7 +120,7 @@ The reader remembers the window size and, where supported, its position. On macO
 
 ## Privacy and security
 
-Books stay on your device. The app stores history in `books.sqlite` and session settings in `session.ini` in its data directory. If you move a book, reopen it at its new location. A crash may lose your most recent position.
+Books stay on your device. The app stores history in `books.sqlite` and session settings in `session.ini` in its data directory. If a book is unavailable, click its entry again and select the moved file. A crash may lose your most recent position.
 
 [Privacy](PRIVACY.md) · [Code signing and verification](CODE_SIGNING.md) · [Report a vulnerability](SECURITY.md)
 

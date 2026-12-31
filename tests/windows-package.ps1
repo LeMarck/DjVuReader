@@ -97,7 +97,22 @@ function Test-ReaderUpdate([string]$Path, [string]$Kind, [string]$Package) {
     Remove-Item -LiteralPath $personal
     Test-ReaderLaunch $Path
 }
+function Test-DocumentRegistration([bool]$Installed) {
+    $id = 'OpenReader.DjVuReader.Document'
+    $classes = 'HKCU:\Software\Classes'
+    foreach ($extension in '.djv', '.djvu') {
+        $keyPath = "$classes\$extension\OpenWithProgids"
+        $registered = (Test-Path $keyPath) -and ((Get-Item $keyPath).GetValueNames() -contains $id)
+        if ($registered -ne $Installed) { throw "Unexpected Open With registration for $extension" }
+    }
+    if ((Test-Path "$classes\$id") -ne $Installed) { throw 'Unexpected document registration' }
+    if ($Installed) {
+        $command = (Get-Item "$classes\$id\shell\open\command").GetValue('')
+        if ($command -ne ('"{0}\DjVuReader.exe" "%1"' -f $target)) { throw "Invalid open command $command" }
+    }
+}
 Test-ReaderLaunch $exe
+Test-DocumentRegistration $false
 Test-ReaderUpdate $exe 'zip' "release/DjVuReader-$version-Windows-x64.zip"
 $target = Join-Path $env:RUNNER_TEMP 'DjVu Reader install test'
 $uninstall = Join-Path $target 'Uninstall.exe'
@@ -108,6 +123,7 @@ if ((Test-Path $target) -or (Test-Path $key)) { throw 'Expected a clean runner' 
 $setup = Start-Process $installer.FullName -ArgumentList "/S /D=$target" -PassThru -Wait
 if ($setup.ExitCode -ne 0) { throw "Installation failed ($($setup.ExitCode))" }
 try {
+    Test-DocumentRegistration $true
     if ((Get-ItemProperty $key).DisplayVersion -ne $version) { throw 'Incorrect installed version' }
     Test-ReaderLaunch (Join-Path $target 'DjVuReader.exe')
     Test-ReaderUpdate (Join-Path $target 'DjVuReader.exe') 'setup' $installer.FullName
@@ -115,4 +131,5 @@ try {
     $remove = Start-Process $uninstall -ArgumentList '/S' -Wait -PassThru
     if ($remove.ExitCode -ne 0) { throw "Uninstall failed ($($remove.ExitCode))" }
 }
+Test-DocumentRegistration $false
 if ((Test-Path $target) -or (Test-Path $key)) { throw 'Uninstall left files or registry entries' }

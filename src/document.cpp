@@ -102,8 +102,12 @@ std::shared_ptr<Document> Document::open(const QUrl &url) {
         walk(miniexp_cdr(toc), ids, *b);
     }
     b->cover = b->render(0, 128);
-    if (!b->cover.isNull())
+    if (!b->cover.isNull()) {
         b->error.clear();
+        QCryptographicHash hash(QCryptographicHash::Sha256);
+        if (input.seek(0) && hash.addData(&input))
+            b->fingerprint = hash.result();
+    }
     return b;
 }
 
@@ -113,7 +117,7 @@ QVariantMap Document::properties(int page) {
     QMutexLocker lock(&data->mutex);
     auto doc = data->doc;
     auto result = scans.at(page).toMap();
-    result["size"] = QLocale().formattedDataSize(QFileInfo(path).size());
+    result["size"] = QLocale(QLocale::Russian).formattedDataSize(QFileInfo(path).size());
     QVariantMap fields;
     auto collect = [&](miniexp_t anno) {
         if (!miniexp_consp(anno))

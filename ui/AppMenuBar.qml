@@ -122,13 +122,16 @@ MenuBar {
                 delegate: Entry {
                     required property var modelData
                     text: modelData.title.replace(/&/g, "&&")
-                    onTriggered: win.openBook(modelData.url)
+                    onTriggered: win.openRecent(modelData)
                 }
             }
         }
         Rule {}
         Entry {
             action: bar.cmd.library
+        }
+        Entry {
+            action: bar.cmd.showFile
         }
         Entry {
             action: bar.cmd.properties

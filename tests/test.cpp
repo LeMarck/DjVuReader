@@ -242,6 +242,132 @@ private slots:
         QTRY_VERIFY(!restored.busy);
         QCOMPARE(restored.book["page"].toInt(), 1);
     }
+    void restoreMovedBook() {
+        QTemporaryDir dir;
+        Pages pages;
+        const auto old = dir.filePath("Книга 1.djvu");
+        const auto moved = dir.filePath("Книга 2.djv");
+        QVERIFY(QFile::copy(book.toLocalFile(), old));
+        QVERIFY(QFile::copy(book.toLocalFile(), moved));
+        {
+            Reader r(dir.path(), &pages);
+            r.open(QUrl::fromLocalFile(moved));
+            QTRY_VERIFY(!r.busy);
+            r.open(QUrl::fromLocalFile(old));
+            QTRY_VERIFY(!r.busy);
+            r.save(2, .3, 1.5, .4);
+            r.saveDisplay({{"trim", true}});
+            r.back();
+            QVERIFY(QFile::remove(old));
+            r.open(QUrl::fromLocalFile(old));
+            QTRY_VERIFY(!r.busy);
+            QVERIFY(r.error.isEmpty());
+            const auto prior = r.recent();
+            QCOMPARE(prior.size(), 2);
+            r.relocate(single, old);
+            QTRY_VERIFY(!r.busy);
+            QVERIFY(!r.error.isEmpty());
+            QCOMPARE(r.recent(), prior);
+            r.open(QUrl::fromLocalFile(moved));
+            QTRY_VERIFY(!r.busy);
+            QSignalSpy switches(&r, &Reader::replacingBook);
+            connect(&r, &Reader::replacingBook, &r, [&r](bool saveCurrent) {
+                if (saveCurrent) {
+                    r.save(0, 0, 1, 0);
+                    r.saveDisplay({{"trim", false}});
+                }
+            });
+            r.relocate(QUrl::fromLocalFile(moved), old);
+            QTRY_VERIFY(!r.busy);
+            QCOMPARE(r.recent().size(), 1);
+            QCOMPARE(switches.count(), 1);
+            QVERIFY(!switches.first().first().toBool());
+            QCOMPARE(r.book.value("path").toString(), moved);
+            QCOMPARE(r.book.value("fraction").toDouble(), .3);
+            r.back();
+            const auto before = r.recent();
+            r.forget(moved);
+            QVERIFY(r.recent().isEmpty());
+            r.undoForget();
+            QCOMPARE(r.recent(), before);
+        }
+        Reader r(dir.path(), &pages);
+        r.open(QUrl::fromLocalFile(moved));
+        QTRY_VERIFY(!r.busy);
+        QCOMPARE(r.book.value("page").toInt(), 2);
+        QCOMPARE(r.book.value("zoom").toDouble(), 1.5);
+        QVERIFY(r.book.value("display").toMap().value("trim").toBool());
+        const auto cover = r.book.value("cover").toUrl().toLocalFile();
+        r.back();
+        r.forget(moved);
+        QVERIFY(QFile::exists(cover));
+        QTRY_COMPARE_WITH_TIMEOUT(r.pendingCount(), 0, 7500);
+        QVERIFY(!QFile::exists(cover));
+        QVERIFY(QFile::exists(moved));
+        r.undoForget();
+        QVERIFY(r.recent().isEmpty());
+    }
+    void independentRemovals() {
+        QTemporaryDir dir;
+        Pages pages;
+        Reader r(dir.path(), &pages);
+        const auto other = dir.filePath("copy.djvu");
+        QVERIFY(QFile::copy(single.toLocalFile(), other));
+        for (const auto &url : {book, single, QUrl::fromLocalFile(other)}) {
+            r.open(url);
+            QTRY_VERIFY(!r.busy);
+            r.saveDisplay({{"trim", true}});
+            r.back();
+        }
+        r.forget(single.toLocalFile());
+        r.forget(other);
+        r.relocate(single, book.toLocalFile());
+        QTRY_VERIFY(!r.busy);
+        QVERIFY(!r.error.isEmpty());
+        QCOMPARE(r.pendingCount(), 2);
+        r.open(single);
+        QTRY_VERIFY(!r.busy);
+        QVERIFY(r.book.value("display").toMap().isEmpty());
+        QCOMPARE(r.pendingCount(), 1);
+        r.back();
+        r.undoForget();
+        QCOMPARE(r.recent().size(), 3);
+        r.open(QUrl::fromLocalFile(other));
+        QTRY_VERIFY(!r.busy);
+        QVERIFY(r.book.value("display").toMap().value("trim").toBool());
+    }
+    void reopenedInAnotherWindow() {
+        QTemporaryDir dir;
+        Pages pages, otherPages;
+        Reader active(dir.path(), &pages);
+        {
+            Reader closing(dir.path(), &otherPages);
+            closing.open(book);
+            QTRY_VERIFY(!closing.busy);
+            closing.back();
+            closing.forget(book.toLocalFile());
+            active.open(book);
+            QTRY_VERIFY(!active.busy);
+        }
+        QCOMPARE(active.recent().size(), 1);
+        QVERIFY(QFile::exists(active.book.value("cover").toUrl().toLocalFile()));
+    }
+    void unavailableFirstOpen() {
+        QTemporaryDir dir;
+        Pages p;
+        Reader r(dir.path(), &p);
+        r.open(QUrl::fromLocalFile(dir.filePath("Нет книги.djvu")));
+        QTRY_VERIFY(!r.busy);
+        QVERIFY(r.error.contains("Нет книги.djvu"));
+        QFile invalid(dir.filePath("Ошибка.djvu"));
+        QVERIFY(invalid.open(QIODevice::WriteOnly));
+        invalid.write("invalid");
+        invalid.close();
+        r.open(QUrl::fromLocalFile(invalid.fileName()));
+        QTRY_VERIFY(!r.busy);
+        QVERIFY(r.error.contains("Ошибка.djvu"));
+        QVERIFY(r.recent().isEmpty());
+    }
     void missing() {
         QTemporaryDir dir;
         Pages p;
@@ -257,7 +383,8 @@ private slots:
         Reader r(dir.path(), &p);
         r.resume();
         QTRY_VERIFY(!r.busy);
-        QVERIFY(!r.error.isEmpty() && r.book.isEmpty());
+        QVERIFY(r.error.isEmpty() && r.book.isEmpty());
+        QVERIFY(r.recent().first().toMap().value("missing").toBool());
         r.resume();
         QVERIFY(!r.busy);
         QFile invalid(path);

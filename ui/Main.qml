@@ -53,8 +53,8 @@ ApplicationWindow {
         function onMenuRequested() {
             menus.toggle();
         }
-        function onReplacingBook() {
-            if (win.activeViewer)
+        function onReplacingBook(saveCurrent) {
+            if (saveCurrent && win.activeViewer)
                 win.activeViewer.persist();
             view.switching = true;
         }
@@ -139,10 +139,25 @@ ApplicationWindow {
         objectName: "filePicker"
         title: "Открыть книгу"
         nameFilters: ["DjVu (*.djvu *.djv *.DJVU *.DJV)", "Все файлы (*)"]
-        onAccepted: win.openBook(selectedFile)
+        property string previous: ""
+        onAccepted: {
+            if (previous)
+                win.reader.relocate(selectedFile, previous);
+            else
+                win.openBook(selectedFile);
+            previous = "";
+        }
+        onRejected: previous = ""
     }
-    function choose() {
+    function openRecent(row) {
+        if (row.missing)
+            choose(row.path);
+        else
+            openBook(row.url);
+    }
+    function choose(path) {
         bringForward();
+        picker.previous = path || "";
         picker.open();
     }
     function openBook(url) {

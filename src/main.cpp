@@ -3,6 +3,7 @@
 #include "updates.h"
 #include "updatefiles.h"
 #include <QTimer>
+#include <QFileOpenEvent>
 #include <QGuiApplication>
 #include <QIcon>
 #include <memory>
@@ -20,8 +21,25 @@
 #ifdef Q_OS_MACOS
 void installApplicationMenu(QQuickWindow *window);
 #endif
+class ReaderApplication : public QGuiApplication {
+public:
+    using QGuiApplication::QGuiApplication;
+    QUrl pending;
+    QTimer files;
+    bool event(QEvent *event) override {
+        if (event->type() != QEvent::FileOpen)
+            return QGuiApplication::event(event);
+        auto url = static_cast<QFileOpenEvent *>(event)->url();
+        if (!url.isLocalFile())
+            return false;
+        pending = url;
+        files.start(100);
+        return true;
+    }
+};
+
 int main(int argc, char **argv) {
-    QGuiApplication app(argc, argv);
+    ReaderApplication app(argc, argv);
     const bool preflight = app.arguments().value(1) == "--check-tls";
     if (preflight && !QSslSocket::supportsSsl())
         return 1;
@@ -64,6 +82,13 @@ int main(int argc, char **argv) {
     app.setQuitOnLastWindowClosed(false);
 #endif
     new WindowState(window, folder);
+    QObject::connect(&app.files, &QTimer::timeout, window, [&] {
+        if (reader.busy || !window->property("applicationMenuEnabled").toBool() || updates.transferring())
+            return;
+        app.files.stop();
+        QMetaObject::invokeMethod(window, "openBook", Q_ARG(QVariant, QVariant::fromValue(app.pending)));
+        app.pending.clear();
+    });
     if (argc == 3 && app.arguments()[1] == "--updated") {
         // A process launch alone does not mean that Qt displayed a working window.
         const QString id = app.arguments()[2];
@@ -87,7 +112,9 @@ int main(int argc, char **argv) {
             },
             Qt::SingleShotConnection);
         reader.resume();
-    } else if (argc > 1 && QFileInfo::exists(app.arguments()[1]))
+    } else if (!app.pending.isEmpty())
+        app.files.start(100);
+    else if (argc > 1 && !app.arguments()[1].startsWith("--"))
         reader.open(QUrl::fromLocalFile(QFileInfo(app.arguments()[1]).absoluteFilePath()));
     else
         reader.resume();
