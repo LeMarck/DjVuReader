@@ -433,7 +433,7 @@ Item {
         visible: !view.panelsHidden || view.previewEdge === Qt.TopEdge
         width: parent.width
         height: visible ? 56 : 0
-        color: win.paper
+        color: win.kit.paper
         RowLayout {
             anchors.fill: parent
             anchors.margins: view.width < 600 ? 7 : 10
@@ -456,7 +456,7 @@ Item {
                     text: view.book ? view.book.title : ""
                     textFormat: Text.PlainText
                     elide: Text.ElideMiddle
-                    color: win.ink
+                    color: win.kit.ink
                     font.pixelSize: 15
                     font.weight: Font.DemiBold
                 }
@@ -467,7 +467,7 @@ Item {
                     anchors.leftMargin: 2
                     glyph: "info"
                     hint: "Свойства документа"
-                    ink: hovered || visualFocus ? win.green : win.muted
+                    ink: hovered || visualFocus ? win.kit.accent : win.kit.muted
                     onClicked: win.commands.properties.trigger()
                 }
             }
@@ -505,14 +505,14 @@ Item {
                         padding: 14
                         background: Rectangle {
                             radius: 12
-                            color: win.paper
-                            border.color: win.line
+                            color: win.kit.paper
+                            border.color: win.kit.line
                         }
                         Column {
                             spacing: 8
                             Text {
                                 text: "Скорость · " + view.speed + " пкс/с"
-                                color: win.ink
+                                color: win.kit.ink
                                 font.pixelSize: 14
                             }
                             Slider {
@@ -534,7 +534,7 @@ Item {
             Rectangle {
                 Layout.preferredWidth: 1
                 Layout.preferredHeight: 20
-                color: win.line
+                color: win.kit.line
                 Layout.leftMargin: 5
                 Layout.rightMargin: 5
             }
@@ -712,7 +712,7 @@ Item {
             height: Math.min(170, parent.height - 8)
             x: Math.max(0, Math.min(parent.width - width, pointer.mouseX - width / 2))
             y: Math.max(0, Math.min(parent.height - height, pointer.mouseY - height / 2))
-            color: win.green
+            color: win.kit.accent
             radius: 5
             ShaderEffectSource {
                 anchors.fill: parent
@@ -741,7 +741,7 @@ Item {
         anchors.bottom: parent.bottom
         width: parent.width * (view.page + 1) / Math.max(1, view.count)
         height: 2
-        color: win.green
+        color: win.kit.accent
         opacity: 0.8
     }
     Rectangle {
@@ -758,7 +758,7 @@ Item {
         anchors.bottom: parent.bottom
         width: parent.width
         height: visible ? 50 : 0
-        color: win.paper
+        color: win.kit.paper
         RowLayout {
             anchors.fill: parent
             anchors.margins: 10
@@ -783,12 +783,12 @@ Item {
                 Layout.preferredWidth: 52
                 Layout.preferredHeight: 30
                 horizontalAlignment: TextInput.AlignHCenter
-                color: win.ink
+                color: win.kit.ink
                 font.pixelSize: 14
                 background: Rectangle {
                     radius: 7
-                    color: win.soft
-                    border.color: number.activeFocus ? win.green : "transparent"
+                    color: win.kit.soft
+                    border.color: number.activeFocus ? win.kit.accent : "transparent"
                 }
                 validator: IntValidator {
                     bottom: 1
@@ -806,7 +806,7 @@ Item {
             }
             Text {
                 text: "/ " + view.count
-                color: win.muted
+                color: win.kit.muted
             }
             Slider {
                 id: progress
@@ -824,11 +824,11 @@ Item {
                     width: progress.availableWidth
                     height: 4
                     radius: 2
-                    color: win.line
+                    color: win.kit.line
                     Rectangle {
                         width: parent.width * progress.visualPosition
                         height: 4
-                        color: win.green
+                        color: win.kit.accent
                         radius: 2
                     }
                 }
@@ -838,7 +838,7 @@ Item {
                     width: 12
                     height: 12
                     radius: 6
-                    color: win.green
+                    color: win.kit.accent
                 }
             }
             ActionButton {
@@ -851,7 +851,7 @@ Item {
             Text {
                 visible: !view.mode || view.width > 400
                 text: Math.round((view.page + 1) * 100 / Math.max(1, view.count)) + "%"
-                color: win.green
+                color: win.kit.accent
                 font.bold: true
             }
         }

@@ -3,9 +3,9 @@ import QtQuick
 Item {
     id: icon
     property string name
-    property color ink: win.ink
-    implicitWidth: 20
-    implicitHeight: 20
+    property color ink: win.kit.ink
+    implicitWidth: win.kit.iconSize
+    implicitHeight: win.kit.iconSize
     onNameChanged: drawing.requestPaint()
     onInkChanged: drawing.requestPaint()
     Canvas {

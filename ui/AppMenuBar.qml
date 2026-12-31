@@ -16,7 +16,7 @@ MenuBar {
     padding: 3
     spacing: 1
     background: Rectangle {
-        color: win.paper
+        color: win.kit.paper
     }
     delegate: MenuBarItem {
         id: heading
@@ -26,7 +26,7 @@ MenuBar {
         font.pixelSize: bar.windows ? 13 : 14
         background: Rectangle {
             radius: 5
-            color: heading.highlighted || heading.hovered ? win.soft : "transparent"
+            color: heading.highlighted || heading.hovered ? win.kit.soft : "transparent"
         }
     }
 
@@ -63,14 +63,14 @@ MenuBar {
         opacity: enabled ? 1 : .45
         background: Rectangle {
             radius: 5
-            color: entry.highlighted ? win.soft : "transparent"
+            color: entry.highlighted ? win.kit.soft : "transparent"
             Rectangle {
                 visible: bar.windows && entry.highlighted
                 width: 3
                 height: 16
                 radius: 2
                 anchors.verticalCenter: parent.verticalCenter
-                color: win.green
+                color: win.kit.accent
             }
         }
     }
@@ -82,7 +82,7 @@ MenuBar {
             anchors.rightMargin: 12
             anchors.verticalCenter: parent.verticalCenter
             text: parent.hint
-            color: win.ink
+            color: win.kit.ink
             font.pixelSize: bar.windows ? 13 : 14
         }
     }
@@ -93,15 +93,15 @@ MenuBar {
         delegate: Entry {}
         background: Rectangle {
             radius: bar.windows ? 8 : 12
-            color: win.paper
-            border.color: win.line
+            color: win.kit.paper
+            border.color: win.kit.line
         }
     }
     component Rule: MenuSeparator {
         padding: 4
         contentItem: Rectangle {
             implicitHeight: 1
-            color: win.line
+            color: win.kit.line
         }
     }
     Section {

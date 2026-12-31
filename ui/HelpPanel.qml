@@ -2,19 +2,14 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 
-Popup {
+AppPopup {
     id: panel
     objectName: "helpPanel"
     property bool about: true
     readonly property bool mac: win.commands.mac
     readonly property string modifier: mac ? "⌘" : "Ctrl"
-    anchors.centerIn: parent
     width: Math.min(about ? 350 : 440, win.width - 28)
     height: about ? 296 : Math.min(win.height - 28, rows.implicitHeight + 80)
-    padding: 0
-    modal: true
-    focus: true
-    closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
 
     function show(info) {
         about = info;
@@ -23,14 +18,9 @@ Popup {
         if (!info)
             list.forceActiveFocus();
     }
-    background: Rectangle {
-        color: win.paper
-        border.color: win.line
-        radius: 18
-    }
     component LinkButton: ActionButton {
         required property string path
-        ink: win.green
+        ink: win.kit.accent
         onClicked: Qt.openUrlExternally("https://github.com/LeMarck/DjVuReader" + path)
     }
     Item {
@@ -40,7 +30,7 @@ Popup {
         Rectangle {
             height: 136
             width: parent.width
-            radius: 18
+            radius: win.kit.dialogRadius
             gradient: Gradient {
                 GradientStop {
                     position: 0
@@ -48,7 +38,7 @@ Popup {
                 }
                 GradientStop {
                     position: 1
-                    color: win.paper
+                    color: win.kit.paper
                 }
             }
             LibraryPattern {
@@ -74,21 +64,21 @@ Popup {
             Text {
                 anchors.horizontalCenter: parent.horizontalCenter
                 text: "DjVu Reader"
-                color: win.ink
+                color: win.kit.ink
                 font.pixelSize: 23
                 font.bold: true
             }
             Text {
                 anchors.horizontalCenter: parent.horizontalCenter
                 text: "Версия " + Qt.application.version
-                color: win.muted
+                color: win.kit.muted
                 font.pixelSize: 14
             }
             Text {
                 anchors.horizontalCenter: parent.horizontalCenter
                 topPadding: 8
                 text: "Qt Quick · DjVuLibre"
-                color: win.muted
+                color: win.kit.muted
                 font.pixelSize: 13
             }
         }
@@ -97,7 +87,7 @@ Popup {
             y: 230
             width: parent.width - 44
             height: 1
-            color: win.line
+            color: win.kit.line
         }
         Row {
             anchors.horizontalCenter: parent.horizontalCenter
@@ -121,7 +111,7 @@ Popup {
         bottomPadding: 10
         Text {
             text: parent.title
-            color: win.green
+            color: win.kit.accent
             font.pixelSize: 13
             font.weight: Font.DemiBold
             topPadding: 16
@@ -137,7 +127,7 @@ Popup {
                 Text {
                     Layout.fillWidth: true
                     text: line.modelData[0]
-                    color: win.ink
+                    color: win.kit.ink
                     font.pixelSize: 14
                 }
                 Row {
@@ -151,13 +141,13 @@ Popup {
                             width: separator ? 10 : Math.max(25, label.implicitWidth + 12)
                             height: 24
                             radius: 6
-                            color: separator ? "transparent" : win.soft
-                            border.color: separator ? "transparent" : win.line
+                            color: separator ? "transparent" : win.kit.soft
+                            border.color: separator ? "transparent" : win.kit.line
                             Text {
                                 id: label
                                 anchors.centerIn: parent
                                 text: cap.modelData
-                                color: cap.separator ? win.muted : win.ink
+                                color: cap.separator ? win.kit.muted : win.kit.ink
                                 font.pixelSize: 13
                                 font.weight: Font.Medium
                             }
@@ -170,7 +160,7 @@ Popup {
     component Divider: Rectangle {
         width: parent.width
         height: 1
-        color: win.line
+        color: win.kit.line
     }
     Item {
         anchors.fill: parent
@@ -234,9 +224,9 @@ Popup {
         y: 13
         background: Rectangle {
             radius: 8
-            color: dismissButton.hovered ? win.soft : win.paper
+            color: dismissButton.hovered ? win.kit.soft : win.kit.paper
             opacity: panel.about ? .8 : 1
-            border.color: dismissButton.visualFocus ? win.green : "transparent"
+            border.color: dismissButton.visualFocus ? win.kit.accent : "transparent"
         }
         glyph: "close"
         hint: "Закрыть"

@@ -2,22 +2,14 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 
-Drawer {
+SidePanel {
     id: toc
     objectName: "drawer"
-    required property var viewer
     readonly property var entries: viewer.book ? viewer.book.outline : []
     property int currentSection: -1
     property var collapsed: ({})
     interactive: entries.length > 0
     width: Math.min(viewer.width * .9, 390)
-    height: viewer.height
-    padding: 0
-    dim: false
-    background: Rectangle {
-        color: win.paper
-        border.color: win.line
-    }
 
     // Keep source indices stable when branches are folded.
     function rebuild() {
@@ -73,28 +65,16 @@ Drawer {
     onAboutToShow: reveal(viewer.page)
     contentItem: ColumnLayout {
         spacing: 0
-        RowLayout {
-            Layout.leftMargin: 18
-            Layout.rightMargin: 16
-            Layout.preferredHeight: 60
-            Text {
-                Layout.fillWidth: true
-                text: "Содержание"
-                font.bold: true
-                font.pixelSize: 21
-                color: win.ink
-            }
-            ActionButton {
-                objectName: "closeContents"
-                glyph: "close"
-                hint: "Закрыть"
-                onClicked: toc.close()
-            }
+        PanelHeader {
+            title: "Содержание"
+            titleName: "contentsTitle"
+            closeName: "closeContents"
+            onDismissed: toc.close()
         }
         Rectangle {
             Layout.fillWidth: true
             Layout.preferredHeight: 1
-            color: win.line
+            color: win.kit.line
         }
         ListView {
             id: list
@@ -135,17 +115,17 @@ Drawer {
                         textFormat: Text.PlainText
                         font.pixelSize: 15
                         font.weight: chapter.current ? Font.Bold : chapter.modelData.branch ? Font.DemiBold : Font.Normal
-                        color: chapter.current ? win.green : win.ink
+                        color: chapter.current ? win.kit.accent : win.kit.ink
                     }
                     Text {
                         text: chapter.modelData.page + 1
-                        color: win.green
+                        color: win.kit.accent
                         font.bold: chapter.current
                     }
                 }
                 background: Rectangle {
                     radius: 9
-                    color: chapter.current ? win.tint : chapter.hovered ? win.soft : win.paper
+                    color: chapter.current ? win.kit.tint : chapter.hovered ? win.kit.soft : win.kit.paper
                 }
                 onClicked: {
                     toc.viewer.jump(modelData.page);

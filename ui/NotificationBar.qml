@@ -10,8 +10,8 @@ Rectangle {
     signal triggered
     width: Math.min(parent.width - 32, row.implicitWidth + 32)
     height: Math.max(50, row.implicitHeight + 18)
-    color: win.night ? "#304043" : "#1a3031"
-    border.color: win.night ? "#45585b" : "transparent"
+    color: win.kit.notice
+    border.color: win.kit.noticeBorder
     radius: 14
     Accessible.role: Accessible.AlertMessage
     Accessible.name: message

@@ -10,7 +10,6 @@ Item {
         let query = search.text.trim().toLowerCase();
         return query ? books.filter(b => b.title.toLowerCase().includes(query)) : books;
     }
-    readonly property color warning: win.night ? "#ffafa3" : "#ac3b2b"
     Shortcut {
         sequences: [StandardKey.Paste]
         enabled: !search.activeFocus && !win.blocked && !home.api.busy
@@ -51,7 +50,7 @@ Item {
                 Layout.preferredWidth: 34
                 Layout.preferredHeight: 34
                 radius: 10
-                color: "#087968"
+                color: win.kit.primary
                 Glyph {
                     name: "book"
                     ink: "white"
@@ -63,7 +62,7 @@ Item {
                 font.pixelSize: home.compact ? 21 : 26
                 font.weight: Font.Bold
                 font.letterSpacing: -.25
-                color: win.ink
+                color: win.kit.ink
                 Layout.fillWidth: true
             }
             TextField {
@@ -73,19 +72,19 @@ Item {
                 Layout.preferredWidth: home.compact ? 134 : 242
                 implicitHeight: 36
                 placeholderText: home.compact ? "Поиск" : "Найти книгу"
-                color: win.ink
-                placeholderTextColor: win.muted
+                color: win.kit.ink
+                placeholderTextColor: win.kit.muted
                 font.pixelSize: 14
                 leftPadding: 36
                 rightPadding: 34
                 background: Rectangle {
                     radius: 10
-                    color: win.paper
-                    border.color: search.activeFocus ? win.green : win.line
+                    color: win.kit.paper
+                    border.color: search.activeFocus ? win.kit.accent : win.kit.line
                 }
                 Glyph {
                     name: "search"
-                    ink: win.muted
+                    ink: win.kit.muted
                     x: 10
                     anchors.verticalCenter: parent.verticalCenter
                 }
@@ -115,7 +114,7 @@ Item {
                     width: 8
                     height: 8
                     radius: 4
-                    color: win.green
+                    color: win.kit.accent
                     anchors.right: parent.right
                     anchors.top: parent.top
                 }
@@ -137,7 +136,7 @@ Item {
                     color: win.night ? "#254f48" : "#c3ebe2"
                 }
             }
-            border.color: drop.containsDrag ? win.green : "transparent"
+            border.color: drop.containsDrag ? win.kit.accent : "transparent"
             border.width: 2
             LibraryPattern {
                 compact: home.compact
@@ -153,11 +152,12 @@ Item {
                     font.pixelSize: home.compact ? 16 : home.width < 820 ? 20 : 24
                     font.weight: Font.DemiBold
                     font.letterSpacing: 0
-                    color: win.night ? win.ink : "#143f39"
+                    color: win.night ? win.kit.ink : "#143f39"
                 }
                 Row {
                     spacing: 14
                     ActionButton {
+                        objectName: "openFileButton"
                         primary: true
                         glyph: "folder"
                         text: "Открыть файл"
@@ -168,7 +168,7 @@ Item {
                         anchors.verticalCenter: parent.verticalCenter
                         text: Qt.platform.os === "osx" ? "⌘ O" : "Ctrl + O"
                         font.pixelSize: 13
-                        color: win.night ? win.muted : "#476d66"
+                        color: win.night ? win.kit.muted : "#476d66"
                     }
                 }
             }
@@ -178,14 +178,14 @@ Item {
             spacing: 10
             Text {
                 text: search.visible && search.text.trim() ? "Результаты поиска" : "Недавние"
-                color: win.ink
+                color: win.kit.ink
                 font.pixelSize: 19
                 font.weight: Font.DemiBold
             }
             Text {
                 text: home.results.length
                 visible: home.books.length > 0
-                color: win.muted
+                color: win.kit.muted
                 font.pixelSize: 15
             }
         }
@@ -218,10 +218,10 @@ Item {
                     width: 36
                     height: 36
                     name: "search"
-                    ink: win.muted
+                    ink: win.kit.muted
                 }
                 Text {
-                    color: win.muted
+                    color: win.kit.muted
                     font.pixelSize: 14
                     text: home.books.length ? "Книг с таким названием нет" : "Здесь появятся книги, которые вы открывали"
                 }
@@ -255,9 +255,9 @@ Item {
                     cursorShape: Qt.PointingHandCursor
                 }
                 background: Rectangle {
-                    color: entry.hovered || entry.visualFocus ? win.soft : win.paper
+                    color: entry.hovered || entry.visualFocus ? win.kit.soft : win.kit.paper
                     radius: 12
-                    border.color: entry.visualFocus ? win.green : "transparent"
+                    border.color: entry.visualFocus ? win.kit.accent : "transparent"
                 }
                 contentItem: RowLayout {
                     spacing: home.compact ? 10 : 18
@@ -283,7 +283,7 @@ Item {
                             textFormat: Text.PlainText
                             font.pixelSize: 15
                             font.weight: Font.DemiBold
-                            color: win.ink
+                            color: win.kit.ink
                             elide: Text.ElideMiddle
                         }
                         RowLayout {
@@ -292,7 +292,7 @@ Item {
                             Glyph {
                                 visible: entry.modelData.missing
                                 name: "warning"
-                                ink: home.warning
+                                ink: win.kit.warning
                                 Layout.preferredWidth: 16
                                 Layout.preferredHeight: 16
                             }
@@ -301,7 +301,7 @@ Item {
                                 Layout.fillWidth: true
                                 wrapMode: Text.Wrap
                                 text: entry.modelData.missing ? "Файл недоступен. Выберите его заново." : "Страница " + (entry.modelData.page + 1) + " из " + entry.modelData.total
-                                color: entry.modelData.missing ? home.warning : win.muted
+                                color: entry.modelData.missing ? win.kit.warning : win.kit.muted
                                 font.pixelSize: 13
                             }
                         }
@@ -311,26 +311,26 @@ Item {
                         Layout.preferredWidth: 132
                         Layout.preferredHeight: 5
                         radius: 3
-                        color: win.line
+                        color: win.kit.line
                         Rectangle {
                             width: Math.max(4, parent.width * entry.progress)
                             height: 5
                             radius: 3
-                            color: win.green
+                            color: win.kit.accent
                         }
                     }
                     Text {
                         Layout.preferredWidth: 44
                         horizontalAlignment: Text.AlignRight
                         text: Math.round(entry.progress * 100) + "%"
-                        color: win.green
+                        color: win.kit.accent
                         font.pixelSize: 14
                         font.weight: Font.DemiBold
                     }
                     ActionButton {
                         Layout.rightMargin: 12
                         glyph: "close"
-                        ink: win.muted
+                        ink: win.kit.muted
                         objectName: "forget" + entry.index
                         hint: "Убрать из истории"
                         onClicked: home.api.forget(entry.modelData.path)

@@ -8,14 +8,14 @@ Button {
     property bool selected: false
     property string glyph: ""
     property string hint: ""
-    property color ink: primary ? "white" : selected ? win.green : win.ink
-    implicitHeight: primary || secondary ? 40 : 34
-    implicitWidth: Math.max(34, contentItem.implicitWidth + (primary || secondary ? 32 : 14))
+    property color ink: primary ? "white" : selected ? win.kit.accent : win.kit.ink
+    implicitHeight: primary || secondary ? win.kit.buttonHeight : win.kit.compactHeight
+    implicitWidth: Math.max(win.kit.compactHeight, contentItem.implicitWidth + (primary || secondary ? 32 : 14))
     hoverEnabled: true
     padding: 0
     ToolTip.visible: hovered && hint.length > 0
     ToolTip.text: hint
-    ToolTip.delay: 450
+    ToolTip.delay: win.kit.tooltipDelay
     Accessible.name: hint || text
     opacity: enabled ? (down ? .78 : 1) : .4
     HoverHandler {
@@ -44,9 +44,9 @@ Button {
         }
     }
     background: Rectangle {
-        radius: 9
-        color: control.primary ? (control.hovered ? "#06675b" : "#087968") : control.secondary ? (control.hovered || control.down ? win.line : win.soft) : control.selected ? win.paper : control.hovered || control.down ? win.soft : "transparent"
-        border.color: control.visualFocus ? win.green : control.selected ? win.line : "transparent"
+        radius: win.kit.buttonRadius
+        color: control.primary ? (control.hovered ? win.kit.primaryHover : win.kit.primary) : control.secondary ? (control.hovered || control.down ? win.kit.line : win.kit.soft) : control.selected ? win.kit.paper : control.hovered || control.down ? win.kit.soft : "transparent"
+        border.color: control.visualFocus ? win.kit.accent : control.selected ? win.kit.line : "transparent"
         Behavior on color {
             ColorAnimation {
                 duration: 110
