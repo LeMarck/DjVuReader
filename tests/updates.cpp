@@ -73,6 +73,25 @@ private slots:
             QVERIFY(!r.error.isEmpty() && r.download.isEmpty());
         }
     }
+    void localizedNotes() {
+        QTemporaryDir dir;
+        ReleaseNetwork net;
+        Updates u(dir.path(), &net);
+        auto check = [&](const QString &body, const QString &fallback, const QString &english) {
+            auto json = QJsonDocument::fromJson(response()).object();
+            json["body"] = body;
+            net.body = QJsonDocument(json).toJson();
+            u.check();
+            QTRY_VERIFY(!u.busy());
+            QCOMPARE(u.notes(), fallback);
+            QCOMPARE(u.englishNotes(), english);
+        };
+        check("Русский\r\n## Скачать\r\nlinks\r\n## What's new\r\nEnglish\n## Other\nlinks", "Русский",
+              "English");
+        check("Русский\n## Скачать\nlinks", "Русский", "");
+        check("## Скачать\nlinks\n## What's new\nEnglish", "English", "English");
+        check("## Скачать\nlinks\n## What's new\n", "", "");
+    }
     void assets() {
         const QMap<Package, QString> expected{{Package::Setup, "DjVuReader-1.10.0-Windows-x64-Setup.exe"},
                                               {Package::Portable, "DjVuReader-1.10.0-Windows-x64.zip"},

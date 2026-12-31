@@ -14,6 +14,12 @@ QtObject {
         enabled: commands.available
         onTriggered: win.choose()
     }
+    readonly property Action openPrivate: Action {
+        objectName: "openPrivateAction"
+        text: qsTranslate("Reader", "Открыть без записи в историю…")
+        enabled: commands.available
+        onTriggered: win.choose("", true)
+    }
     readonly property Action preferences: Action {
         objectName: "settingsAction"
         text: qsTranslate("Reader", "Настройки…")

@@ -2,7 +2,7 @@ cmake_minimum_required(VERSION 3.22)
 if(CMAKE_HOST_APPLE AND NOT DEFINED CMAKE_OSX_DEPLOYMENT_TARGET AND NOT DEFINED ENV{MACOSX_DEPLOYMENT_TARGET})
     set(CMAKE_OSX_DEPLOYMENT_TARGET "14.4" CACHE STRING "Minimum macOS version")
 endif()
-project(DjVuReader VERSION 1.1.10 LANGUAGES CXX)
+project(DjVuReader VERSION 1.1.11 LANGUAGES CXX)
 file(WRITE "${CMAKE_CURRENT_BINARY_DIR}/version.txt" "${PROJECT_VERSION}\n")
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -18,7 +18,7 @@ if(Qt6_VERSION VERSION_GREATER_EQUAL 6.8)
 endif()
 find_path(DJVU_INCLUDE libdjvu/ddjvuapi.h REQUIRED)
 find_library(DJVU_LIB NAMES djvulibre libdjvulibre REQUIRED)
-add_library(reader STATIC src/localization.cpp src/localization.h src/updatefiles.cpp src/updatefiles.h src/windowstate.cpp src/windowstate.h src/reader.cpp src/reader.h src/document.cpp src/updates.h src/updates.cpp src/installer.h src/installer.cpp)
+add_library(reader STATIC src/localization.cpp src/localization.h src/updatefiles.cpp src/updatefiles.h src/windowstate.cpp src/windowstate.h src/reader.cpp src/reader.h src/document.cpp src/documentwatch.h src/updates.h src/updates.cpp src/installer.h src/installer.cpp)
 target_include_directories(reader PUBLIC src PRIVATE ${DJVU_INCLUDE})
 target_link_libraries(reader PUBLIC Qt6::Quick Qt6::Sql Qt6::Concurrent Qt6::Network ${DJVU_LIB})
 qt_add_executable(DjVuReader MACOSX_BUNDLE WIN32 src/main.cpp src/recentbooks.cpp src/recentbooks.h)
@@ -51,7 +51,7 @@ endif()
 qt_add_qml_module(DjVuReader URI Book QML_FILES
     ui/ReaderStyle.qml ui/ActionButton.qml ui/AppSwitch.qml ui/SegmentedControl.qml ui/Glyph.qml
     ui/AppPopup.qml ui/DialogHeader.qml ui/SidePanel.qml ui/PanelHeader.qml ui/NotificationBar.qml
-    ui/Main.qml ui/SettingsPanel.qml ui/Commands.qml ui/AppMenuBar.qml ui/HelpPanel.qml ui/UpdatePanel.qml ui/UpdateProgress.qml
+    ui/Main.qml ui/ReloadPanel.qml ui/SettingsPanel.qml ui/Commands.qml ui/AppMenuBar.qml ui/HelpPanel.qml ui/UpdatePanel.qml ui/UpdateProgress.qml
     ui/Library.qml ui/LibraryPattern.qml ui/ThemeButton.qml ui/Viewer.qml
     ui/ContentsPanel.qml ui/ReadingPanel.qml ui/BookInfo.qml
     RESOURCES ui/library-pattern.svg ui/cat-light.svg ui/cat-dark.svg)

@@ -1,4 +1,5 @@
 #pragma once
+#include "documentwatch.h"
 #include <QtCore>
 #include <QQuickImageProvider>
 #include <QSqlDatabase>
@@ -8,6 +9,7 @@ struct Document {
     std::shared_ptr<Impl> data;
     QString path, title, error;
     QByteArray fingerprint;
+    DocumentWatch::Revision revision;
     QVariantList ratios, outline;
     QImage cover;
     QVariantList scans;
@@ -28,6 +30,7 @@ public:
     QImage requestImage(const QString &, QSize *, const QSize &) override;
 
 signals:
+    void rendered(int serial, int page);
     void layerMissing(int serial, int page, int layer);
 
 private:
@@ -47,6 +50,11 @@ class Reader : public QObject {
     Q_PROPERTY(bool english READ english NOTIFY languageChanged)
     Q_PROPERTY(int language MEMBER language WRITE setLanguage NOTIFY languageChanged)
     Q_PROPERTY(bool startInLibrary MEMBER startInLibrary WRITE setStartInLibrary NOTIFY startupChanged)
+    Q_PROPERTY(
+        bool systemRecentEnabled MEMBER systemRecentEnabled WRITE setSystemRecentEnabled NOTIFY changed)
+    Q_PROPERTY(bool hasHistory READ hasHistory NOTIFY changed)
+    Q_PROPERTY(bool privateBook READ isPrivate NOTIFY changed)
+    Q_PROPERTY(bool fileChanged READ hasFileChanged NOTIFY changed)
     Q_PROPERTY(int theme MEMBER theme WRITE setTheme NOTIFY themeChanged)
 public:
     Reader(const QString &folder, Pages *pages);
@@ -60,6 +68,18 @@ public:
     int theme = 2;
     int language = 0;
     bool startInLibrary = false;
+    bool systemRecentEnabled = true;
+    bool privateBook = false;
+    bool fileChanged = false;
+    bool isPrivate() const { return privateBook; }
+    bool hasFileChanged() const { return fileChanged; }
+    bool hasHistory() const;
+    void setSystemRecentEnabled(bool value);
+    Q_INVOKABLE void refreshHistory();
+    Q_INVOKABLE bool clearHistory();
+    Q_INVOKABLE void openPrivate(const QUrl &url);
+    Q_INVOKABLE void reload();
+    Q_INVOKABLE void dismissFileChange();
     void setLanguage(int value);
     void setStartInLibrary(bool value);
     bool english() const;
@@ -97,7 +117,20 @@ signals:
 private:
     std::weak_ptr<Document> current;
     bool pendingRemoval(const QString &path, qint64 stamp) const;
-    void load(const QUrl &url, const QString &previous, bool restoring);
+    enum class OpenMode { Normal, Private, Restore, Reload };
+    void load(const QUrl &url, const QString &previous, OpenMode mode);
+    void activate(const std::shared_ptr<Document> &doc, OpenMode mode, bool transient);
+    QVariantMap savedState(const QString &path) const;
+    QVariantMap sessionState;
+    QString historySession;
+    qint64 historyVersion = -1;
+    bool canRecord(const QString &session);
+    void revokeSessions();
+    DocumentWatch fileWatch;
+    QTimer restoreGuard;
+    int restorePage = -1;
+    void finishRestore();
+    void clearResume();
     void finishRemoval();
     bool record(const Document &doc, const QString &previous);
     QSet<QString> missing;

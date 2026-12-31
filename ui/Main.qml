@@ -9,7 +9,7 @@ ApplicationWindow {
     required property var updates
     readonly property bool updatePanelVisible: updatePanel.visible
     readonly property Commands commands: Commands {}
-    readonly property bool blocked: updatePanel.visible || picker.visible || message.visible || helpPanel.visible || settingsPanel.visible
+    readonly property bool blocked: updatePanel.visible || picker.visible || message.visible || helpPanel.visible || settingsPanel.visible || reloadPanel.visible
     readonly property bool menuActive: menus.openMenu || menus.revealed
     readonly property bool editing: activeFocusItem instanceof TextField
     menuBar: AppMenuBar {
@@ -50,11 +50,25 @@ ApplicationWindow {
     SettingsPanel {
         id: settingsPanel
     }
+    Timer {
+        interval: 0
+        running: win.reader.fileChanged && win.commands.reading && !win.menuActive
+        onTriggered: {
+            if (win.reader.fileChanged && win.commands.reading && !win.menuActive) {
+                win.activeViewer.playing = false;
+                reloadPanel.open();
+            }
+        }
+    }
+    ReloadPanel {
+        id: reloadPanel
+    }
     HelpPanel {
         id: helpPanel
     }
     MessageDialog {
         id: message
+        objectName: "readerMessage"
         buttons: MessageDialog.Ok
     }
     Connections {
@@ -70,20 +84,26 @@ ApplicationWindow {
         function onReplacingBook(saveCurrent) {
             if (saveCurrent && win.activeViewer)
                 win.activeViewer.persist();
+            reloadPanel.close();
             view.switching = true;
         }
         function onChanged() {
             view.switching = false;
-            if (win.reading && win.reader.error && !win.reader.busy)
-                win.explain(qsTranslate("Reader", "Не удалось открыть книгу"), win.reader.error);
         }
+    }
+    readonly property string openError: reading && !reader.busy ? reader.error : ""
+    onOpenErrorChanged: {
+        if (openError)
+            explain(qsTranslate("Reader", "Не удалось открыть книгу"), openError);
     }
     onVisibleChanged: {
         if (!visible && activeViewer)
             activeViewer.playing = false;
     }
     onActiveChanged: {
-        if (!active && activeViewer)
+        if (active)
+            reader.refreshHistory();
+        else if (activeViewer)
             activeViewer.playing = false;
     }
     property bool manualCheck: false
@@ -147,17 +167,22 @@ ApplicationWindow {
     FileDialog {
         id: picker
         objectName: "filePicker"
-        title: qsTranslate("Reader", "Открыть книгу")
+        property bool withoutHistory: false
+        title: withoutHistory ? win.commands.openPrivate.text : qsTranslate("Reader", "Открыть книгу")
         nameFilters: ["DjVu (*.djvu *.djv *.DJVU *.DJV)", qsTranslate("Reader", "Все файлы (*)")]
         property string previous: ""
         onAccepted: {
             if (previous)
                 win.reader.relocate(selectedFile, previous);
             else
-                win.openBook(selectedFile);
-            previous = "";
+                win.openSelection(selectedFile, withoutHistory);
+            resetMode();
         }
-        onRejected: previous = ""
+        function resetMode() {
+            previous = "";
+            withoutHistory = false;
+        }
+        onRejected: resetMode()
     }
     function openRecent(row) {
         if (row.missing)
@@ -165,18 +190,25 @@ ApplicationWindow {
         else
             openBook(row.url);
     }
-    function choose(path) {
+    function choose(path, withoutHistory) {
         bringForward();
+        picker.withoutHistory = !!withoutHistory;
         picker.previous = path || "";
         picker.open();
     }
     function openBook(url) {
+        openSelection(url, false);
+    }
+    function openSelection(url, withoutHistory) {
         bringForward();
         if (activeViewer) {
             activeViewer.playing = false;
             activeViewer.persist();
         }
-        reader.open(url);
+        if (withoutHistory)
+            reader.openPrivate(url);
+        else
+            reader.open(url);
     }
     property bool wasMaximized: false
     function toggleFull() {
@@ -212,6 +244,7 @@ ApplicationWindow {
             close.accepted = false;
             return;
         }
+        reloadPanel.close();
         settingsPanel.close();
         helpPanel.close();
         updatePanel.close();

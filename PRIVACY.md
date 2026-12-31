@@ -7,14 +7,23 @@ DjVu Reader открывает выбранные вами документы л
 | Файл | Содержимое |
 | --- | --- |
 | `books.sqlite` | Пути и имена файлов, число страниц, время открытия, позиция, масштаб и путь к обложке |
-| `session.ini` | Локальные контрольные суммы книг для восстановления пути, язык интерфейса, тема, стартовый экран, настройки отображения, размер и положение окна, имя и координаты экрана и путь для восстановления последнего сеанса |
+| `books.before-v1.sqlite` | Резервная копия базы с прежней историей перед обновлением её структуры |
+| `session.ini` | Настройки истории, локальные контрольные суммы книг для восстановления пути, язык интерфейса, тема, стартовый экран, настройки отображения, размер и положение окна, имя и координаты экрана и путь для восстановления последнего сеанса |
 | `*.png` в папке данных приложения | Миниатюры первых страниц |
 
 Эти данные хранятся без отдельного шифрования приложения. Для конфиденциальных документов учитывайте доступ к вашей учётной записи и резервным копиям.
 
+## Приватность и история
+
+При открытии через «Файл → Открыть без записи в историю…» читалка не сохраняет новый путь, обложку, позицию чтения и настройки этой книги, не добавляет её в системное меню. Если книга уже была в истории, прежняя запись сохранится. Операционная система и системное окно выбора файла могут вести собственную историю.
+
+Очистка истории после подтверждения удаляет все записи, обложки, настройки книг и резервную копию базы. Файлы книг остаются на диске. При удалении отдельной записи её данные могут остаться в резервной копии до очистки истории.
+
 ## Недавние книги в меню операционной системы
 
 В сборках с интеграцией системного меню приложение показывает до пяти книг из истории. На macOS меню доступно в Dock во время работы приложения. В Windows читалка передаёт оболочке имена файлов и пути к ним для списка на панели задач. Windows может хранить эти сведения и после выхода из приложения. Показ зависит от настроек конфиденциальности Windows.
+
+Показ книг в Dock и меню значка приложения на панели задач Windows можно отключить отдельно. При этом читалка убирает свой список из меню, сохраняя книги в библиотеке. В Linux читалка не публикует такой список.
 
 Удаление книги из библиотеки обновляет список приложения. Для согласования нескольких окон в течение шести секунд отмены `session.ini` содержит временные отметки с хешем пути, временем записи и сроком действия. Записи, закреплённые пользователем, и собственная история ОС управляются отдельно. Если убрать книгу только из списка Windows, она останется в библиотеке. Чтобы не возвращать её при восстановлении сеанса, читалка сохраняет в `session.ini` отметку с хешем пути до повторного открытия книги вручную или удаления записи из истории.
 
@@ -43,6 +52,12 @@ GitHub видит IP-адрес и заголовки запроса, включ
 ## English
 
 The reader works offline without an account, ads, analytics or crash uploads. It does not send documents or reading history to the developer. The data folder listed above stores file names and paths, page counts, last-opened times, positions, zoom, cover locations, first-page thumbnails, interface language, startup and display preferences, window size and position, screen name and coordinates and the last session. The app does not separately encrypt these files.
+
+When you open a book without recording it in your history, the app does not save a new path, cover, position or book preferences or add the book to its system menu. Existing entries remain unchanged. Your operating system and file picker may keep separate records.
+
+The app can show up to five recent books in the macOS Dock while running or send file names and paths to the Windows Jump List, which may persist after exit. You can turn this off separately to remove the app's list while keeping your library. Windows privacy settings, pinned items and system history are managed separately. The app does not publish this list on Linux. It uses hashed paths in `session.ini` to coordinate pending removals and remember entries hidden in Windows.
+
+Before upgrading the database structure the reader saves a local copy of the previous history in `books.before-v1.sqlite`. Removing one entry leaves the backup unchanged. Confirming Clear History removes all entries, book preferences, covers and the database backup. Your original files remain on disk.
 
 The app saves local file checksums to recognize moved books. The library reads file URLs from the clipboard only when you paste. Copy Path writes the full path to the system clipboard.
 

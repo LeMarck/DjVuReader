@@ -54,10 +54,12 @@ std::shared_ptr<Document> Document::open(const QUrl &url) {
     b->error = QCoreApplication::translate("Reader", "Файл недоступен. Выберите его заново.");
     QString path = url.toLocalFile();
     QFile input(path);
-    if (!QFileInfo(path).isFile() || !input.open(QIODevice::ReadOnly))
+    const QFileInfo source(path);
+    if (!source.isFile() || !input.open(QIODevice::ReadOnly))
         return b;
-    b->path = QFileInfo(path).absoluteFilePath();
-    b->title = QFileInfo(path).fileName();
+    b->revision = DocumentWatch::Revision::read(source);
+    b->path = source.absoluteFilePath();
+    b->title = source.fileName();
     b->error = QCoreApplication::translate(
         "Reader", "Не удалось прочитать DjVu. Проверьте формат и целостность файла.");
     if (!input.read(8).startsWith("AT&TFORM"))
@@ -275,5 +277,7 @@ QImage Pages::requestImage(const QString &id, QSize *size, const QSize &requeste
         result = result.transformed(QTransform().rotate(90 * turns));
     if (size)
         *size = result.size();
+    if (!result.isNull())
+        emit rendered(doc->serial, page);
     return result;
 }

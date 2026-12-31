@@ -28,6 +28,7 @@ def validate_version(text, tag):
 def assemble(root, tag=None, pr_run=None):
     version = validate_version((root / "CMakeLists.txt").read_text(), tag)
     notes = release_notes((root / "CHANGELOG.md").read_text(encoding="utf-8"), version)
+    english = release_notes((root / "CHANGELOG.en.md").read_text(encoding="utf-8"), version)
     folder = root / "release"
     prefix = f"DjVuReader-{version}"
     names = [
@@ -99,6 +100,7 @@ def assemble(root, tag=None, pr_run=None):
     )
     if pr_run:
         body += f"\n[Исходная сборка PR]({repo}/actions/runs/{int(pr_run)})\n"
+    body += f"\n## What's new\n\n{english}\n"
     (root / "release-notes.md").write_text(body, encoding="utf-8")
 
 

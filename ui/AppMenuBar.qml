@@ -111,6 +111,9 @@ MenuBar {
         Entry {
             action: bar.cmd.open
         }
+        Entry {
+            action: bar.cmd.openPrivate
+        }
         Section {
             id: recent
             objectName: "recentMenu"

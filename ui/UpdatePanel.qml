@@ -95,7 +95,8 @@ AppPopup {
             }
             Column {
                 id: changes
-                readonly property string notes: panel.api.notes
+                readonly property string notes: win.reader.english && panel.api.englishNotes ? panel.api.englishNotes : panel.api.notes
+                onNotesChanged: scroll.contentY = 0
                 width: scroll.width - 16
                 spacing: 9
                 Repeater {
