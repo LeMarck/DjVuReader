@@ -121,13 +121,18 @@ void Reader::setTheme(int value) {
     settings.setValue("theme", value);
     emit themeChanged();
 }
+bool Reader::pendingRemoval(const QString &path, qint64 stamp) const {
+    const auto it = pending.constFind(path);
+    return it != pending.cend() && it.value() == stamp;
+}
+
 QVariantList Reader::recent() const {
     QVariantList list;
     QSqlQuery q(db);
     if (q.exec("SELECT * FROM books ORDER BY stamp DESC")) {
         while (q.next()) {
             auto path = q.value("path").toString();
-            if (pending.contains(path) && pending.value(path) == q.value("stamp").toLongLong())
+            if (pendingRemoval(path, q.value("stamp").toLongLong()))
                 continue;
             QVariantMap row{{"missing", missing.contains(path)}};
             for (auto key : {"path", "title", "total", "page", "fraction", "zoom", "horizontal", "cover"})
@@ -138,10 +143,56 @@ QVariantList Reader::recent() const {
     }
     return list;
 }
+static QString hiddenKey(const QString &path) {
+    return "hiddenRecent/" + displayKey(path.toCaseFolded());
+}
+
+void Reader::hideSystemRecent(const QString &path) {
+    settings.setValue(hiddenKey(path), true);
+}
+
+// A second instance can start from the Jump List during the undo interval.
+// The timestamp identifies the exact history row, and a crashed writer must
+// not leave a permanent exclusion.
+static QString pendingKey(const QString &path) {
+    return "pendingRecent/" + displayKey(path);
+}
+
+QStringList Reader::recentPaths(int limit) {
+    settings.sync();
+    QStringList paths;
+    if (limit <= 0)
+        return paths;
+    // Avoid loading every cover and reading position or probing network volumes.
+    QSqlQuery q(db);
+    q.setForwardOnly(true);
+    if (!q.exec("SELECT path,stamp FROM books ORDER BY stamp DESC"))
+        return paths;
+    while (paths.size() < limit && q.next()) {
+        const auto path = q.value(0).toString();
+        const auto stamp = q.value(1).toLongLong();
+        bool excluded = pendingRemoval(path, stamp);
+        settings.beginGroup(pendingKey(path));
+        const auto owners = settings.childKeys();
+        for (const auto &owner : owners) {
+            const auto entry = settings.value(owner).toStringList();
+            if (entry.size() != 2 || entry.last().toLongLong() <= QDateTime::currentMSecsSinceEpoch())
+                settings.remove(owner);
+            else if (entry.first().toLongLong() == stamp)
+                excluded = true;
+        }
+        settings.endGroup();
+        if (!excluded && !missing.contains(path) && QDir::isAbsolutePath(path) &&
+            !settings.contains(hiddenKey(path)))
+            paths.append(path);
+    }
+    return paths;
+}
+
 void Reader::resume() {
     auto path = settings.value("last").toString();
     if (!path.isEmpty())
-        open(QUrl::fromLocalFile(path));
+        load(QUrl::fromLocalFile(path), {}, true);
 }
 void Reader::open(const QUrl &url) {
     relocate(url, {});
@@ -205,6 +256,7 @@ bool Reader::record(const Document &doc, const QString &previous) {
         return false;
     }
     pending.remove(doc.path);
+    settings.remove(pendingKey(doc.path) + "/" + removalOwner);
     if (pending.isEmpty())
         removal.stop();
     if (reset)
@@ -213,6 +265,7 @@ bool Reader::record(const Document &doc, const QString &previous) {
     if (moving) {
         settings.setValue(displayKey(doc.path), settings.value(displayKey(previous)).toMap());
         settings.remove(displayKey(previous));
+        settings.remove(hiddenKey(previous));
         settings.remove("hash/" + displayKey(previous));
         QFile::remove(coverPath(root, previous));
         missing.remove(previous);
@@ -223,13 +276,17 @@ bool Reader::record(const Document &doc, const QString &previous) {
 }
 
 void Reader::relocate(const QUrl &url, const QString &previous) {
+    load(url, previous, false);
+}
+
+void Reader::load(const QUrl &url, const QString &previous, bool restoring) {
     if (busy)
         return;
     busy = true;
     error.clear();
     emit changed();
     auto watcher = new QFutureWatcher<std::shared_ptr<Document>>(this);
-    connect(watcher, &QFutureWatcherBase::finished, this, [this, watcher, url, previous] {
+    connect(watcher, &QFutureWatcherBase::finished, this, [this, watcher, url, previous, restoring] {
         auto doc = watcher->result();
         watcher->deleteLater();
         busy = false;
@@ -255,6 +312,8 @@ void Reader::relocate(const QUrl &url, const QString &previous) {
                 error = previous.isEmpty() ? "Не удалось сохранить книгу в истории."
                                            : "Не удалось восстановить книгу. Выберите тот же файл.";
             else {
+                if (!restoring)
+                    settings.remove(hiddenKey(doc->path));
                 if (!book.isEmpty())
                     emit replacingBook(previous.isEmpty() || previous == doc->path ||
                                        book.value("path") != doc->path);
@@ -310,12 +369,21 @@ void Reader::forget(const QString &path) {
     if (!check.exec() || !check.next())
         return;
     pending.insert(path, check.value(0).toLongLong());
-    removal.start(6000);
+    constexpr int undoMs = 6000;
+    const auto expiry = QString::number(QDateTime::currentMSecsSinceEpoch() + undoMs);
+    for (auto it = pending.cbegin(); it != pending.cend(); ++it)
+        settings.setValue(pendingKey(it.key()) + "/" + removalOwner,
+                          QStringList{QString::number(it.value()), expiry});
+    settings.sync();
+    removal.start(undoMs);
     emit changed();
 }
 
 void Reader::undoForget() {
     removal.stop();
+    for (auto it = pending.cbegin(); it != pending.cend(); ++it)
+        settings.remove(pendingKey(it.key()) + "/" + removalOwner);
+    settings.sync();
     pending.clear();
     emit changed();
 }
@@ -330,11 +398,15 @@ void Reader::finishRemoval() {
         q.addBindValue(it.value());
         if (q.exec() && q.numRowsAffected() == 1) {
             settings.remove(displayKey(path));
+            settings.remove(hiddenKey(path));
             settings.remove("hash/" + displayKey(path));
             QFile::remove(coverPath(root, path));
             missing.remove(path);
         }
+        settings.remove(pendingKey(path) + "/" + removalOwner);
     }
+    if (!pending.isEmpty())
+        settings.sync();
     pending.clear();
 }
 

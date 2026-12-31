@@ -2,7 +2,7 @@
 
 [README](../README.en.md) · [Русский](BUILDING.md)
 
-Use CMake 3.22+, Ninja, a C++20 compiler, Qt 6.5+ and DjVuLibre with development headers. The application uses Qt Quick, QML, Quick Controls, Quick Dialogs, Qt Network, Concurrent and Qt SQL with its SQLite driver. The tests require Qt Test.
+Use CMake 3.22+, Ninja, a C++20 compiler, Qt 6.5+ and DjVuLibre with development headers. The application uses Qt Quick, QML, Quick Controls, Quick Dialogs, Qt Network, Concurrent and Qt SQL with its SQLite driver. The tests require Qt Test. On macOS, the Dock menu also requires Qt Widgets from qtbase.
 
 Run the commands from the repository root. CMake builds the application and tests. Creating installers and the AppImage requires separate packaging steps.
 

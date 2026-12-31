@@ -1,4 +1,8 @@
 #include "reader.h"
+#ifdef Q_OS_MACOS
+#include "recentbooks.h"
+#include <QFileOpenEvent>
+#endif
 #include "windowstate.h"
 #include "updates.h"
 #include "release_reply.h"
@@ -46,6 +50,41 @@ class Ui : public QObject {
         return nullptr;
     }
 private slots:
+#ifdef Q_OS_MACOS
+    void dockMenu() {
+        QTemporaryDir dir;
+        Pages pages;
+        Reader reader(dir.path(), &pages);
+        RecentBooks recents(reader);
+        const auto &menu = recents.dockMenu();
+        QVERIFY(menu.actions().isEmpty());
+        const auto path = dir.filePath("Книга & атлас.djvu");
+        QVERIFY(QFile::copy(QFINDTESTDATA("single.djvu"), path));
+        reader.open(QUrl::fromLocalFile(path));
+        QTRY_VERIFY(!reader.busy);
+        QCOMPARE(menu.actions().size(), 2);
+        QVERIFY(!menu.actions().first()->isEnabled());
+        QCOMPARE(menu.actions().last()->text(), QString("Книга && атлас.djvu"));
+        reader.back();
+        reader.forget(path);
+        QVERIFY(menu.actions().isEmpty());
+        reader.undoForget();
+        QCOMPARE(menu.actions().size(), 2);
+
+        struct FileObserver final : QObject {
+            QUrl opened;
+            bool eventFilter(QObject *, QEvent *event) override {
+                if (event->type() != QEvent::FileOpen)
+                    return false;
+                opened = static_cast<QFileOpenEvent *>(event)->url();
+                return true;
+            }
+        } observer;
+        QCoreApplication::instance()->installEventFilter(&observer);
+        menu.actions().last()->trigger();
+        QTRY_COMPARE(observer.opened, QUrl::fromLocalFile(path));
+    }
+#endif
     void geometry() {
         const QMargins borders(5, 30, 5, 5);
         const QSize minimum(480, 500);

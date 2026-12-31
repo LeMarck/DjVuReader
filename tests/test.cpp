@@ -191,6 +191,9 @@ private slots:
         r.back();
         QCOMPARE(r.recent().size(), 2);
         QCOMPARE(r.recent().first().toMap()["url"].toUrl(), single);
+        QVERIFY(r.recentPaths(0).isEmpty());
+        QCOMPARE(r.recentPaths(1), QStringList{single.toLocalFile()});
+        QCOMPARE(r.recentPaths(5), QStringList({single.toLocalFile(), book.toLocalFile()}));
         r.open(book);
         QTRY_VERIFY(!r.busy);
         QCOMPARE(r.book["page"].toInt(), 1);
@@ -201,6 +204,55 @@ private slots:
         r.open(book);
         QTRY_VERIFY(!r.busy);
         QVERIFY(r.book["display"].toMap().isEmpty());
+    }
+    void systemRecents() {
+        QTemporaryDir dir;
+        Pages pages;
+        QStringList paths;
+        {
+            Reader r(dir.path(), &pages);
+            QVERIFY(r.recentPaths(5).isEmpty());
+            for (int i = 0; i < 6; ++i) {
+                const auto path = dir.filePath(QString("Книга & %1.djvu").arg(i));
+                QVERIFY(QFile::copy(single.toLocalFile(), path));
+                r.open(QUrl::fromLocalFile(path));
+                QTRY_VERIFY(!r.busy);
+                paths.prepend(path);
+            }
+            QCOMPARE(r.recentPaths(5), paths.mid(0, 5));
+            r.hideSystemRecent(paths.first());
+            QCOMPARE(r.recentPaths(5), paths.mid(1));
+            QCOMPARE(r.recent().size(), 6);
+        }
+        Reader r(dir.path(), &pages);
+        r.resume();
+        QTRY_VERIFY(!r.busy);
+        QCOMPARE(r.book.value("path").toString(), paths.first());
+        QCOMPARE(r.recentPaths(5), paths.mid(1));
+        r.back();
+        Pages otherPages;
+        Reader other(dir.path(), &otherPages);
+        r.forget(paths.at(1));
+        QCOMPARE(r.recentPaths(5), paths.mid(2));
+        QCOMPARE(other.recentPaths(5), paths.mid(2));
+        other.forget(paths.at(1));
+        r.undoForget();
+        QCOMPARE(r.recentPaths(5), paths.mid(2));
+        other.undoForget();
+        QCOMPARE(r.recentPaths(5), paths.mid(1));
+        QCOMPARE(other.recentPaths(5), paths.mid(1));
+        r.open(QUrl::fromLocalFile(paths.first()));
+        QTRY_VERIFY(!r.busy);
+        QCOMPARE(r.recentPaths(5), paths.mid(0, 5));
+        r.back();
+        // Simulate BeginList reporting the top book as removed during an explicit open.
+        connect(&r, &Reader::changed, &r, [&] {
+            if (r.busy)
+                r.hideSystemRecent(paths.first());
+        });
+        r.open(QUrl::fromLocalFile(paths.first()));
+        QTRY_VERIFY(!r.busy);
+        QCOMPARE(other.recentPaths(5), paths.mid(0, 5));
     }
     void shorterReplacementClampsFinalSave() {
         QTemporaryDir dir;
@@ -286,9 +338,12 @@ private slots:
             QCOMPARE(r.book.value("fraction").toDouble(), .3);
             r.back();
             const auto before = r.recent();
+            QCOMPARE(r.recentPaths(5), QStringList{moved});
             r.forget(moved);
             QVERIFY(r.recent().isEmpty());
+            QVERIFY(r.recentPaths(5).isEmpty());
             r.undoForget();
+            QCOMPARE(r.recentPaths(5), QStringList{moved});
             QCOMPARE(r.recent(), before);
         }
         Reader r(dir.path(), &pages);
@@ -385,6 +440,7 @@ private slots:
         QTRY_VERIFY(!r.busy);
         QVERIFY(r.error.isEmpty() && r.book.isEmpty());
         QVERIFY(r.recent().first().toMap().value("missing").toBool());
+        QVERIFY(r.recentPaths(5).isEmpty());
         r.resume();
         QVERIFY(!r.busy);
         QFile invalid(path);

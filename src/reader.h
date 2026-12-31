@@ -49,6 +49,8 @@ public:
     Reader(const QString &folder, Pages *pages);
     ~Reader() override;
     QVariantList recent() const;
+    QStringList recentPaths(int limit);
+    void hideSystemRecent(const QString &path);
     QVariantMap book;
     QString error;
     bool busy = false;
@@ -83,10 +85,13 @@ signals:
 
 private:
     std::weak_ptr<Document> current;
+    bool pendingRemoval(const QString &path, qint64 stamp) const;
+    void load(const QUrl &url, const QString &previous, bool restoring);
     void finishRemoval();
     bool record(const Document &doc, const QString &previous);
     QSet<QString> missing;
     QHash<QString, qint64> pending;
+    const QString removalOwner = QUuid::createUuid().toString(QUuid::WithoutBraces);
     QTimer removal;
     bool altPressed = false;
     QString root;
