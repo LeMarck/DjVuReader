@@ -35,3 +35,10 @@ Run the installer, package preparation and build selection tests separately.
 ```sh
 PYTHONPATH=packaging python3 -m unittest discover -s tests -p 'test_*.py'
 ```
+
+## Recent books in system menus
+
+1. Open six books, including a file with spaces, Cyrillic characters and an ampersand. Open the running app’s Dock menu on macOS or the taskbar Jump List on Windows. Verify the order and the limit of five books, subject to available space. On Linux, use the existing File menu.
+2. Select a book and verify that reading resumes at the saved position. On macOS, repeat after closing the window without quitting.
+3. Remove a book from the library and undo the removal. Check that the entry disappears and returns. Move the file and restore its path in the library. Verify the new location. An empty history should hide the section.
+4. On Windows, remove an entry only from the Jump List. Verify that the book remains in the library and restart the app. Open it manually to restore the entry. Check that the library works when Windows history is disabled.

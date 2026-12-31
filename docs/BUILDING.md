@@ -2,7 +2,7 @@
 
 [README](../README.md) · [English](BUILDING.en.md)
 
-Нужны CMake 3.22+, Ninja, компилятор C++20, Qt 6.5+ и DjVuLibre с заголовками. Приложение использует Qt Quick, QML, Quick Controls, Quick Dialogs, Qt Network, Concurrent и Qt SQL с драйвером SQLite. Для тестов нужен Qt Test.
+Нужны CMake 3.22+, Ninja, компилятор C++20, Qt 6.5+ и DjVuLibre с заголовками. Приложение использует Qt Quick, QML, Quick Controls, Quick Dialogs, Qt Network, Concurrent и Qt SQL с драйвером SQLite. Для тестов нужен Qt Test. На macOS для системного меню Dock нужен Qt Widgets из qtbase.
 
 Выполняйте команды из корня проекта. CMake собирает программу и тесты. Создание установщиков и AppImage требует отдельной упаковки.
 

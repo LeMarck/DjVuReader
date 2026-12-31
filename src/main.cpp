@@ -1,4 +1,5 @@
 #include "reader.h"
+#include "recentbooks.h"
 #include "windowstate.h"
 #include "updates.h"
 #include "updatefiles.h"
@@ -19,16 +20,20 @@
 #include <QQmlApplicationEngine>
 #include <QQuickStyle>
 #ifdef Q_OS_MACOS
+#include <QApplication>
 void installApplicationMenu(QQuickWindow *window);
+using ApplicationBase = QApplication;
+#else
+using ApplicationBase = QGuiApplication;
 #endif
-class ReaderApplication : public QGuiApplication {
+class ReaderApplication : public ApplicationBase {
 public:
-    using QGuiApplication::QGuiApplication;
+    using ApplicationBase::ApplicationBase;
     QUrl pending;
     QTimer files;
     bool event(QEvent *event) override {
         if (event->type() != QEvent::FileOpen)
-            return QGuiApplication::event(event);
+            return ApplicationBase::event(event);
         auto url = static_cast<QFileOpenEvent *>(event)->url();
         if (!url.isLocalFile())
             return false;
@@ -82,6 +87,9 @@ int main(int argc, char **argv) {
     app.setQuitOnLastWindowClosed(false);
 #endif
     new WindowState(window, folder);
+#if defined(Q_OS_MACOS) || defined(Q_OS_WIN)
+    RecentBooks recents(reader);
+#endif
     QObject::connect(&app.files, &QTimer::timeout, window, [&] {
         if (reader.busy || !window->property("applicationMenuEnabled").toBool() || updates.transferring())
             return;
