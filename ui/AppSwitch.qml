@@ -4,12 +4,23 @@ import QtQuick.Layouts
 
 Switch {
     id: toggle
-    font.pixelSize: 13
+    implicitWidth: Math.max(implicitIndicatorWidth, implicitContentWidth) + leftPadding + rightPadding
+    leftPadding: 0
+    rightPadding: 0
+    font.pixelSize: 14
+    contentItem: Text {
+        text: toggle.text
+        font: toggle.font
+        color: win.kit.ink
+        rightPadding: text ? toggle.indicator.width + 10 : 0
+        verticalAlignment: Text.AlignVCenter
+        wrapMode: Text.WordWrap
+    }
     indicator: Rectangle {
         implicitWidth: 36
         implicitHeight: 21
         radius: 11
-        x: toggle.leftPadding
+        x: toggle.width - width - toggle.rightPadding
         y: (toggle.height - height) / 2
         color: toggle.checked ? win.kit.accent : win.kit.line
         Rectangle {

@@ -8,11 +8,13 @@ Item {
     property var book
     property bool ready: false
     property real zoom: 1
-    // Whole-page fitting may require less than the manual 50% minimum.
-    property real fitRatio: 0
-    property bool widthFit: false
+    // A one-time fit can fall outside the manual 50–400% range.
+    property real fittedZoom: 0
+    property string fitKind: ""
     property int mode: 0
-    readonly property int tone: win.night ? 1 : 0
+    property int pageTheme: 0
+    property bool separateCover: true
+    readonly property int tone: pageTheme === 0 ? Number(win.night) : pageTheme - 1
     property int turns: 0
     property bool trim: false
     property int brightness: 0
@@ -33,8 +35,9 @@ Item {
     readonly property bool popupOpen: panel.visible || toc.visible || info.visible || speedMenu.visible || themeButton.menuVisible || win.blocked
     property var previousZoom: null
     readonly property int count: book ? book.total : 0
-    readonly property int columns: mode === 2 ? 2 : 1
-    readonly property int first: selected - selected % columns
+    readonly property int spreadOffset: mode === 2 && separateCover ? 1 : 0
+    readonly property int first: mode === 2 && selected >= spreadOffset ? selected - (selected - spreadOffset) % 2 : selected
+    readonly property int columns: mode === 2 && first >= spreadOffset && first + 1 < count ? 2 : 1
     readonly property int page: mode ? selected : locate(scroll.contentY)
     readonly property var offsets: {
         let a = [0];
@@ -46,19 +49,14 @@ Item {
         let r = book.ratios[i];
         return turns % 2 ? 1 / r : r;
     }
-    readonly property real available: Math.max(1, scroll.width - (width < 600 ? 12 : 48))
-    readonly property real sheetWidth: widthFit ? fittedWidth : fitRatio > 0 ? Math.max(1, Math.min(available, (scroll.height - 12) / fitRatio)) : baseWidth * zoom
-    readonly property real baseWidth: {
-        let w = available;
-        if (!mode || !count)
-            return Math.min(1050, w);
-        let r = ratio(first);
-        if (columns === 2 && first + 1 < count)
-            r = Math.max(r, ratio(first + 1));
-        return Math.max(1, Math.min((w - 12 * (columns - 1)) / columns, (scroll.height - 12) / r));
-    }
-    readonly property real rowWidth: sheetWidth * (mode ? Math.min(columns, count - first) : 1) + (mode === 2 && first + 1 < count ? 12 : 0)
-    readonly property real rowHeight: mode && count ? sheetWidth * Math.max(ratio(first), columns === 2 && first + 1 < count ? ratio(first + 1) : 0) : 0
+    readonly property real available: Math.max(1, scroll.width - Math.max(12, Math.min(48, scroll.width - 552)))
+    // Reference the original 960 x 740 window, excluding margins and both bars.
+    readonly property real rowRatio: mode && count ? Math.max(ratio(first), columns === 2 ? ratio(first + 1) : 0) : 0
+    readonly property real referenceWidth: rowRatio ? Math.min(columns === 2 ? 450 : 912, 622 / rowRatio) : 912
+    readonly property real baseWidth: Math.min(referenceWidth, fittedWidth)
+    readonly property real sheetWidth: baseWidth * effectiveZoom
+    readonly property real rowWidth: sheetWidth * columns + (columns === 2 ? 12 : 0)
+    readonly property real rowHeight: sheetWidth * rowRatio
     function imageUrl(index) {
         const options = [tone, brightness, contrast, documentLayer, gamma, temperature];
         return "image://pages/" + [book.serial, index, turns, Number(trim)].concat(options).join("/");
@@ -91,7 +89,11 @@ Item {
         previousZoom = null;
         scroll.cancelFlick();
         motion.elapsed = 0;
+        const oldColumns = columns, oldRatio = rowRatio;
         selected = i;
+        if (ready && mode && (oldColumns !== columns || oldRatio !== rowRatio))
+            refitLayout();
+        userActivity();
         let limit = Math.max(0, scroll.contentHeight - scroll.height);
         scroll.contentY = mode ? f * limit : Math.min(limit, pageTop(i) + f * (pageTop(i + 1) - pageTop(i)));
         scroll.contentX = Math.max(0, scroll.contentWidth - scroll.width) * x;
@@ -100,13 +102,25 @@ Item {
             saveLater.restart();
     }
     function step(direction) {
-        jump((mode ? first : page) + direction * columns);
+        if (mode !== 2)
+            jump(page + direction);
+        else if (direction > 0)
+            jump(first + columns);
+        else if (first > 0)
+            jump(Math.max(0, first - 2));
+    }
+    function changeCover(enabled) {
+        const i = page, f = fraction();
+        separateCover = enabled;
+        refitLayout();
+        // A re-pairing can move the selected page to the other side at high zoom.
+        jump(i, f, columns === 1 ? .5 : i === first ? 0 : 1);
     }
     function configure(layout, rotation, z) {
         let i = page, f = layout === mode ? fraction() : 0;
         let x = scroll.contentWidth > scroll.width ? horizontal() : .5;
-        fitRatio = 0;
-        widthFit = false;
+        fitKind = "";
+        fittedZoom = 0;
         mode = layout;
         turns = (rotation + 4) % 4;
         zoom = Math.max(.5, Math.min(4, z));
@@ -115,30 +129,42 @@ Item {
     function bounded(value, max) {
         return Math.max(0, Math.min(value, max));
     }
+    function setScale(z, kind) {
+        fitKind = kind;
+        fittedZoom = kind ? z : 0;
+        zoom = Math.max(.5, Math.min(4, z));
+    }
     // Preserve the point under the cursor. Page gaps stay 12 px at any zoom.
-    function scaleAt(z, x, y, byWidth = false) {
+    function scaleAt(z, x, y, kind = "") {
+        userActivity();
         scroll.cancelFlick();
         previousZoom = null;
         const i = mode ? first : locate(scroll.contentY + y);
         const oldTop = mode ? (scroll.contentHeight - rowHeight) / 2 : pageTop(i);
         const dy = (scroll.contentY + y - oldTop) / sheetWidth;
         const dx = (scroll.contentX + x - scroll.contentWidth / 2) / sheetWidth;
-        fitRatio = 0;
-        widthFit = byWidth;
-        zoom = Math.max(.5, Math.min(4, z));
+        setScale(z, kind);
         const top = mode ? (scroll.contentHeight - rowHeight) / 2 : pageTop(i);
         scroll.contentY = bounded(top + dy * sheetWidth - y, scroll.contentHeight - scroll.height);
         scroll.contentX = bounded(scroll.contentWidth / 2 + dx * sheetWidth - x, scroll.contentWidth - scroll.width);
         saveLater.restart();
     }
-    readonly property real effectiveZoom: fitRatio || widthFit ? sheetWidth / baseWidth : zoom
+    readonly property real effectiveZoom: fittedZoom || zoom
     function relativeZoom(z, x, y) {
         if ((effectiveZoom <= .5 && z <= effectiveZoom) || (effectiveZoom >= 4 && z >= effectiveZoom))
             return;
         scaleAt(z, x, y);
     }
-    function adjust(multiplier) {
-        relativeZoom(effectiveZoom * multiplier, scroll.width / 2, mode ? scroll.height / 2 : 0);
+    readonly property var zoomSteps: [50, 60, 70, 80, 90, 100, 110, 125, 150, 175, 200, 250, 300, 350, 400]
+    function adjust(direction) {
+        const current = Math.round(effectiveZoom * 100);
+        for (let i = direction > 0 ? 0 : zoomSteps.length - 1; i >= 0 && i < zoomSteps.length; i += direction) {
+            if ((zoomSteps[i] - current) * direction > 0) {
+                magnify(zoomSteps[i] / 100);
+                return;
+            }
+        }
+        magnify(direction > 0 ? 4 : .5);
     }
     function magnify(z) {
         scaleAt(z, scroll.width / 2, mode ? scroll.height / 2 : 0);
@@ -147,14 +173,20 @@ Item {
         const sheets = Math.max(1, Math.min(columns, count - first));
         return Math.max(1, (available - 12 * (sheets - 1)) / sheets);
     }
+    function wholePageZoom(r) {
+        return Math.min(fittedWidth, Math.max(1, scroll.height - 12) / r) / baseWidth;
+    }
+    // Refit on a change of page geometry, never on resize or manual zoom.
+    function refitLayout() {
+        if (fitKind)
+            setScale(fitKind === "width" ? fittedWidth / baseWidth : wholePageZoom(rowRatio), fitKind);
+    }
     function fitWidth(x = scroll.width / 2, y = mode ? scroll.height / 2 : 0) {
-        scaleAt(fittedWidth / baseWidth, x, y, true);
+        scaleAt(fittedWidth / baseWidth, x, y, "width");
     }
     function fitPage() {
         const i = page;
-        magnify(1);
-        if (!mode)
-            fitRatio = ratio(i);
+        scaleAt(wholePageZoom(rowRatio || ratio(i)), scroll.width / 2, 0, "page");
         jump(i);
     }
     function smartAt(x, y) {
@@ -162,14 +194,14 @@ Item {
             return;
         if (previousZoom) {
             const saved = previousZoom;
-            widthFit = saved.widthFit;
-            fitRatio = saved.fitRatio;
+            fitKind = saved.fitKind;
+            fittedZoom = saved.fittedZoom;
             zoom = saved.zoom;
             jump(saved.page, saved.fraction, saved.horizontal);
         } else {
             const saved = {
-                widthFit: widthFit,
-                fitRatio: fitRatio,
+                fitKind: fitKind,
+                fittedZoom: fittedZoom,
                 zoom: zoom,
                 page: page,
                 fraction: fraction(),
@@ -199,7 +231,7 @@ Item {
     function setPanelsHidden(hidden) {
         hidePreview.stop();
         previewEdge = 0;
-        // In paged layouts the viewport height also sets the page scale.
+        // Preserve the relative scroll position when the viewport height changes.
         const preserve = ready && mode && panelsHidden !== hidden;
         const y = preserve ? fraction() : 0;
         const x = preserve ? horizontal() : 0;
@@ -293,6 +325,8 @@ Item {
         win.reader.save(page, fraction(), zoom, horizontal());
         win.reader.saveDisplay({
             mode,
+            separateCover,
+            pageTheme,
             turns,
             trim,
             brightness,
@@ -301,14 +335,17 @@ Item {
             gamma,
             temperature,
             speed,
-            fitRatio,
-            widthFit
+            fitKind,
+            fittedZoom
         });
     }
     Component.onCompleted: {
         book = win.reader.book;
         let d = book.display;
         mode = d.mode || 0;
+        // Keep existing two-page sessions paired as they were before 1.1.12.
+        separateCover = d.separateCover === undefined ? mode !== 2 : d.separateCover;
+        pageTheme = d.pageTheme === 1 || d.pageTheme === 2 ? d.pageTheme : 0;
         turns = d.turns || 0;
         trim = !!d.trim;
         brightness = d.brightness || 0;
@@ -317,21 +354,51 @@ Item {
         gamma = Math.max(50, Math.min(150, d.gamma || 100));
         temperature = Math.max(-100, Math.min(100, d.temperature || 0));
         speed = d.speed || 40;
-        widthFit = !!d.widthFit;
-        fitRatio = d.fitRatio || 0;
+        fitKind = d.fitKind || "";
+        fittedZoom = d.fittedZoom > 0 ? d.fittedZoom : 0;
         zoom = book.zoom;
         Qt.callLater(restore);
     }
     function restore() {
+        // Legacy fits used a different base width. Convert once after the
+        // saved page and viewport are known, before applying scroll offsets.
+        selected = book.page;
+        const legacy = book.display;
+        if (!fittedZoom && legacy.widthFit)
+            setScale(fittedWidth / baseWidth, "width");
+        else if (!fittedZoom && !mode && legacy.fitRatio > 0)
+            setScale(wholePageZoom(legacy.fitRatio), "page");
         jump(book.page, book.fraction, book.horizontal);
         ready = true;
     }
-    onFullChanged: setPanelsHidden(full)
+    onFullChanged: setPanelsHidden(false)
+    readonly property bool canHidePanels: ready && full && win.active && !panelsHidden && !popupOpen && !win.menuActive && !headerHover.hovered && !footerHover.hovered && !keyboardInBars() && !scroll.moving
+    onCanHidePanelsChanged: {
+        if (canHidePanels)
+            idlePanels.restart();
+        else
+            idlePanels.stop();
+    }
+    function userActivity() {
+        if (canHidePanels)
+            idlePanels.restart();
+    }
+    Timer {
+        id: idlePanels
+        objectName: "idlePanels"
+        interval: 5000
+        onTriggered: if (view.canHidePanels)
+            view.setPanelsHidden(true)
+    }
+    HoverHandler {
+        enabled: view.canHidePanels
+        onPointChanged: view.userActivity()
+    }
     Timer {
         id: hidePreview
         interval: 1500
         onTriggered: {
-            if (view.popupOpen || headerHover.hovered || footerHover.hovered || view.keyboardInBars())
+            if (view.popupOpen || win.menuActive || headerHover.hovered || footerHover.hovered || view.keyboardInBars())
                 restart();
             else
                 view.previewEdge = 0;
@@ -545,9 +612,9 @@ Item {
                 onClicked: win.commands.zoomOut.trigger()
             }
             ReadingButton {
-                text: view.fitRatio ? qsTranslate("Reader", "Лист") : Math.round(view.effectiveZoom * 100) + "%"
+                text: Math.round(view.effectiveZoom * 100) + "%"
                 hint: view.mode ? qsTranslate("Reader", "Вписать страницу") : qsTranslate("Reader", "По ширине")
-                onClicked: view.mode ? view.magnify(1) : view.fitWidth()
+                onClicked: view.mode ? view.fitPage() : view.fitWidth()
             }
             ReadingButton {
                 objectName: "zoomInButton"
@@ -598,6 +665,7 @@ Item {
         ScrollBar.vertical: ScrollBar {}
         ScrollBar.horizontal: ScrollBar {}
         Keys.onPressed: event => {
+            view.userActivity();
             let step = height * .9;
             let key = event.key;
             if (key === Qt.Key_Left || key === Qt.Key_Right || (view.mode && [Qt.Key_PageUp, Qt.Key_PageDown, Qt.Key_Space].includes(key))) {
@@ -676,7 +744,7 @@ Item {
                 height: view.ratio(index) * width
                 active: view.mode ? index >= view.first && index < view.first + view.columns : y + height >= scroll.contentY - 400 && y < scroll.contentY + scroll.height + 400
                 sourceComponent: Rectangle {
-                    color: view.tone === 1 ? "#202225" : "white"
+                    color: view.tone === 1 ? "#1b2226" : "white"
                     Image {
                         id: scan
                         anchors.fill: parent

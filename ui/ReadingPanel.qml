@@ -30,6 +30,50 @@ SidePanel {
         font.weight: Font.Medium
         Layout.topMargin: 6
     }
+    component DisplayChoice: ComboBox {
+        id: choice
+        required property var labels
+        leftPadding: 0
+        rightPadding: 0
+        Layout.preferredWidth: 178
+        Layout.preferredHeight: 38
+        // Translating the labels must not reset the ComboBox selection.
+        model: labels.length
+        displayText: labels[currentIndex] || ""
+        delegate: ItemDelegate {
+            required property int index
+            width: choice.width
+            text: choice.labels[index]
+            highlighted: choice.highlightedIndex === index
+        }
+        contentItem: Text {
+            leftPadding: 8
+            rightPadding: 30
+            minimumPixelSize: 12
+            fontSizeMode: Text.HorizontalFit
+            elide: Text.ElideRight
+            text: choice.displayText
+            color: win.kit.ink
+            verticalAlignment: Text.AlignVCenter
+            font.pixelSize: 14
+        }
+        indicator: Glyph {
+            name: "next"
+            rotation: 90
+            x: choice.width - width - 10
+            y: (choice.height - height) / 2
+        }
+        background: Rectangle {
+            color: win.kit.soft
+            radius: 9
+            border.color: choice.visualFocus ? win.kit.accent : win.kit.line
+        }
+        palette.window: win.kit.paper
+        palette.base: win.kit.paper
+        palette.highlight: win.kit.tint
+        palette.highlightedText: win.kit.accent
+        palette.buttonText: win.kit.ink
+    }
     component Adjustment: ColumnLayout {
         id: adjustment
         required property string label
@@ -185,12 +229,27 @@ SidePanel {
                     current: viewer.mode
                     onChosen: i => viewer.configure(i, viewer.turns, 1)
                 }
+                AppSwitch {
+                    objectName: "coverToggle"
+                    visible: viewer.mode === 2
+                    text: qsTranslate("Reader", "Обложка отдельно")
+                    checked: viewer.separateCover
+                    onToggled: viewer.changeCover(checked)
+                }
+                AppSwitch {
+                    objectName: "trimToggle"
+                    text: qsTranslate("Reader", "Убрать поля")
+                    checked: viewer.trim
+                    onToggled: viewer.trim = checked
+                }
                 RowLayout {
-                    AppSwitch {
-                        objectName: "trimToggle"
-                        text: qsTranslate("Reader", "Убрать поля")
-                        checked: viewer.trim
-                        onToggled: viewer.trim = checked
+                    Layout.fillWidth: true
+                    Text {
+                        objectName: "rotationLabel"
+                        Layout.fillWidth: true
+                        text: qsTranslate("Reader", "Поворот")
+                        color: win.kit.ink
+                        font.pixelSize: 14
                     }
                     ActionButton {
                         glyph: "left"
@@ -211,50 +270,34 @@ SidePanel {
                 SectionTitle {
                     text: qsTranslate("Reader", "Изображение")
                 }
-                Caption {
-                    text: qsTranslate("Reader", "Слой DjVu")
-                }
-                ComboBox {
-                    id: layers
-                    objectName: "documentLayer"
-                    Accessible.name: qsTranslate("Reader", "Слой DjVu")
+                RowLayout {
                     Layout.fillWidth: true
-                    Layout.preferredHeight: 38
-                    // Translating the labels must not reset the ComboBox selection.
-                    model: 4
-                    displayText: labels[currentIndex] || ""
-                    delegate: ItemDelegate {
-                        required property int index
-                        width: layers.width
-                        text: layers.labels[index]
-                        highlighted: layers.highlightedIndex === index
+                    Caption {
+                        Layout.fillWidth: true
+                        text: qsTranslate("Reader", "Тема страниц")
                     }
-                    readonly property var labels: [qsTranslate("Reader", "Оригинал"), qsTranslate("Reader", "Чёрно-белый"), qsTranslate("Reader", "Передний план"), qsTranslate("Reader", "Фон")]
-                    currentIndex: panel.viewer.documentLayer
-                    onActivated: index => panel.viewer.documentLayer = index
-                    contentItem: Text {
-                        leftPadding: 8
-                        text: layers.displayText
-                        color: win.kit.ink
-                        verticalAlignment: Text.AlignVCenter
-                        font.pixelSize: 14
+                    DisplayChoice {
+                        objectName: "pageTheme"
+                        Accessible.name: qsTranslate("Reader", "Тема страниц")
+                        labels: [qsTranslate("Reader", "Как в приложении"), qsTranslate("Reader", "Светлая"), qsTranslate("Reader", "Тёмная")]
+                        currentIndex: panel.viewer.pageTheme
+                        onActivated: index => panel.viewer.pageTheme = index
                     }
-                    indicator: Glyph {
-                        name: "next"
-                        rotation: 90
-                        x: layers.width - width - 10
-                        y: (layers.height - height) / 2
+                }
+                RowLayout {
+                    Layout.fillWidth: true
+                    Caption {
+                        Layout.fillWidth: true
+                        text: qsTranslate("Reader", "Слой DjVu")
                     }
-                    background: Rectangle {
-                        color: win.kit.soft
-                        radius: 9
-                        border.color: layers.visualFocus ? win.kit.accent : win.kit.line
+                    DisplayChoice {
+                        id: layers
+                        objectName: "documentLayer"
+                        Accessible.name: qsTranslate("Reader", "Слой DjVu")
+                        labels: [qsTranslate("Reader", "Оригинал"), qsTranslate("Reader", "Чёрно-белый"), qsTranslate("Reader", "Передний план"), qsTranslate("Reader", "Фон")]
+                        currentIndex: panel.viewer.documentLayer
+                        onActivated: index => panel.viewer.documentLayer = index
                     }
-                    palette.window: win.kit.paper
-                    palette.base: win.kit.paper
-                    palette.highlight: win.kit.tint
-                    palette.highlightedText: win.kit.accent
-                    palette.buttonText: win.kit.ink
                 }
                 Text {
                     objectName: "layerHint"
@@ -308,6 +351,8 @@ SidePanel {
                     onClicked: {
                         viewer.configure(0, 0, 1);
                         viewer.trim = false;
+                        viewer.separateCover = true;
+                        viewer.pageTheme = 0;
                         viewer.brightness = viewer.contrast = 0;
                         viewer.documentLayer = viewer.temperature = 0;
                         viewer.gamma = 100;

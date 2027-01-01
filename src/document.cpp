@@ -1,4 +1,5 @@
 #include "reader.h"
+#include <algorithm>
 #include <cstdlib>
 #include <libdjvu/ddjvuapi.h>
 #include <libdjvu/miniexp.h>
@@ -238,8 +239,18 @@ static void tone(QImage &image, int mode, int brightness, int contrast, int gamm
     for (int y = 0; y < image.height(); ++y) {
         auto p = image.scanLine(y);
         for (int x = 0; x < image.width(); ++x, p += 3) {
+            if (mode == 1) {
+                // Invert neutral paper and ink. Blend smoothly into the original
+                // colours of illustrations as the RGB channel spread increases.
+                const int chroma = std::max({p[0], p[1], p[2]}) - std::min({p[0], p[1], p[2]});
+                const int keep = qBound(0, chroma - 16, 48);
+                const int ink = 205 * (255 - qGray(p[0], p[1], p[2])) / 255;
+                constexpr int paper[] = {27, 34, 38};
+                for (int c = 0; c < 3; ++c)
+                    p[c] = ((paper[c] + ink) * (48 - keep) + p[c] * keep + 24) / 48;
+            }
             for (int c = 0; c < 3; ++c)
-                p[c] = levels[c][mode == 1 ? 255 - p[c] : p[c]];
+                p[c] = levels[c][p[c]];
         }
     }
 }
