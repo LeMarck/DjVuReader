@@ -1,4 +1,6 @@
 #include "updates.h"
+#include <QCryptographicHash>
+#include <QMap>
 #include "installer.h"
 #include <QCoreApplication>
 #include <QDesktopServices>
@@ -86,6 +88,29 @@ Release Release::parse(const QByteArray &data, const QString &installed, Package
     }
     result.notes = result.notes.trimmed();
     result.englishNotes = result.englishNotes.trimmed();
+    // Reproduce packaging/release.py exactly. Include the selected asset in the
+    // same sorted, unambiguous set that the trusted workflow verified.
+    QMap<QString, QByteArray> manifest;
+    static const QRegularExpression safeName(R"(^[A-Za-z0-9._-]{1,160}\z)");
+    static const QRegularExpression digestPattern(R"(^sha256:[0-9a-f]{64}\z)");
+    for (const auto &item : json["assets"].toArray()) {
+        const auto asset = item.toObject();
+        const auto filename = asset["name"].toString();
+        if (filename == "SHA256SUMS.txt")
+            continue;
+        const auto checksum = asset["digest"].toString();
+        if (!safeName.match(filename).hasMatch() || manifest.contains(filename) ||
+            !digestPattern.match(checksum).hasMatch()) {
+            manifest.clear();
+            break;
+        }
+        manifest.insert(filename, checksum.mid(7).toLatin1());
+    }
+    QCryptographicHash sum(QCryptographicHash::Sha256);
+    for (auto it = manifest.cbegin(); it != manifest.cend(); ++it)
+        sum.addData(it.value() + "  " + it.key().toLatin1() + "\n");
+    if (!manifest.isEmpty())
+        result.manifestDigest = sum.result();
     const QString name = assetName(package, version);
     const QString url = releases + "download/" + tag + "/" + name;
     for (const auto &item : json["assets"].toArray()) {
@@ -94,8 +119,7 @@ Release Release::parse(const QByteArray &data, const QString &installed, Package
             asset["browser_download_url"].toString() == url) {
             result.download = QUrl(url);
             const auto digest = asset["digest"].toString();
-            static const QRegularExpression sha256(R"(^sha256:[0-9a-f]{64}\z)");
-            if (sha256.match(digest).hasMatch())
+            if (digestPattern.match(digest).hasMatch())
                 result.digest = QByteArray::fromHex(digest.mid(7).toLatin1());
             result.size = asset["size"].toInteger();
             break;
@@ -116,9 +140,84 @@ void Updates::startup() {
     check();
 }
 
+// Use only the tagged release's changelog. Missing or malformed history must
+// never delay an offer or replace its release notes with partial metadata.
+static QString changesSince(const QByteArray &data, const QString &installed, const QString &latest) {
+    const auto current = QVersionNumber::fromString(installed);
+    const auto target = QVersionNumber::fromString(latest);
+    static const QRegularExpression heading(
+        R"(^## ((?:0|[1-9]\d{0,8})\.(?:0|[1-9]\d{0,8})\.(?:0|[1-9]\d{0,8})) — .+\z)");
+    const auto text = QString::fromUtf8(data);
+    if (text.contains(QChar::ReplacementCharacter) || text.contains(QChar::Null))
+        return {};
+    QVersionNumber previous;
+    QStringList lines;
+    int count = 0;
+    bool hasNotes = false;
+    for (const auto &raw : text.split('\n')) {
+        const auto line = raw.trimmed();
+        if (line.startsWith("## ")) {
+            const auto match = heading.match(line);
+            if (!match.hasMatch())
+                return {};
+            const auto version = QVersionNumber::fromString(match.captured(1));
+            if (count == 0 ? version != target : (!hasNotes || version >= previous))
+                return {};
+            // The installed release is the boundary proving we received
+            // the entire range, even if a truncated response ends on a bullet.
+            if (version <= current)
+                return version == current && count > 1 ? lines.join('\n') : QString();
+            previous = version;
+            ++count;
+            hasNotes = false;
+            lines.append(line);
+        } else if (count > 0 && !line.isEmpty()) {
+            if (!line.startsWith("- ") && !line.startsWith("* "))
+                return {};
+            hasNotes = true;
+            lines.append(line);
+        }
+        if (lines.size() > 200)
+            return {};
+    }
+    return {};
+}
+
+void Updates::fetchHistory(bool english) {
+    const auto file = english ? QStringLiteral("CHANGELOG.en.md") : QStringLiteral("CHANGELOG.md");
+    QNetworkRequest request(
+        QUrl("https://raw.githubusercontent.com/LeMarck/DjVuReader/v" + version() + "/" + file));
+    request.setRawHeader("User-Agent", "DjVuReader");
+    request.setAttribute(QNetworkRequest::RedirectPolicyAttribute, QNetworkRequest::ManualRedirectPolicy);
+    auto reply = manager->get(request);
+    constexpr qint64 limit = 512LL * 1024;
+    reply->setReadBufferSize(limit + 1);
+    connect(reply, &QNetworkReply::readyRead, reply, [reply] {
+        if (reply->bytesAvailable() > limit)
+            reply->abort();
+    });
+    QTimer::singleShot(10000, reply, [reply] {
+        if (reply->isRunning())
+            reply->abort();
+    });
+    connect(reply, &QNetworkReply::finished, this, [this, reply, english, id = generation] {
+        reply->deleteLater();
+        if (id != generation || reply->error() != QNetworkReply::NoError ||
+            reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt() != 200 ||
+            reply->bytesAvailable() > limit)
+            return;
+        const auto notes = changesSince(reply->readAll(), QCoreApplication::applicationVersion(), version());
+        if (!notes.isEmpty()) {
+            (english ? release.englishNotes : release.notes) = notes;
+            emit changed();
+        }
+    });
+}
+
 void Updates::check() {
     if (checking || transferring())
         return;
+    ++generation;
     checking = true;
     release.error.clear();
     emit changed();
@@ -154,10 +253,19 @@ void Updates::check() {
         else
             next =
                 Release::parse(reply->readAll(), QCoreApplication::applicationVersion(), Release::package());
-        if (next.error.isEmpty())
+        if (next.error.isEmpty()) {
             release = next;
-        else
+            issue = direct() && !release.verifiable() ? Failure::Verification : Failure::None;
+            const auto current = QVersionNumber::fromString(QCoreApplication::applicationVersion());
+            const QVersionNumber successor(current.majorVersion(), current.minorVersion(),
+                                           current.microVersion() + 1);
+            if (!current.isNull() && QVersionNumber::fromString(version()) > successor) {
+                fetchHistory(false);
+                fetchHistory(true);
+            }
+        } else {
             release.error = next.error;
+        }
         checking = false;
         emit changed();
         if (release.error.isEmpty() && !release.version.isEmpty())
@@ -165,8 +273,13 @@ void Updates::check() {
     });
 }
 
+QString Updates::failure() const {
+    return QString::fromLatin1(QMetaEnum::fromType<Failure>().valueToKey(static_cast<int>(issue)));
+}
+
 bool Updates::canInstall() const {
-    return release.verifiable() && !Installer::target(release.packageType).isEmpty();
+    return issue == Failure::None && release.verifiable() &&
+           !Installer::target(release.packageType).isEmpty();
 }
 
 bool Updates::installing() const {
@@ -198,9 +311,22 @@ void Updates::install(bool dark, bool english) {
     connect(installer, &Installer::changed, this, &Updates::changed);
     connect(installer, &Installer::finished, this, [this](const QString &error) {
         const bool cancelled = installer->wasCancelled();
+        if (!cancelled && !error.isEmpty()) {
+            if (installer->phase == Installer::Verifying)
+                issue = Failure::Verification;
+            else if (installer->phase == Installer::Installing)
+                issue = Failure::Installation;
+            else if (installer->phase != Installer::Downloading) {
+                issue = Failure::Restart;
+                restored = installer->phase == Installer::Restarting;
+            }
+        }
         installer->deleteLater();
         installer = nullptr;
-        release.error = cancelled ? QCoreApplication::translate("Reader", "Загрузка отменена.") : error;
+        // The popup translates typed failures dynamically and reserves error
+        // for transient feedback (network, cancellation or opening the browser).
+        if (issue == Failure::None)
+            release.error = cancelled ? QCoreApplication::translate("Reader", "Загрузка отменена.") : error;
         emit changed();
     });
     emit changed();
@@ -213,7 +339,8 @@ void Updates::cancel() {
 }
 
 bool Updates::download() {
-    if (checking || transferring() || version().isEmpty())
+    if (checking || transferring() || version().isEmpty() || issue == Failure::Verification ||
+        issue == Failure::Restart || canInstall())
         return false;
     const auto url = direct() ? release.download : QUrl(releases + "tag/v" + version());
     if (QDesktopServices::openUrl(url)) {

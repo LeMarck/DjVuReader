@@ -20,6 +20,7 @@ class UpdatePreview : public Updates {
     Q_OBJECT
     Q_PROPERTY(QString phase MEMBER current NOTIFY previewChanged)
     Q_PROPERTY(QString error MEMBER message NOTIFY previewChanged)
+    Q_PROPERTY(QString failure MEMBER problem NOTIFY previewChanged)
     Q_PROPERTY(bool transferring READ active NOTIFY previewChanged)
     Q_PROPERTY(bool installing READ locked NOTIFY previewChanged)
     Q_PROPERTY(int progress MEMBER received NOTIFY previewChanged)
@@ -30,6 +31,7 @@ public:
     using Updates::Updates;
     QString current;
     QString message;
+    QString problem;
     int received = 0;
     bool active() const { return !current.isEmpty(); }
     bool locked() const { return active() && current != "Downloading"; }
@@ -502,6 +504,17 @@ private slots:
         reader.setLanguage(1);
         QTRY_COMPARE(note(), QStringLiteral("- Изменения"));
         QCOMPARE(network.requests, 1);
+        const auto boundary = "\n## " + QCoreApplication::applicationVersion().toUtf8() + " — Installed";
+        network.russianHistory = "## 9.0.0 — Новое\n- Новости\n## 8.0.0 — Старое\n- Исправления" + boundary;
+        network.englishHistory = "## 9.0.0 — New\n- News\n## 8.0.0 — Old\n- Fixes" + boundary;
+        updates.check();
+        QTRY_COMPARE(note(), QStringLiteral("## 9.0.0 — Новое"));
+        reader.setLanguage(2);
+        QTRY_COMPARE(note(), QStringLiteral("## 9.0.0 — New"));
+        reader.setLanguage(1);
+        QTRY_COMPARE(note(), QStringLiteral("## 9.0.0 — Новое"));
+        QCOMPARE(network.requests, 2);
+        QCOMPARE(network.historyRequests.size(), 4);
     }
     void flow() {
         QCoreApplication::setApplicationVersion(READER_VERSION);
@@ -1186,6 +1199,22 @@ private slots:
         auto scroll = visualChild(window->contentItem(), "notesScrollBar");
         auto status = visualChild(window->contentItem(), "updateStatus");
         QVERIFY(bar && cancel && scroll && status);
+        auto action = visualChild(window->contentItem(), "updateAction");
+        auto dismiss = visualChild(window->contentItem(), "updateDismiss");
+        auto notes = visualChild(window->contentItem(), "releaseNotes");
+        QVERIFY(action && dismiss && notes);
+        QTRY_COMPARE(action->property("text").toString(), "Скачать и установить");
+        for (auto problem : {"Installation", "Verification", "Restart"}) {
+            preview.problem = problem;
+            emit preview.previewChanged();
+            QTRY_VERIFY(!notes->isVisible());
+            QCOMPARE(dismiss->property("text").toString(), "Закрыть");
+            QCOMPARE(action->property("text").toString(),
+                     preview.problem == "Installation" ? "Скачать в браузере" : "Проверить ещё раз");
+        }
+        preview.problem.clear();
+        emit preview.previewChanged();
+        QTRY_VERIFY(notes->isVisible());
 #ifdef Q_OS_WIN
         QVERIFY(bar->property("externalInstaller").toBool());
 #else

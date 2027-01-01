@@ -3,6 +3,7 @@
 #include "updatefiles.h"
 #include <QCryptographicHash>
 #include <QFile>
+#include <QFutureWatcher>
 #include <QLockFile>
 #include <memory>
 #include <QPointer>
@@ -11,12 +12,14 @@
 
 #include <QLocalServer>
 #include <QTimer>
+#include <functional>
 #include <utility>
 
 enum class LaunchResult { Failed, Started, TimedOut };
 enum class RestartResult { Failed, Confirmed, Unconfirmed };
 template <typename Callback>
-void awaitRestart(QLocalServer *server, LaunchResult result, int timeoutMs, Callback resolve) {
+void awaitRestart(QLocalServer *server, LaunchResult result, int timeoutMs, Callback resolve,
+                  const std::function<bool()> &exited = {}) {
     auto finish = [server, resolve = std::move(resolve)](RestartResult outcome) {
         if (!server->isListening())
             return;
@@ -31,8 +34,35 @@ void awaitRestart(QLocalServer *server, LaunchResult result, int timeoutMs, Call
     QObject::connect(
         server, &QLocalServer::newConnection, server, [finish] { finish(RestartResult::Confirmed); },
         Qt::SingleShotConnection);
-    QTimer::singleShot(timeoutMs, server, [finish] { finish(RestartResult::Unconfirmed); });
+    const auto probe = [server, finish, exited](bool deadline) {
+        if (!server->isListening())
+            return;
+        const bool stopped = exited && exited();
+        if (!stopped && !deadline)
+            return;
+        // A first frame notification can still be queued in the kernel.
+        if (server->hasPendingConnections() || server->waitForNewConnection(0))
+            return finish(RestartResult::Confirmed);
+        finish(stopped ? RestartResult::Failed : RestartResult::Unconfirmed);
+    };
+    if (exited) {
+        auto check = new QTimer(server);
+        QObject::connect(check, &QTimer::timeout, server, [server, check, probe] {
+            if (server->isListening())
+                probe(false);
+            else
+                check->stop();
+        });
+        check->start(100);
+    }
+    QTimer::singleShot(timeoutMs, server, [probe] { probe(true); });
 }
+
+#ifndef Q_OS_WIN
+// An empty callback means the swap failed. A rollback must only touch the swapped pair.
+std::function<bool()> swapUpdate(const QString &candidate, const QString &destination);
+bool updateProcessExited(qint64 pid);
+#endif
 
 class Installer : public QObject {
     Q_OBJECT
@@ -46,7 +76,7 @@ public:
     bool dark = false;
     bool english = false;
     int progress = 0;
-    enum Phase { Downloading, Verifying, Installing, Restarting, Complete };
+    enum Phase { Downloading, Verifying, Installing, Restarting, Complete, Unconfirmed };
     Q_ENUM(Phase)
     Phase phase = Downloading;
 signals:
@@ -57,6 +87,9 @@ signals:
 private:
     void install();
     void readChunk();
+#ifndef Q_OS_WIN
+    QFutureWatcher<qint64> launch;
+#endif
     std::unique_ptr<QLockFile> lock;
     std::unique_ptr<QTemporaryDir> stage;
     UpdateFiles::Job directory;

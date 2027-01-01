@@ -57,7 +57,7 @@ def analyze_cpp():
         "-DBUILD_TESTING=ON",
     )
     # Generate Qt headers and the .moc files included by the test sources.
-    targets = ("reader", "DjVuReader", "reader_tests", "update_tests", "ui_tests")
+    targets = ("reader", "DjVuReader", "reader_tests", "update_tests", "rollback_tests", "ui_tests")
     run("cmake", "--build", BUILD, "--parallel", "3", "--target", *(t + "_autogen" for t in targets))
     extra = []
     if sys.platform == "darwin":

@@ -2,9 +2,27 @@
 
 ## Обновление из приложения
 
-Начиная с 1.1.3 приложение сверяет размер и SHA-256 загруженного пакета с метаданными официального релиза GitHub, полученными по HTTPS. Эта проверка опирается на доверие к GitHub и репозиторию. Она не удостоверяет личность издателя и не заменяет проверку свидетельств происхождения. Для независимой проверки перед установкой скачайте пакет в браузере и выполните команды ниже. Автоматический откат при любых ошибках установки или запуска не гарантируется.
+Встроенный установщик сверяет размер и SHA-256 загруженного пакета с метаданными официального релиза GitHub. Из имён и SHA-256 всех файлов релиза, кроме самого `SHA256SUMS.txt`, он воссоздаёт этот список в порядке имён файлов. Затем через GitHub API проверяет коммит тега и успешный запуск `release.yml` при отправке этого тега. В нём должно быть успешное задание `receipt` с именем `verified vX.Y.Z <sha256>`, где `<sha256>` — SHA-256 воссозданного списка.
 
-The in-app updater checks size and SHA-256 against official GitHub release metadata over HTTPS. This trusts GitHub and the repository. It does not authenticate the publisher or verify build attestations. For separate verification, use a browser download and follow the steps below. Rollback is not guaranteed for all installer or launch failures.
+Свидетельства Sigstore проверяет [процесс выпуска](RELEASING.md#подтверждение-происхождения-пакетов) с помощью `gh attestation verify`. Читалка доверяет ответам GitHub API по HTTPS и процессу выпуска в репозитории. Она не проверяет подписи Sigstore локально и не удостоверяет личность издателя. Если проверка не удалась, установка останавливается. Для независимой проверки выполните команды ниже. Если происхождение пакета подтвердить не удалось, отложите установку.
+
+The built-in installer compares the downloaded package’s size and SHA-256 with GitHub release metadata. It reconstructs `SHA256SUMS.txt` from the names and digests of the release assets, excluding the list itself. It uses the GitHub API to resolve the tag to a commit and find a successful `release.yml` run triggered by a push of that tag for that commit. The run must contain a successful `receipt` job named `verified vX.Y.Z <sha256>`, where `<sha256>` is the SHA-256 of the reconstructed list.
+
+The release workflow verifies Sigstore attestations with `gh attestation verify`. The app trusts the GitHub API over HTTPS and the repository’s release workflow. It does not verify Sigstore signatures locally or authenticate the publisher. Verification failure stops installation. Use the commands below for independent verification. Postpone installation if you cannot confirm the package’s origin.
+
+Проверку и восстановление выполняет установленная версия читалки. При обновлении с v1.1.12 новые механизмы станут доступны со следующего обновления.
+
+The installed version handles verification and recovery. When upgrading from v1.1.12, these new checks and recovery features apply to subsequent updates.
+
+## Восстановление после обновления · Recovery
+
+- **macOS и AppImage.** Читалка меняет местами старую и новую копии приложения. Если новый процесс не запустился или завершился до подтверждения первого кадра, читалка пытается вернуть исходную копию. Перед обратной заменой она проверяет, что обе копии остались на своих местах.
+- **Windows.** После выхода читалки установку и восстановление выполняет `ReaderUpdate.exe`. При сбое установки или раннем завершении читалки помощник пытается восстановить файлы из резервной копии по списку пакета. Для установленной версии он также восстанавливает `Uninstall.exe` и значение `DisplayVersion`. Остальные изменения системы могут сохраниться.
+- **Debian.** Установкой DEB управляет системный менеджер пакетов. Читалка проверяет запуск, но автоматический откат DEB не выполняет.
+
+Если за 30 секунд читалка не подтвердила запуск и завершение процесса установить не удалось, установщик сохраняет доступную резервную копию и оставляет файлы на месте. Проверьте состояние приложения перед следующей попыткой.
+
+On macOS and for AppImage, the reader swaps the two copies and attempts to swap them back if the new process fails to start or exits before confirming its first frame. On Windows, `ReaderUpdate.exe` handles installation after the reader exits. It attempts to restore managed files from backup on installation failure or early exit. For Setup installations it also restores `Uninstall.exe` and `DisplayVersion`. Other system changes may remain. Debian’s package manager handles DEB installation without automatic rollback by the reader. If startup remains unconfirmed after 30 seconds and the process may still be running, the updater preserves any backup and leaves the files in place. Check the app before retrying.
 
 [LeMarck](https://github.com/LeMarck) maintains the project, reviews contributions and approves publication. Official downloads are distributed through [GitHub Releases](https://github.com/LeMarck/DjVuReader/releases).
 

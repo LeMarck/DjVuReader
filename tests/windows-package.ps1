@@ -29,8 +29,11 @@ function Test-ReaderLaunch([string]$Path) {
     }
 }
 
-function Test-ReaderUpdate([string]$Path, [string]$Kind, [string]$Package) {
-    $work = Join-Path $env:RUNNER_TEMP "DjVu update $Kind"
+function Test-ReaderUpdate([string]$Path, [string]$Kind, [string]$Package, [switch]$Rollback) {
+    $work = Join-Path $env:RUNNER_TEMP "DjVu update $Kind $Rollback"
+    $originalHash = (Get-FileHash $Path).Hash
+    $manifest = Join-Path (Split-Path $Path) 'package-files.txt'
+    $originalManifest = (Get-FileHash $manifest).Hash
     New-Item -ItemType Directory -Path $work | Out-Null
     $helper = Join-Path $work 'ReaderUpdate.exe'
     Copy-Item (Join-Path (Split-Path $Path) 'ReaderUpdate.exe') $helper
@@ -91,6 +94,20 @@ function Test-ReaderUpdate([string]$Path, [string]$Kind, [string]$Package) {
         if (!$reader.HasExited) { $reader.Kill(); $reader.WaitForExit() }
     }
     if (!$update.WaitForExit(180000)) { throw "Update timed out for $Kind" }
+    if ((Test-Path $payload) -or (Test-Path (Join-Path $work 'backup')) -or
+        (Test-Path (Join-Path $work 'DjVu Reader'))) { throw 'Completed update left temporary files' }
+    if ($Rollback) {
+        if (Test-Path (Join-Path (Split-Path $Path) 'new-plugin')) { throw 'New plugin directory survived rollback' }
+        if ((Get-FileHash $manifest).Hash -ne $originalManifest) { throw 'Manifest was not restored' }
+        if ($update.ExitCode -ne 1 -or !(Test-Path (Join-Path (Split-Path $Path) 'started.flag'))) {
+            throw 'The test reader must exit before signalling a first frame'
+        }
+        if ((Get-FileHash $Path).Hash -ne $originalHash) { throw 'Reader was not restored' }
+        if ((Get-FileHash $personal).Hash -ne (Get-FileHash $book).Hash) { throw 'Unrelated file changed' }
+        Remove-Item -LiteralPath $personal
+        Test-ReaderLaunch $Path
+        return
+    }
     if ($update.ExitCode -ne 0) { throw "Update failed for $Kind ($($update.ExitCode))" }
     $restarted = Get-Process -Name DjVuReader | Where-Object { $_.Path -eq $Path }
     if (!$restarted) { throw "Reader did not restart for $Kind" }
@@ -117,6 +134,7 @@ function Test-DocumentRegistration([bool]$Installed) {
 Test-ReaderLaunch $exe
 Test-DocumentRegistration $false
 Test-ReaderUpdate $exe 'zip' "release/DjVuReader-$version-Windows-x64.zip"
+Test-ReaderUpdate $exe 'zip' "build/early-exit.zip" -Rollback
 $target = Join-Path $env:RUNNER_TEMP 'DjVu Reader install test'
 $uninstall = Join-Path $target 'Uninstall.exe'
 $key = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\OpenReader.DjVuReader'
@@ -130,6 +148,9 @@ try {
     if ((Get-ItemProperty $key).DisplayVersion -ne $version) { throw 'Incorrect installed version' }
     Test-ReaderLaunch (Join-Path $target 'DjVuReader.exe')
     Test-ReaderUpdate (Join-Path $target 'DjVuReader.exe') 'setup' $installer.FullName
+    Test-ReaderUpdate (Join-Path $target 'DjVuReader.exe') 'setup' "build/early-exit.exe" -Rollback
+    if ((Get-ItemProperty $key).DisplayVersion -ne $version) { throw 'Incorrect restored version' }
+    Remove-Item -LiteralPath (Join-Path $target 'started.flag')
 } finally {
     $remove = Start-Process $uninstall -ArgumentList '/S' -Wait -PassThru
     if ($remove.ExitCode -ne 0) { throw "Uninstall failed ($($remove.ExitCode))" }
