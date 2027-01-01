@@ -1509,6 +1509,52 @@ private slots:
         QVERIFY(!reader.book.value("display").toMap().contains("widthFit"));
         QTest::keyClick(window, Qt::Key_PageDown);
         QCOMPARE(v->property("rowWidth").toDouble(), v->property("available").toDouble());
+
+        // A 1.1.12 page fit used 622 px as its height reference even on a large screen.
+        reader.save(1, 0., 1.5, 0.);
+        reader.saveDisplay({{"mode", 1}, {"fitKind", "page"}, {"fittedZoom", 1.5}});
+        reader.back();
+        QTRY_VERIFY(!viewer());
+        window->resize(1800, 1051);
+        reader.open(book);
+        QTRY_VERIFY(!reader.busy);
+        QTRY_VERIFY(viewer() && viewer()->property("ready").toBool());
+        QCOMPARE(viewer()->property("rowHeight").toDouble(), 933.);
+        QCOMPARE(viewer()->property("effectiveZoom").toDouble(), 1.);
+
+        // Closing while the page fits must not overwrite the last scrolled position.
+        auto resizePage = [&](int w, int h) {
+            window->resize(w, h);
+            QTRY_COMPARE(scroll->width(), double(w));
+            QTRY_COMPARE(scroll->height(), double(h - 106));
+        };
+        v = viewer();
+        scroll = v->findChild<QQuickItem *>("scroll");
+        QVERIFY(scroll);
+        resizePage(700, 1130);
+        QVERIFY(QMetaObject::invokeMethod(v, "magnify", Q_ARG(QVariant, 1.5)));
+        scroll->setProperty("contentX", 120.);
+        scroll->setProperty("contentY", 310.);
+        resizePage(1800, 2200);
+        QCOMPARE(scroll->property("contentWidth").toDouble(), scroll->width());
+        QCOMPARE(scroll->property("contentHeight").toDouble(), scroll->height());
+        QTRY_COMPARE(readyScans(readyScans, scroll), 1);
+        QVERIFY(QMetaObject::invokeMethod(window, "leave"));
+        QTRY_VERIFY(!viewer());
+        reader.open(book);
+        QTRY_VERIFY(!reader.busy);
+        QTRY_VERIFY(viewer() && viewer()->property("ready").toBool());
+        scroll = viewer()->findChild<QQuickItem *>("scroll");
+        QVERIFY(scroll);
+        resizePage(700, 1130);
+        QVERIFY(qAbs(scroll->property("contentY").toDouble() - 310.) < 1);
+        QVERIFY(qAbs(scroll->property("contentX").toDouble() - 120.) < 1);
+        resizePage(1800, 2200);
+        QTest::keyClick(window, Qt::Key_PageDown);
+        resizePage(700, 1130);
+        QCOMPARE(viewer()->property("page").toInt(), 2);
+        QCOMPARE(scroll->property("contentY").toDouble(), 0.);
+        QCOMPARE(scroll->property("contentX").toDouble(), 0.);
     }
     void comfort() {
         QTemporaryDir dir;
@@ -1769,6 +1815,53 @@ private slots:
         QVERIFY(QMetaObject::invokeMethod(v, "advance", Q_ARG(QVariant, 1000)));
         QVERIFY(scroll->property("contentY").toDouble() >= 40);
         v->setProperty("playing", false);
+        // A wide screen has room for a full-height page or a two-page spread.
+        auto portraits = reader.book;
+        portraits["ratios"] = QVariantList{1.5, 1.5, 1.25};
+        v->setProperty("book", portraits);
+        for (int layout : {1, 2}) {
+            window->resize(1800, 1130);
+            QTRY_COMPARE(scroll->width(), 1800.);
+            QTRY_COMPARE(scroll->height(), 1024.);
+            QVERIFY(QMetaObject::invokeMethod(v, "configure", Q_ARG(QVariant, layout), Q_ARG(QVariant, 0),
+                                              Q_ARG(QVariant, 1)));
+            QVERIFY(QMetaObject::invokeMethod(v, "jump", Q_ARG(QVariant, 1), Q_ARG(QVariant, 0),
+                                              Q_ARG(QVariant, 0)));
+            QCOMPARE(v->property("columns").toInt(), layout);
+            const double fittedHeight = scroll->height() - 12;
+            QCOMPARE(v->property("rowHeight").toDouble(), fittedHeight);
+            QTest::keyClick(window, Qt::Key_F8);
+            QCOMPARE(v->property("rowHeight").toDouble(), fittedHeight);
+            QTest::keyClick(window, Qt::Key_F8);
+            window->resize(560, 1130);
+            QTRY_COMPARE(scroll->width(), 560.);
+            QCOMPARE(v->property("rowWidth").toDouble(), v->property("available").toDouble());
+            QVERIFY(QMetaObject::invokeMethod(v, "magnify", Q_ARG(QVariant, 1.25)));
+            window->resize(2200, 1800);
+            QTRY_COMPARE(scroll->width(), 2200.);
+            QCOMPARE(v->property("effectiveZoom").toDouble(), 1.25);
+            QCOMPARE(v->property("sheetWidth").toDouble(), 912. * 1.25);
+            // Stay at the bottom, or partway down the page, as the viewport grows and shrinks.
+            window->resize(1800, 740);
+            QTRY_COMPARE(scroll->width(), 1800.);
+            QTRY_COMPARE(scroll->height(), 634.);
+            QVERIFY(QMetaObject::invokeMethod(v, "magnify", Q_ARG(QVariant, 1.5)));
+            auto limitY = [&] { return scroll->property("contentHeight").toDouble() - scroll->height(); };
+            QVERIFY(limitY() > 0);
+            scroll->setProperty("contentY", limitY());
+            window->resize(1800, 1130);
+            QTRY_COMPARE(scroll->height(), 1024.);
+            QTRY_COMPARE(scroll->property("contentY").toDouble(), limitY());
+            scroll->setProperty("contentY", limitY() * .4);
+            window->resize(1800, 740);
+            QTRY_COMPARE(scroll->height(), 634.);
+            QTRY_VERIFY(qAbs(scroll->property("contentY").toDouble() - limitY() * .4) < 1);
+            QCOMPARE(v->property("page").toInt(), 1);
+        }
+        v->setProperty("book", reader.book);
+        QTest::keyClick(window, Qt::Key_Home);
+        window->resize(960, 740);
+        QTRY_COMPARE(scroll->width(), 960.);
         QVERIFY(QMetaObject::invokeMethod(v, "configure", Q_ARG(QVariant, 1), Q_ARG(QVariant, 0),
                                           Q_ARG(QVariant, 1)));
         for (int layout : {2, 1}) {
