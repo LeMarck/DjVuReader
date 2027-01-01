@@ -32,7 +32,10 @@ Item {
     property bool panelsHidden: false
     // Edge previews overlay the page without resizing it.
     property int previewEdge: 0
-    readonly property bool popupOpen: panel.visible || toc.visible || info.visible || speedMenu.visible || themeButton.menuVisible || win.blocked
+    readonly property bool navigationOpen: toc.visible
+    readonly property real navigationCover: navigationOpen && toc.keepOpenAfterVisit ? toc.width : 0
+    readonly property bool popupOpen: otherPopupOpen || navigationOpen
+    readonly property bool otherPopupOpen: panel.visible || info.visible || speedMenu.visible || themeButton.menuVisible || win.blocked
     property var previousZoom: null
     readonly property int count: book ? book.total : 0
     readonly property int spreadOffset: mode === 2 && separateCover ? 1 : 0
@@ -58,9 +61,9 @@ Item {
     readonly property real sheetWidth: baseWidth * effectiveZoom
     readonly property real rowWidth: sheetWidth * columns + (columns === 2 ? 12 : 0)
     readonly property real rowHeight: sheetWidth * rowRatio
-    function imageUrl(index) {
+    function imageUrl(index, trimEnabled = trim) {
         const options = [tone, brightness, contrast, documentLayer, gamma, temperature];
-        return "image://pages/" + [book.serial, index, turns, Number(trim)].concat(options).join("/");
+        return "image://pages/" + [book.serial, index, turns, Number(trimEnabled)].concat(options).join("/");
     }
     function pageTop(i) {
         return offsets[i] * sheetWidth + i * 12;
@@ -87,13 +90,19 @@ Item {
         return Math.max(0, (scroll.contentY - pageTop(page)) / (pageTop(page + 1) - pageTop(page)));
     }
     function horizontal() {
-        if (mode && scroll.contentWidth <= scroll.width)
+        if (scroll.contentWidth <= scroll.width)
             return savedX;
         return scroll.contentX / Math.max(1, scroll.contentWidth - scroll.width);
     }
     function jump(i, f = 0, x = 0) {
         if (i < 0 || i >= count)
             return;
+        pendingHit = null;
+        searchAnchor = null;
+        returnPending = false;
+        returnTimer.stop();
+        if (i !== highlightNoticePage)
+            highlightTimer.stop();
         previousZoom = null;
         scroll.cancelFlick();
         motion.elapsed = 0;
@@ -107,7 +116,8 @@ Item {
         let limit = Math.max(0, scroll.contentHeight - scroll.height);
         scroll.contentY = mode ? f * limit : Math.min(limit, pageTop(i) + f * (pageTop(i + 1) - pageTop(i)));
         scroll.contentX = Math.max(0, scroll.contentWidth - scroll.width) * x;
-        scroll.forceActiveFocus();
+        if (!popupOpen)
+            scroll.forceActiveFocus();
         if (ready)
             saveLater.restart();
     }
@@ -254,13 +264,223 @@ Item {
         hidePreview.restart();
     }
     function navigate() {
-        if (book.outline.length)
-            toc.open();
+        if (toc.visible)
+            toc.close();
         else
-            focusNumber();
+            toc.openNavigation();
+    }
+    function openSearch() {
+        toc.openSearch();
+    }
+    function stepMatch(direction) {
+        toc.stepMatch(direction);
+    }
+    function pageLabel(i) {
+        const label = book?.labels?.[i];
+        const n = String(i + 1);
+        return label && label !== n ? label + " (" + n + ")" : n;
+    }
+    function targetPage(text) {
+        const raw = text.trim();
+        if (/^\d+%$/.test(raw)) {
+            const value = Number(raw.slice(0, -1));
+            return value <= 100 ? Math.round((count - 1) * value / 100) : -1;
+        }
+        return /^\d+$/.test(raw) && Number(raw) <= count ? Number(raw) - 1 : -1;
+    }
+    readonly property int chapterRemaining: {
+        let start = -1, end = count;
+        for (const entry of toc.entries) {
+            if (entry.page <= page)
+                start = Math.max(start, entry.page);
+            else
+                end = Math.min(end, entry.page);
+        }
+        return start >= 0 && end < count ? end - page - 1 : -1;
+    }
+    property var past: []
+    property var future: []
+    readonly property bool canGoBack: past.length > 0
+    readonly property bool canGoForward: future.length > 0
+    property int searchGeneration: 0
+    function position() {
+        return {
+            page,
+            fraction: fraction(),
+            horizontal: horizontal(),
+            scale: effectiveZoom,
+            searchGeneration,
+            activeHit,
+            searchAnchor,
+            fit: fitKind
+        };
+    }
+    function visit(i, notify = false) {
+        if (i < 0 || i >= count)
+            return;
+        const origin = position();
+        past = past.slice(-99).concat([origin]);
+        future = [];
+        playing = false;
+        jump(i);
+        if (i > first && mode === 2) {
+            savedX = 1;
+            scroll.contentX = Math.max(0, scroll.contentWidth - scroll.width);
+        }
+        if (notify && i !== origin.page) {
+            if (navigationOpen)
+                returnPending = true;
+            else
+                returnTimer.restart();
+        }
+    }
+    function travel(forward) {
+        const stack = forward ? future : past;
+        if (!stack.length)
+            return;
+        const to = stack[stack.length - 1];
+        const from = position();
+        if (forward) {
+            future = future.slice(0, -1);
+            past = past.concat([from]);
+        } else {
+            past = past.slice(0, -1);
+            future = future.concat([from]);
+        }
+        playing = false;
+        selected = to.page;
+        setScale(to.scale, to.fit);
+        jump(to.page, to.fraction, to.horizontal);
+        if (to.searchGeneration === searchGeneration) {
+            toc.matchIndex = to.activeHit;
+            searchAnchor = to.searchAnchor;
+        }
+    }
+    readonly property int activeHit: toc.matchIndex
+    readonly property var pageHits: {
+        let result = {};
+        if (toc.searchActive) {
+            const hits = win.reader.matches;
+            const zones = new Map();
+            for (let i = 0; i < hits.length; ++i) {
+                const hit = hits[i];
+                if (!result[hit.page])
+                    result[hit.page] = [];
+                for (const rect of hit.rects) {
+                    const key = [hit.page, rect.x, rect.y, rect.width, rect.height].join("/");
+                    if (!zones.has(key)) {
+                        const region = {
+                            indices: [],
+                            rect
+                        };
+                        zones.set(key, region);
+                        result[hit.page].push(region);
+                    }
+                    zones.get(key).indices.push(i);
+                }
+            }
+        }
+        return result;
+    }
+    function project(box, crop) {
+        let r = box;
+        for (let i = 0; i < turns; ++i)
+            r = Qt.rect(1 - r.y - r.height, r.x, r.height, r.width);
+        if (!trim)
+            return Qt.rect(r.x, r.y, r.width, r.height);
+        return Qt.rect((r.x - crop.x) / crop.width, (r.y - crop.y) / crop.height, r.width / crop.width, r.height / crop.height);
+    }
+    component ScannedPage: Rectangle {
+        required property PageOverlay overlay
+    }
+    property int highlightNoticePage: -1
+    function visitMatch(index) {
+        const hit = win.reader.matches[index];
+        if (!hit)
+            return;
+        visit(hit.page);
+        toc.matchIndex = index;
+        if (!hit.rects.length) {
+            if (highlightNoticePage === -1) {
+                highlightNoticePage = hit.page;
+                highlightTimer.start();
+            }
+            return;
+        }
+        highlightTimer.stop();
+        const sheet = sheets.itemAt(hit.page) as Loader;
+        if (trim && !(sheet.item as ScannedPage)?.overlay.hasCrop) {
+            pendingHit = hit;
+            return;
+        }
+        revealHit(hit, (sheet.item as ScannedPage)?.overlay.crop ?? Qt.rect(0, 0, 1, 1));
+    }
+    property var pendingHit: null
+    function sheetLeft(index) {
+        return (scroll.contentWidth - rowWidth) / 2 + (mode ? (index - first) * (sheetWidth + 12) : 0);
+    }
+    // Keep the temporary search offset out of the scroll history and saved book position.
+    property var searchAnchor: null
+    readonly property real searchOffset: {
+        if (!searchAnchor || !toc.searchActive || !navigationCover)
+            return 0;
+        // A wrapped phrase may be wider than the space beside the drawer.
+        const fits = searchAnchor.span * sheetWidth <= scroll.width - navigationCover;
+        const start = sheetLeft(searchAnchor.page) + (fits ? searchAnchor.left : searchAnchor.firstLeft) * sheetWidth - scroll.contentX;
+        const end = start + (fits ? searchAnchor.span : searchAnchor.firstWidth) * sheetWidth;
+        const gap = Math.min(12, Math.max(0, (scroll.width - navigationCover - (end - start)) / 2));
+        if (start < navigationCover + gap || end - start > scroll.width - navigationCover)
+            return navigationCover + gap - start;
+        return Math.min(0, scroll.width - gap - end);
+    }
+    function revealHit(hit, crop) {
+        pendingHit = null;
+        const sheet = sheets.itemAt(hit.page) as Loader;
+        const box = project(hit.rects[0], crop);
+        const top = mode ? 0 : sheet.y;
+        scroll.contentY = bounded(Math.max(top, sheet.y + box.y * sheet.height - scroll.height / 3), scroll.contentHeight - scroll.height);
+        // A phrase can span several word boxes, including on rotated pages.
+        let left = box.x;
+        let right = box.x + box.width;
+        for (let i = 1; i < hit.rects.length; ++i) {
+            const part = project(hit.rects[i], crop);
+            left = Math.min(left, part.x);
+            right = Math.max(right, part.x + part.width);
+        }
+        const span = right - left;
+        const origin = sheetLeft(hit.page);
+        const start = origin + left * sheet.width;
+        const end = origin + right * sheet.width;
+        // Keep the normal reading position if the entire match already fits.
+        const target = end - start > scroll.width ? origin + (box.x + box.width / 2) * sheet.width - scroll.width / 2 : Math.max(end - scroll.width, Math.min(scroll.contentX, start));
+        scroll.contentX = bounded(target, scroll.contentWidth - scroll.width);
+        searchAnchor = {
+            page: hit.page,
+            firstLeft: box.x,
+            firstWidth: box.width,
+            left,
+            span
+        };
+    }
+    function followLink(point) {
+        const p = scroll.contentItem.mapFromItem(null, point.scenePosition.x, point.scenePosition.y);
+        const i = mode ? first + Number(columns === 2 && p.x >= scroll.contentWidth / 2) : locate(p.y);
+        const sheet = sheets.itemAt(i) as Loader;
+        if (!sheet || !sheet.item || !sheet.contains(Qt.point(p.x - sheet.x, p.y - sheet.y)))
+            return false;
+        const target = (sheet.item as ScannedPage).overlay.linkAt((p.x - sheet.x) / sheet.width, (p.y - sheet.y) / sheet.height);
+        if (target < 0)
+            return false;
+        visit(target, true);
+        return true;
     }
     Connections {
         target: win.reader
+        function onSearchChanged() {
+            ++view.searchGeneration;
+            view.pendingHit = null;
+            view.searchAnchor = null;
+        }
         function onLayerMissing(serial, page, layer) {
             if (view.book && view.book.serial === serial) {
                 view.missingLayers[page + "/" + layer] = true;
@@ -301,7 +521,9 @@ Item {
         toc.close();
     }
     function goBack() {
-        if (info.visible)
+        if (number.activeFocus)
+            scroll.forceActiveFocus();
+        else if (info.visible)
             info.close();
         else if (themeButton.menuVisible)
             themeButton.closeMenu();
@@ -665,6 +887,10 @@ Item {
             contentX = view.savedX * rangeX
         onRangeYChanged: if (rangeY > 0)
             contentY = view.savedY * rangeY
+        onMovementStarted: {
+            view.pendingHit = null;
+            view.searchAnchor = null;
+        }
         onContentHeightChanged: view.syncWidth()
         boundsBehavior: Flickable.StopAtBounds
         onContentYChanged: {
@@ -685,6 +911,8 @@ Item {
         ScrollBar.vertical: ScrollBar {}
         ScrollBar.horizontal: ScrollBar {}
         Keys.onPressed: event => {
+            if (win.editing || (event.modifiers & Qt.AltModifier))
+                return;
             view.userActivity();
             let step = height * .9;
             let key = event.key;
@@ -739,8 +967,10 @@ Item {
         TapHandler {
             enabled: !view.loupe
             exclusiveSignals: TapHandler.SingleTap | TapHandler.DoubleTap
-            onSingleTapped: if (!view.popupOpen)
-                view.setPanelsHidden(!view.panelsHidden)
+            onSingleTapped: point => {
+                if (!view.popupOpen && !view.followLink(point) && !toc.visible)
+                    view.setPanelsHidden(!view.panelsHidden);
+            }
             onDoubleTapped: point => {
                 let p = scroll.mapFromItem(null, point.scenePosition.x, point.scenePosition.y);
                 view.smartAt(p.x, p.y);
@@ -754,16 +984,18 @@ Item {
                 view.step(translation.x < 0 ? 1 : -1)
         }
         Repeater {
+            id: sheets
             model: view.count
             delegate: Loader {
                 id: sheet
                 required property int index
-                x: (scroll.contentWidth - view.rowWidth) / 2 + (view.mode ? (index - view.first) * (width + 12) : 0)
+                x: view.sheetLeft(index) + view.searchOffset
                 y: view.mode ? (scroll.contentHeight - height) / 2 : view.pageTop(index)
                 width: view.sheetWidth
                 height: view.ratio(index) * width
                 active: view.mode ? index >= view.first && index < view.first + view.columns : y + height >= scroll.contentY - 400 && y < scroll.contentY + scroll.height + 400
-                sourceComponent: Rectangle {
+                sourceComponent: ScannedPage {
+                    overlay: marks
                     color: view.tone === 1 ? "#1b2226" : "white"
                     Image {
                         id: scan
@@ -772,6 +1004,13 @@ Item {
                         asynchronous: true
                         sourceSize.width: Math.min(4096, Math.ceil(width * (view.loupe ? 2 : 1) * Screen.devicePixelRatio / 128) * 128)
                         source: view.imageUrl(sheet.index)
+                    }
+                    PageOverlay {
+                        id: marks
+                        anchors.fill: parent
+                        viewer: view
+                        pageIndex: sheet.index
+                        visible: scan.status === Image.Ready
                     }
                     Text {
                         anchors.centerIn: parent
@@ -855,6 +1094,7 @@ Item {
             ActionButton {
                 objectName: "contents"
                 glyph: "toc"
+                selected: toc.visible
                 hint: qsTranslate("Reader", "Навигация")
                 onClicked: view.navigate()
             }
@@ -869,7 +1109,12 @@ Item {
                 id: number
                 objectName: "pageNumber"
                 Accessible.name: qsTranslate("Reader", "Номер страницы")
-                Layout.preferredWidth: 52
+                Layout.preferredWidth: Math.min(115, Math.max(52, measure.width + 20))
+                TextMetrics {
+                    id: measure
+                    font: number.font
+                    text: view.pageLabel(view.page)
+                }
                 Layout.preferredHeight: 30
                 horizontalAlignment: TextInput.AlignHCenter
                 color: win.kit.ink
@@ -879,17 +1124,28 @@ Item {
                     color: win.kit.soft
                     border.color: number.activeFocus ? win.kit.accent : "transparent"
                 }
-                validator: IntValidator {
-                    bottom: 1
-                    top: view.count
+                property bool invalid: false
+                ToolTip.visible: invalid && activeFocus
+                ToolTip.text: qsTranslate("Reader", "Введите номер от 1 до %1 или процент от 0% до 100%").arg(view.count)
+                onTextEdited: invalid = false
+                onAccepted: {
+                    const target = view.targetPage(text);
+                    if (target < 0) {
+                        invalid = true;
+                        selectAll();
+                    } else
+                        view.visit(target);
                 }
-                inputMethodHints: Qt.ImhDigitsOnly
-                onAccepted: view.jump(Number(text) - 1)
-                onActiveFocusChanged: if (activeFocus)
-                    selectAll()
+                onActiveFocusChanged: {
+                    invalid = false;
+                    if (activeFocus) {
+                        text = String(view.page + 1);
+                        selectAll();
+                    }
+                }
                 Binding on text {
                     when: !number.activeFocus && !win.menuActive
-                    value: String(view.page + 1)
+                    value: view.pageLabel(view.page)
                     restoreMode: Binding.RestoreNone
                 }
             }
@@ -939,14 +1195,68 @@ Item {
             }
             Text {
                 visible: !view.mode || view.width > 400
+                HoverHandler {
+                    id: chapterHover
+                }
+                ToolTip.visible: chapterHover.hovered && view.chapterRemaining >= 0
+                ToolTip.delay: win.kit.tooltipDelay
+                ToolTip.text: qsTranslate("Reader", "До конца главы · %1 стр.").arg(view.chapterRemaining)
                 text: Math.round((view.page + 1) * 100 / Math.max(1, view.count)) + "%"
                 color: win.kit.accent
                 font.bold: true
             }
         }
     }
+    TapHandler {
+        acceptedButtons: Qt.BackButton | Qt.ForwardButton
+        enabled: !view.popupOpen
+        onTapped: (point, button) => view.travel(button === Qt.ForwardButton)
+    }
+    Timer {
+        id: highlightTimer
+        interval: 4000
+    }
+    NotificationBar {
+        objectName: "highlightNotice"
+        visible: highlightTimer.running
+        availableWidth: scroll.width - view.navigationCover
+        anchors.horizontalCenter: scroll.horizontalCenter
+        anchors.horizontalCenterOffset: view.navigationCover / 2
+        anchors.bottom: scroll.bottom
+        anchors.bottomMargin: 16
+        message: qsTranslate("Reader", "На этой странице подсветка совпадений недоступна.")
+    }
+    property bool returnPending: false
+    Timer {
+        id: returnTimer
+        interval: 5000
+    }
+    ActionButton {
+        objectName: "returnPage"
+        visible: returnTimer.running && view.canGoBack
+        anchors.horizontalCenter: scroll.horizontalCenter
+        anchors.bottom: scroll.bottom
+        anchors.bottomMargin: 16
+        glyph: "undo"
+        ink: "white"
+        primary: true
+        text: qsTranslate("Reader", "Вернуться на страницу %1").arg(view.canGoBack ? view.past[view.past.length - 1].page + 1 : 0)
+        background: Rectangle {
+            radius: 10
+            color: win.kit.notice
+        }
+        onClicked: view.travel(false)
+    }
     ContentsPanel {
         id: toc
         viewer: view
+        onClosed: {
+            if (view.returnPending) {
+                view.returnPending = false;
+                returnTimer.restart();
+            }
+            if (!view.otherPopupOpen)
+                scroll.forceActiveFocus();
+        }
     }
 }

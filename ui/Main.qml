@@ -234,6 +234,17 @@ ApplicationWindow {
         enabled: win.reading && !win.blocked && !win.menuActive && !win.reader.busy
         onActivated: win.activeViewer.goBack()
     }
+    // Keep Option+Arrow available for word movement in macOS text fields.
+    Shortcut {
+        sequence: "Alt+Left"
+        enabled: win.commands.mac && !win.editing && win.commands.back.enabled
+        onActivated: win.commands.back.trigger()
+    }
+    Shortcut {
+        sequence: "Alt+Right"
+        enabled: win.commands.mac && !win.editing && win.commands.forward.enabled
+        onActivated: win.commands.forward.trigger()
+    }
     Shortcut {
         sequence: "Back"
         enabled: win.reading && !win.blocked && !win.menuActive && !win.reader.busy

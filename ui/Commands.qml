@@ -6,7 +6,9 @@ QtObject {
     readonly property var viewer: win.activeViewer
     readonly property bool mac: Qt.platform.os === "osx"
     readonly property bool available: !win.blocked && !win.reader.busy && (!viewer || !viewer.popupOpen)
-    readonly property bool reading: available && win.visible && win.visibility !== Window.Minimized && !!viewer && viewer.ready
+    readonly property bool bookReady: win.visible && win.visibility !== Window.Minimized && !!viewer && viewer.ready
+    readonly property bool reading: available && bookReady
+    readonly property bool navigating: bookReady && !win.blocked && !win.reader.busy && !viewer.otherPopupOpen
     readonly property Action open: Action {
         objectName: "openFileAction"
         text: qsTranslate("Reader", "Открыть…")
@@ -120,8 +122,38 @@ QtObject {
         onTriggered: commands.viewer.focusNumber()
     }
     readonly property Action contents: Action {
-        text: qsTranslate("Reader", "Содержание")
-        enabled: commands.reading && commands.viewer.book.outline.length > 0
+        text: qsTranslate("Reader", "Навигация")
+        enabled: commands.reading
         onTriggered: commands.viewer.navigate()
+    }
+    readonly property Action back: Action {
+        text: qsTranslate("Reader", "Назад")
+        shortcut: commands.mac ? "Ctrl+[" : "Alt+Left"
+        enabled: commands.navigating && commands.viewer.canGoBack
+        onTriggered: commands.viewer.travel(false)
+    }
+    readonly property Action forward: Action {
+        text: qsTranslate("Reader", "Вперёд")
+        shortcut: commands.mac ? "Ctrl+]" : "Alt+Right"
+        enabled: commands.navigating && commands.viewer.canGoForward
+        onTriggered: commands.viewer.travel(true)
+    }
+    readonly property Action find: Action {
+        text: qsTranslate("Reader", "Найти в книге")
+        shortcut: StandardKey.Find
+        enabled: commands.navigating
+        onTriggered: commands.viewer.openSearch()
+    }
+    readonly property Action nextMatch: Action {
+        text: qsTranslate("Reader", "Следующее совпадение")
+        shortcut: commands.mac ? "Ctrl+G" : "F3"
+        enabled: commands.navigating && win.reader.matches.length > 0
+        onTriggered: commands.viewer.stepMatch(1)
+    }
+    readonly property Action previousMatch: Action {
+        text: qsTranslate("Reader", "Предыдущее совпадение")
+        shortcut: commands.mac ? "Ctrl+Shift+G" : "Shift+F3"
+        enabled: commands.nextMatch.enabled
+        onTriggered: commands.viewer.stepMatch(-1)
     }
 }

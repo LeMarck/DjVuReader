@@ -95,6 +95,7 @@ Reader::Reader(const QString &folder, Pages *pages)
         finishRemoval();
         emit changed();
     });
+    connect(pages, &Pages::cropReady, this, &Reader::cropReady);
     connect(pages, &Pages::layerMissing, this, &Reader::layerMissing);
     QDir().mkpath(root);
     // 0 and 1 retain explicit choices. The former sepia slot now follows the OS.
@@ -103,6 +104,9 @@ Reader::Reader(const QString &folder, Pages *pages)
     language = qBound(0, settings.value("language", existing ? 1 : 0).toInt(), 2);
     if (!settings.contains("language"))
         settings.setValue("language", language);
+    const int columns = settings.value("thumbnailColumns").toInt();
+    if (columns >= 1 && columns <= 3)
+        thumbnailColumns = columns;
     startInLibrary = settings.value("startInLibrary", false).toBool();
     systemRecentEnabled = settings.value("systemRecentEnabled", true).toBool();
     // Older versions never wrote the default Light setting.
@@ -119,6 +123,8 @@ Reader::Reader(const QString &folder, Pages *pages)
         db.close();
 }
 Reader::~Reader() {
+    if (cancellation)
+        *cancellation = true;
     if (restorePage >= 0)
         finishRestore();
     finishRemoval();
@@ -168,6 +174,72 @@ bool Reader::eventFilter(QObject *, QEvent *event) {
     return false;
 }
 
+void Reader::search(const QString &term, bool matchCase, bool whole) {
+    searchDelay.stop();
+    searchDelay.disconnect(this);
+    if (cancellation) {
+        *cancellation = true;
+        cancellation.reset();
+    }
+    const auto doc = current.lock();
+    const auto query = term.simplified();
+    if (!doc || query.isEmpty()) {
+        if (results.state != "idle") {
+            results = {"idle", {}};
+            emit searchChanged();
+        }
+        return;
+    }
+    results = {"searching", {}};
+    searchDelay.setSingleShot(true);
+    connect(&searchDelay, &QTimer::timeout, this, [this, doc, query, matchCase, whole] {
+        searchDelay.disconnect(this);
+        const auto token = cancellation = std::make_shared<std::atomic_bool>(false);
+        auto watcher = new QFutureWatcher<Document::SearchResult>(this);
+        connect(watcher, &QFutureWatcherBase::finished, this, [this, watcher, token] {
+            watcher->deleteLater();
+            if (*token)
+                return;
+            results = watcher->result();
+            cancellation.reset();
+            emit searchChanged();
+        });
+        watcher->setFuture(QtConcurrent::run(
+            [doc, token, query, matchCase, whole] { return doc->search(query, matchCase, whole, *token); }));
+    });
+    searchDelay.start(120);
+    emit searchChanged();
+}
+
+void Reader::requestLinks(int page) {
+    auto doc = current.lock();
+    if (!doc || page < 0 || page >= doc->ratios.size() || linkQueue.contains(page))
+        return;
+    // Keep the in-flight request and favour the most recently visible pages.
+    if (linkQueue.size() >= 64)
+        linkQueue.removeAt(1);
+    linkQueue.append(page);
+    if (linkQueue.size() == 1)
+        fetchLinks();
+}
+
+void Reader::fetchLinks() {
+    auto doc = current.lock();
+    if (!doc || linkQueue.isEmpty())
+        return;
+    const int page = linkQueue.first();
+    auto watcher = new QFutureWatcher<QVariantList>(this);
+    connect(watcher, &QFutureWatcherBase::finished, this, [this, watcher, doc, page] {
+        watcher->deleteLater();
+        if (current.lock() != doc)
+            return;
+        linkQueue.removeFirst();
+        fetchLinks();
+        emit linksReady(doc->serial, page, watcher->result());
+    });
+    watcher->setFuture(QtConcurrent::run([doc, page] { return doc->links(page); }));
+}
+
 void Reader::inspect(int page) {
     auto doc = current.lock();
     if (!doc || page < 0 || page >= doc->scans.size())
@@ -179,6 +251,14 @@ void Reader::inspect(int page) {
             emit inspected(page, watcher->result());
     });
     watcher->setFuture(QtConcurrent::run([doc, page] { return doc->properties(page); }));
+}
+
+void Reader::setThumbnailColumns(int value) {
+    if (value < 1 || value > 3 || thumbnailColumns == value)
+        return;
+    thumbnailColumns = value;
+    settings.setValue("thumbnailColumns", value);
+    emit thumbnailColumnsChanged();
 }
 
 void Reader::setTheme(int value) {
@@ -574,6 +654,7 @@ void Reader::activate(const std::shared_ptr<Document> &doc, OpenMode mode, bool 
     book["total"] = doc->ratios.size();
     book["outline"] = doc->outline;
     book["ratios"] = doc->ratios;
+    book["labels"] = doc->labels;
     doc->serial = ++serial;
     book["serial"] = serial;
     // Keep notifications that arrived while the replacement was being decoded.
@@ -583,6 +664,8 @@ void Reader::activate(const std::shared_ptr<Document> &doc, OpenMode mode, bool 
     }
     current = doc;
     provider->setDocument(doc);
+    linkQueue.clear();
+    search({}, false, false);
     if (transient)
         return;
     if (mode == OpenMode::Restore)
@@ -692,6 +775,8 @@ void Reader::back() {
     error.clear();
     settings.sync();
     current.reset();
+    linkQueue.clear();
+    search({}, false, false);
     book.clear();
     provider->setDocument({});
     emit changed();

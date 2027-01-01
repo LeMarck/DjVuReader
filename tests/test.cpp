@@ -1,4 +1,5 @@
 #include "reader.h"
+#include "textfixture.h"
 #include <QtTest>
 #include <QSqlQuery>
 #include <QQmlApplicationEngine>
@@ -83,33 +84,117 @@ private slots:
         QCOMPARE(upgraded.book["page"].toInt(), 1);
     }
     void properties() {
-        QFile source(single.toLocalFile());
-        QVERIFY(source.open(QIODevice::ReadOnly));
-        QByteArray data = source.readAll();
-        // Append uncompressed metadata and a four-byte text layer to the tiny fixture.
-        QDataStream out(&data, QIODevice::Append);
-        auto chunk = [&](const QByteArray &id, const QByteArray &payload) {
-            out.writeRawData(id.constData(), 4);
-            out << quint32(payload.size());
-            out.writeRawData(payload.constData(), payload.size());
-            if (payload.size() % 2)
-                out << quint8(0);
-        };
-        chunk("ANTa", R"((metadata (Title "Example")))");
-        chunk("TXTa", QByteArray::fromHex("000004") + "Book");
-        QDataStream header(&data, QIODevice::ReadWrite);
-        QVERIFY(header.device()->seek(8));
-        header << quint32(data.size() - 12);
         QTemporaryDir dir;
         QFile file(dir.filePath("text.djvu"));
-        QVERIFY(file.open(QIODevice::WriteOnly));
-        QCOMPARE(file.write(data), data.size());
-        file.close();
+        QVERIFY(writeTextFixture(single.toLocalFile(), file.fileName()));
         auto doc = Document::open(QUrl::fromLocalFile(file.fileName()));
         QVERIFY2(doc->error.isEmpty(), qPrintable(doc->error));
         auto details = doc->properties(0);
         QCOMPARE(details["fields"].toMap()["Title"].toString(), QStringLiteral("Example"));
         QCOMPARE(details["text"].toString(), QStringLiteral("Есть"));
+        Pages pages;
+        Reader reader(dir.path(), &pages);
+        reader.openPrivate(QUrl::fromLocalFile(file.fileName()));
+        QTRY_VERIFY(!reader.busy);
+        QVERIFY2(reader.error.isEmpty(), qPrintable(reader.error));
+        QSignalSpy spy(&reader, &Reader::linksReady);
+        reader.requestLinks(0);
+        QTRY_COMPARE(spy.size(), 1);
+        auto links = spy.first().at(2).toList();
+        QCOMPARE(links.size(), 3);
+        auto link = links.first().toMap();
+        QCOMPARE(link.value("target").toInt(), 0);
+        QCOMPARE(link.value("x").toDouble(), .1);
+        QCOMPARE(link.value("y").toDouble(), .4);
+        QCOMPARE(link.value("width").toDouble(), .2);
+        QCOMPARE(link.value("height").toDouble(), .4);
+        auto oval = links.at(1).toMap();
+        QCOMPARE(oval.value("shape").toString(), "oval");
+        QCOMPARE(oval.value("x").toDouble(), .4);
+        QCOMPARE(oval.value("y").toDouble(), .4);
+        QCOMPARE(oval.value("width").toDouble(), .2);
+        QCOMPARE(oval.value("height").toDouble(), .4);
+        auto triangle = links.at(2).toMap();
+        QCOMPARE(triangle.value("shape").toString(), "poly");
+        QCOMPARE(triangle.value("x").toDouble(), .7);
+        QCOMPARE(triangle.value("y").toDouble(), .4);
+        QCOMPARE(triangle.value("width").toDouble(), .2);
+        QCOMPARE(triangle.value("height").toDouble(), .4);
+        const auto points = triangle.value("points").toList();
+        QCOMPARE(points.size(), 3);
+        QCOMPARE(points.first().toMap().value("x").toDouble(), .7);
+        QCOMPARE(points.first().toMap().value("y").toDouble(), .8);
+        QCOMPARE(points.last().toMap().value("x").toDouble(), .8);
+        QCOMPARE(points.last().toMap().value("y").toDouble(), .4);
+        auto check = [&](bool matchCase, bool whole, int expected) {
+            reader.search("кот", matchCase, whole);
+            QCOMPARE(reader.searchState(), "searching");
+            QTRY_COMPARE(reader.searchState(), "ready");
+            QCOMPARE(reader.matches().size(), expected);
+        };
+        check(false, false, 4);
+        check(true, false, 3);
+        check(false, true, 3);
+        check(true, true, 2);
+        reader.search("лиса", false, false);
+        reader.search("белый   кот", false, false);
+        QTRY_COMPARE(reader.searchState(), "ready");
+        QCOMPARE(reader.matches().size(), 1);
+        auto match = reader.matches().first().toMap();
+        QCOMPARE(match.value("text").toString(), "Белый кот");
+        QCOMPARE(match.value("after").toString(), ".");
+        const auto rects = match.value("rects").toList();
+        QCOMPARE(rects.size(), 2);
+        QCOMPARE(rects.first().toMap().value("x").toDouble(), .58);
+        QCOMPARE(rects.first().toMap().value("y").toDouble(), .2);
+        reader.search("лиса", false, false);
+        QTRY_COMPARE(reader.searchState(), "ready");
+        QVERIFY(reader.matches().isEmpty());
+        reader.search("кот", false, false);
+        reader.open(book);
+        QTRY_VERIFY(!reader.busy);
+        QCOMPARE(reader.searchState(), "idle");
+        QCOMPARE(reader.book["labels"].toStringList(), QStringList({"", "", ""}));
+        reader.search("кот", false, false);
+        QTRY_COMPARE(reader.searchState(), "noText");
+        reader.back();
+        QCOMPARE(reader.searchState(), "idle");
+
+        // INFO orientation 6 is one quarter turn counterclockwise.
+        QVERIFY(file.open(QIODevice::ReadOnly));
+        QByteArray data = file.readAll();
+        file.close();
+        data[33] = 6;
+        QFile rotated(dir.filePath("rotated.djvu"));
+        QVERIFY(rotated.open(QIODevice::WriteOnly));
+        QCOMPARE(rotated.write(data), data.size());
+        rotated.close();
+        auto turned = Document::open(QUrl::fromLocalFile(rotated.fileName()));
+        QVERIFY(turned->error.isEmpty());
+        std::atomic_bool cancelled{false};
+        auto found = turned->search("Белый", false, false, cancelled);
+        QCOMPARE(found.matches.size(), 1);
+        auto boxes = found.matches.first().toMap().value("rects").toList();
+        QCOMPARE(boxes.size(), 1);
+        auto box = boxes.first().toMap();
+        QCOMPARE(box.value("x").toDouble(), .2);
+        QCOMPARE(box.value("y").toDouble(), .28);
+
+        // DjVuLibre exposes an empty page for text chunks without any zone tree.
+        data[33] = 1;
+        data.truncate(data.indexOf("TXTa") + 4);
+        data += QByteArray::fromHex("00000007000004") + "Book";
+        data += char(0);
+        QDataStream update(&data, QIODevice::ReadWrite);
+        QVERIFY(update.device()->seek(8));
+        update << quint32(data.size() - 12);
+        QFile plain(dir.filePath("plain.djvu"));
+        QVERIFY(plain.open(QIODevice::WriteOnly));
+        QCOMPARE(plain.write(data), data.size());
+        plain.close();
+        auto noZones = Document::open(QUrl::fromLocalFile(plain.fileName()));
+        QVERIFY(noZones->error.isEmpty());
+        QCOMPARE(noZones->search("book", false, false, cancelled).state, "noText");
     }
     void skippedOutlineParent() {
         auto doc = Document::open(QUrl::fromLocalFile(QFINDTESTDATA("outline.djvu")));
@@ -155,7 +240,13 @@ private slots:
         QCOMPARE(image("1/0/0").size(), QSize(101, 67));
         QCOMPARE(image("2/0/0").pixel(99, 149), normal.pixel(0, 0));
         QVERIFY(p.requestImage("9/0", nullptr, {100, 0}).isNull());
-        QVERIFY(!image("0/1/0").isNull());
+        QSignalSpy crops(&p, &Pages::cropReady);
+        QVERIFY(!image("1/1/0").isNull());
+        QCOMPARE(crops.size(), 1);
+        QCOMPARE(crops.first().at(2).toInt(), 1);
+        auto crop = crops.first().at(4).toRectF();
+        QVERIFY(crop.isValid());
+        QVERIFY(QRectF(0, 0, 1, 1).contains(crop));
         auto night = image("0/0/1");
         auto lighter = image("0/0/0/30/0");
         QVERIFY(lighter != normal);
@@ -227,6 +318,30 @@ private slots:
         db.close();
         Reader upgraded(existing.path(), &p);
         QCOMPARE(upgraded.theme, 0);
+    }
+    void thumbnailColumns() {
+        QTemporaryDir dir;
+        Pages p;
+        {
+            Reader r(dir.path(), &p);
+            QCOMPARE(r.thumbnailColumns, 2);
+            QSignalSpy changes(&r, &Reader::thumbnailColumnsChanged);
+            QVERIFY(r.setProperty("thumbnailColumns", 1));
+            QCOMPARE(r.thumbnailColumns, 1);
+            r.setThumbnailColumns(3);
+            r.setThumbnailColumns(3);
+            r.setThumbnailColumns(0);
+            r.setThumbnailColumns(4);
+            QCOMPARE(r.thumbnailColumns, 3);
+            QCOMPARE(changes.count(), 2);
+        }
+        {
+            Reader r(dir.path(), &p);
+            QCOMPARE(r.thumbnailColumns, 3);
+        }
+        QSettings(dir.filePath("session.ini"), QSettings::IniFormat).setValue("thumbnailColumns", 4);
+        Reader restored(dir.path(), &p);
+        QCOMPARE(restored.thumbnailColumns, 2);
     }
     void theme() {
         QTemporaryDir dir;

@@ -1,4 +1,5 @@
 #include "reader.h"
+#include <QPolygonF>
 #include <algorithm>
 #include <cstdlib>
 #include <libdjvu/ddjvuapi.h>
@@ -6,6 +7,8 @@
 
 struct Document::Impl {
     QMutex mutex;
+    QHash<QString, int> ids;
+    QList<int> rotations;
     ddjvu_context_t *ctx = ddjvu_context_create("DjVuReader");
     ddjvu_document_t *doc = nullptr;
     ~Impl() {
@@ -22,6 +25,12 @@ struct Document::Impl {
     }
 };
 
+static QRectF rotated(QRectF rect, int turns) {
+    for (int i = 0; i < (turns + 4) % 4; ++i)
+        rect = QRectF(1 - rect.bottom(), rect.left(), rect.height(), rect.width());
+    return rect;
+}
+
 static void walk(miniexp_t items, const QHash<QString, int> &ids, Document &book, int depth = 0,
                  int nesting = 0) {
     if (nesting > 64)
@@ -36,7 +45,8 @@ static void walk(miniexp_t items, const QHash<QString, int> &ids, Document &book
             QString link = QString::fromUtf8(miniexp_to_str(target));
             if (link.startsWith('#')) {
                 auto key = QUrl::fromPercentEncoding(link.mid(1).toUtf8());
-                int page = ids.value(key, key.toInt() - 1);
+                const int number = key.toInt();
+                int page = ids.value(key, number > 0 ? number - 1 : -1);
                 if (page >= 0 && page < book.ratios.size()) {
                     ++childDepth;
                     book.outline.append(
@@ -86,24 +96,32 @@ std::shared_ptr<Document> Document::open(const QUrl &url) {
             d.drain();
         if (status != DDJVU_JOB_OK || info.width <= 0 || info.height <= 0)
             return b;
+        d.rotations.append(info.rotation);
         b->scans.append(QVariantMap{{"width", info.width}, {"height", info.height}, {"dpi", info.dpi}});
         b->ratios.append(qBound(.05, double(info.height) / info.width, 20.));
     }
     miniexp_t toc;
     while ((toc = ddjvu_document_get_outline(doc)) == miniexp_dummy)
         d.drain();
+    b->labels.resize(count);
+    for (int i = 0; i < ddjvu_document_get_filenum(doc); i++) {
+        ddjvu_fileinfo_t f{};
+        if (ddjvu_document_get_fileinfo(doc, i, &f) != DDJVU_JOB_OK || f.pageno < 0 || f.pageno >= count)
+            continue;
+        const auto id = QString::fromUtf8(f.id);
+        const auto name = QString::fromUtf8(f.name);
+        const auto title = QString::fromUtf8(f.title).simplified();
+        if (!id.isEmpty())
+            d.ids.insert(id, f.pageno);
+        if (!name.isEmpty())
+            d.ids.insert(name, f.pageno);
+        // DjVuLibre falls back to the file name when there is no explicit title.
+        if (title != name && title != id && title != QString::number(f.pageno + 1))
+            b->labels[f.pageno] = title;
+    }
     if (miniexp_consp(toc)) {
-        QHash<QString, int> ids;
-        for (int i = 0; i < ddjvu_document_get_filenum(doc); i++) {
-            ddjvu_fileinfo_t f{};
-            if (ddjvu_document_get_fileinfo(doc, i, &f) == DDJVU_JOB_OK && f.pageno >= 0) {
-                if (f.id)
-                    ids.insert(QString::fromUtf8(f.id), f.pageno);
-                if (f.name)
-                    ids.insert(QString::fromUtf8(f.name), f.pageno);
-            }
-        }
-        walk(miniexp_cdr(toc), ids, *b);
+        walk(miniexp_cdr(toc), d.ids, *b);
+        ddjvu_miniexp_release(doc, toc);
     }
     b->cover = b->render(0, 128);
     if (!b->cover.isNull()) {
@@ -154,6 +172,233 @@ QVariantMap Document::properties(int page) {
     return result;
 }
 
+namespace {
+QVariantMap geometry(const QRectF &rect) {
+    return {{"x", rect.x()}, {"y", rect.y()}, {"width", rect.width()}, {"height", rect.height()}};
+}
+
+// DjVu uses a bottom-left origin. Text zones supply opposite corners, map areas supply sizes.
+QRectF readRect(miniexp_t node, QSize size, bool area) {
+    double values[4]{};
+    for (int i = 0; i < 4; ++i) {
+        auto n = miniexp_nth(i + 1, node);
+        if (!miniexp_numberp(n))
+            return {};
+        values[i] = miniexp_to_int(n);
+    }
+    const auto [x, y, a, b] = values;
+    const auto w = area ? a : a - x;
+    const auto h = area ? b : b - y;
+    if (w <= 0 || h <= 0)
+        return {};
+    return QRectF(x / size.width(), 1 - (y + h) / size.height(), w / size.width(), h / size.height())
+        .intersected(QRectF(0, 0, 1, 1));
+}
+
+struct PageText {
+    struct Zone {
+        qsizetype start, end;
+        QRectF rect;
+    };
+    QString text;
+    QList<Zone> zones;
+
+    bool read(miniexp_t node, QSize size, int rotation, int depth = 0) {
+        if (depth > 12)
+            return false;
+        const QRectF rect = rotated(readRect(node, size, false), -rotation);
+        auto rest = node;
+        // Skip the zone type and its four coordinates.
+        for (int i = 0; i < 5; ++i)
+            rest = miniexp_cdr(rest);
+        for (; miniexp_consp(rest); rest = miniexp_cdr(rest)) {
+            const auto part = miniexp_car(rest);
+            if (miniexp_consp(part)) {
+                if (!read(part, size, rotation, depth + 1))
+                    return false;
+            } else if (miniexp_stringp(part)) {
+                const auto word = QString::fromUtf8(miniexp_to_str(part)).simplified();
+                if (word.isEmpty())
+                    continue;
+                if (zones.size() >= 100000 || text.size() + word.size() > 2000000)
+                    return false;
+                if (!text.isEmpty())
+                    text += ' ';
+                const auto start = text.size();
+                text += word;
+                // A page-only OCR zone has no useful location for a match.
+                zones.append({start, text.size(), depth == 0 ? QRectF{} : rect});
+            }
+        }
+        return true;
+    }
+
+    bool wordCharacter(qsizetype pos) const {
+        if (pos < 0 || pos >= text.size())
+            return false;
+        auto ch = text.at(pos);
+        return ch.isLetterOrNumber() || ch.isMark() || ch == '_';
+    }
+};
+} // namespace
+
+Document::SearchResult Document::search(const QString &term, bool matchCase, bool whole,
+                                        const std::atomic_bool &cancelled) {
+    SearchResult result{"noText", {}};
+    if (term.isEmpty() || term.size() > 2048)
+        return {"error", {}};
+    qsizetype rectBudget = 20000;
+    for (int page = 0; page < scans.size() && !cancelled; ++page) {
+        PageText content;
+        {
+            // Release the decoder between pages so rendering and annotation requests can interleave.
+            QMutexLocker lock(&data->mutex);
+            if (cancelled)
+                break;
+            miniexp_t expr;
+            while ((expr = ddjvu_document_get_pagetext(data->doc, page, "word")) == miniexp_dummy)
+                data->drain();
+            if (expr == miniexp_nil)
+                continue;
+            if (!miniexp_consp(expr))
+                return {"error", {}};
+            auto release = qScopeGuard([&] { ddjvu_miniexp_release(data->doc, expr); });
+            const auto scan = scans.at(page).toMap();
+            QSize size(scan.value("width").toInt(), scan.value("height").toInt());
+            const int rotation = data->rotations.at(page);
+            if (rotation % 2)
+                size.transpose();
+            if (!content.read(expr, size, rotation))
+                return {"error", {}};
+        }
+        const auto &text = content.text;
+        if (text.isEmpty())
+            continue;
+        result.state = "ready";
+        qsizetype zone = 0;
+        for (qsizetype from = 0; !cancelled;) {
+            const auto start = text.indexOf(term, from, matchCase ? Qt::CaseSensitive : Qt::CaseInsensitive);
+            if (start < 0)
+                break;
+            const auto end = start + term.size();
+            if (whole && (content.wordCharacter(start - 1) || content.wordCharacter(end))) {
+                from = start + 1;
+                continue;
+            }
+            if (result.matches.size() >= 5000) {
+                result.limited = true;
+                return result;
+            }
+            from = end;
+            QVariantList rects;
+            while (zone < content.zones.size() && content.zones.at(zone).end <= start)
+                ++zone;
+            for (auto i = zone; i < content.zones.size() && content.zones.at(i).start < end; ++i) {
+                auto rect = content.zones.at(i).rect;
+                if (rect.isEmpty())
+                    continue;
+                if (--rectBudget < 0) {
+                    result.limited = true;
+                    return result;
+                }
+                rects.append(geometry(rect));
+            }
+            const auto prefix = qMin<qsizetype>(start, 42);
+            result.matches.append(QVariantMap{{"page", page},
+                                              {"before", text.mid(start - prefix, prefix)},
+                                              {"text", text.mid(start, term.size())},
+                                              {"after", text.mid(end, 42)},
+                                              {"rects", rects}});
+        }
+    }
+    return result;
+}
+
+static QVariantMap linkGeometry(miniexp_t shape, QSize size, int &pointBudget) {
+    if (!miniexp_consp(shape))
+        return {};
+    const auto kind = miniexp_car(shape);
+    if (kind == miniexp_symbol("rect") || kind == miniexp_symbol("oval")) {
+        const auto rect = readRect(shape, size, true);
+        if (rect.isEmpty())
+            return {};
+        auto map = geometry(rect);
+        if (kind == miniexp_symbol("oval"))
+            map["shape"] = "oval";
+        return map;
+    }
+    if (kind != miniexp_symbol("poly"))
+        return {};
+    QPolygonF polygon;
+    for (auto rest = miniexp_cdr(shape); rest; rest = miniexp_cddr(rest)) {
+        if (polygon.size() >= 1024 || pointBudget <= 0 || !miniexp_consp(rest))
+            return {};
+        const auto x = miniexp_car(rest);
+        const auto y = miniexp_cadr(rest);
+        if (!miniexp_numberp(x) || !miniexp_numberp(y))
+            return {};
+        --pointBudget;
+        polygon.append(
+            QPointF(double(miniexp_to_int(x)) / size.width(), 1 - double(miniexp_to_int(y)) / size.height()));
+    }
+    const auto bounds = polygon.boundingRect().intersected(QRectF(0, 0, 1, 1));
+    if (polygon.size() < 3 || bounds.isEmpty())
+        return {};
+    QVariantList points;
+    for (const auto &point : std::as_const(polygon))
+        points.append(QVariantMap{{"x", point.x()}, {"y", point.y()}});
+    auto map = geometry(bounds);
+    map["shape"] = "poly";
+    map["points"] = points;
+    return map;
+}
+
+QVariantList Document::links(int page) {
+    if (page < 0 || page >= scans.size())
+        return {};
+    QMutexLocker lock(&data->mutex);
+    miniexp_t anno;
+    while ((anno = ddjvu_document_get_pageanno(data->doc, page)) == miniexp_dummy)
+        data->drain();
+    if (!miniexp_consp(anno))
+        return {};
+    auto areas = ddjvu_anno_get_hyperlinks(anno);
+    auto release = qScopeGuard([&] {
+        std::free(static_cast<void *>(areas));
+        ddjvu_miniexp_release(data->doc, anno);
+    });
+    const auto scan = scans.at(page).toMap();
+    const QSize size(scan.value("width").toInt(), scan.value("height").toInt());
+    QVariantList links;
+    int pointBudget = 16384;
+    for (int i = 0; areas && areas[i] && links.size() < 1024; ++i) {
+        auto dest = miniexp_cadr(areas[i]);
+        if (miniexp_consp(dest) && miniexp_car(dest) == miniexp_symbol("url"))
+            dest = miniexp_cadr(dest);
+        if (!miniexp_stringp(dest))
+            continue;
+        const auto url = QByteArray(miniexp_to_str(dest));
+        if (!url.startsWith('#'))
+            continue;
+        const auto key = QUrl::fromPercentEncoding(url.mid(1));
+        bool ok = false;
+        const qint64 number = key.toInt(&ok);
+        qint64 target = data->ids.value(key, -1);
+        if (target < 0 && ok) {
+            const bool relative = key.startsWith('+') || key.startsWith('-');
+            target = relative ? page + number : number - 1;
+        }
+        if (target < 0 || target >= scans.size())
+            continue;
+        auto map = linkGeometry(miniexp_nth(3, areas[i]), size, pointBudget);
+        if (map.isEmpty())
+            continue;
+        map["target"] = int(target);
+        links.append(map);
+    }
+    return links;
+}
+
 QImage Document::render(int index, int width, int layer, bool *fallback) {
     if (fallback)
         *fallback = false;
@@ -171,7 +416,7 @@ QImage Document::render(int index, int width, int layer, bool *fallback) {
         data->drain();
     if (ddjvu_page_decoding_error(page))
         return {};
-    double ratio = ratios[index].toDouble();
+    double ratio = ratios.at(index).toDouble();
     int w = qBound(1, width, qMin(4096, int(std::sqrt(9000000 / ratio))));
     int h = qMax(1, qRound(w * ratio));
     QImage image(w, h, QImage::Format_RGB888);
@@ -200,7 +445,7 @@ QImage Document::render(int index, int width, int layer, bool *fallback) {
 }
 
 // Keep the page aspect ratio so trimming cannot move the reading position.
-static QImage trimPaper(const QImage &image) {
+static QImage trimPaper(const QImage &image, QRectF &crop) {
     const int w = image.width(), h = image.height();
     int left = w, top = h, right = -1, bottom = -1;
     for (int y = 0; y < h; ++y) {
@@ -220,8 +465,10 @@ static QImage trimPaper(const QImage &image) {
     const double scale =
         qBound(.55, qMax(double(right - left + 1) / w, double(bottom - top + 1) / h) + .04, 1.);
     const int cw = qCeil(scale * w), ch = qCeil(scale * h);
-    return image.copy(qBound(0, (left + right + 1 - cw) / 2, w - cw),
-                      qBound(0, (top + bottom + 1 - ch) / 2, h - ch), cw, ch);
+    const int x = qBound(0, (left + right + 1 - cw) / 2, w - cw);
+    const int y = qBound(0, (top + bottom + 1 - ch) / 2, h - ch);
+    crop = QRectF(double(x) / w, double(y) / h, double(cw) / w, double(ch) / h);
+    return image.copy(x, y, cw, ch);
 }
 
 static void tone(QImage &image, int mode, int brightness, int contrast, int gamma, int temperature) {
@@ -271,7 +518,7 @@ QImage Pages::requestImage(const QString &id, QSize *size, const QSize &requeste
     bool trim = parts.value(3) == "1";
     double width = requested.width() * (trim ? 1.35 : 1.);
     if (turns % 2)
-        width /= doc->ratios[page].toDouble();
+        width /= doc->ratios.at(page).toDouble();
     const int layer = parts.value(7).toInt();
     bool fallback = false;
     auto result = doc->render(page, qCeil(qMin(width, 4096.)), layer, &fallback);
@@ -279,8 +526,11 @@ QImage Pages::requestImage(const QString &id, QSize *size, const QSize &requeste
         emit layerMissing(doc->serial, page, layer);
     if (result.isNull())
         return {};
-    if (trim)
-        result = trimPaper(result);
+    if (trim) {
+        QRectF crop(0, 0, 1, 1);
+        result = trimPaper(result, crop);
+        emit cropReady(doc->serial, page, turns, layer, rotated(crop, turns));
+    }
     tone(result, parts.value(4).toInt(), qBound(-50, parts.value(5).toInt(), 50),
          qBound(-75, parts.value(6).toInt(), 100), qBound(50, parts.value(8, "100").toInt(), 150),
          qBound(-100, parts.value(9).toInt(), 100));
