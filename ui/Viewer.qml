@@ -276,7 +276,8 @@ Item {
         toc.stepMatch(direction);
     }
     function pageLabel(i) {
-        const label = book?.labels?.[i];
+        const labels = book?.labels;
+        const label = labels && labels[i];
         const n = String(i + 1);
         return label && label !== n ? label + " (" + n + ")" : n;
     }
