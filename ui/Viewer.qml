@@ -50,10 +50,11 @@ Item {
         return turns % 2 ? 1 / r : r;
     }
     readonly property real available: Math.max(1, scroll.width - Math.max(12, Math.min(48, scroll.width - 552)))
-    // Reference the original 960 x 740 window, excluding margins and both bars.
     readonly property real rowRatio: mode && count ? Math.max(ratio(first), columns === 2 ? ratio(first + 1) : 0) : 0
-    readonly property real referenceWidth: rowRatio ? Math.min(columns === 2 ? 450 : 912, 622 / rowRatio) : 912
-    readonly property real baseWidth: Math.min(referenceWidth, fittedWidth)
+    // Reserve both bars even when hidden so auto-hide cannot change the page scale.
+    readonly property real pageHeight: Math.max(1, height - header.implicitHeight - footer.implicitHeight - 12)
+    readonly property real referenceWidth: Math.min(912, fittedWidth)
+    readonly property real baseWidth: rowRatio ? Math.min(referenceWidth, pageHeight / rowRatio) : referenceWidth
     readonly property real sheetWidth: baseWidth * effectiveZoom
     readonly property real rowWidth: sheetWidth * columns + (columns === 2 ? 12 : 0)
     readonly property real rowHeight: sheetWidth * rowRatio
@@ -75,12 +76,19 @@ Item {
         }
         return lo;
     }
+    // A larger viewport can temporarily eliminate the scroll range.
+    property real savedY: 0
+    property real savedX: 0
     function fraction() {
+        if (mode && scroll.contentHeight <= scroll.height)
+            return savedY;
         if (mode)
             return scroll.contentY / Math.max(1, scroll.contentHeight - scroll.height);
         return Math.max(0, (scroll.contentY - pageTop(page)) / (pageTop(page + 1) - pageTop(page)));
     }
     function horizontal() {
+        if (mode && scroll.contentWidth <= scroll.width)
+            return savedX;
         return scroll.contentX / Math.max(1, scroll.contentWidth - scroll.width);
     }
     function jump(i, f = 0, x = 0) {
@@ -94,6 +102,8 @@ Item {
         if (ready && mode && (oldColumns !== columns || oldRatio !== rowRatio))
             refitLayout();
         userActivity();
+        savedX = x;
+        savedY = f;
         let limit = Math.max(0, scroll.contentHeight - scroll.height);
         scroll.contentY = mode ? f * limit : Math.min(limit, pageTop(i) + f * (pageTop(i + 1) - pageTop(i)));
         scroll.contentX = Math.max(0, scroll.contentWidth - scroll.width) * x;
@@ -231,16 +241,9 @@ Item {
     function setPanelsHidden(hidden) {
         hidePreview.stop();
         previewEdge = 0;
-        // Preserve the relative scroll position when the viewport height changes.
-        const preserve = ready && mode && panelsHidden !== hidden;
-        const y = preserve ? fraction() : 0;
-        const x = preserve ? horizontal() : 0;
-        panelsHidden = hidden;
-        if (preserve) {
+        if (ready && mode && panelsHidden !== hidden)
             scroll.cancelFlick();
-            scroll.contentY = y * Math.max(0, scroll.contentHeight - scroll.height);
-            scroll.contentX = x * Math.max(0, scroll.contentWidth - scroll.width);
-        }
+        panelsHidden = hidden;
         if (ready && !popupOpen)
             scroll.forceActiveFocus();
     }
@@ -335,6 +338,7 @@ Item {
             gamma,
             temperature,
             speed,
+            viewportFit: true,
             fitKind,
             fittedZoom
         });
@@ -364,7 +368,9 @@ Item {
         // saved page and viewport are known, before applying scroll offsets.
         selected = book.page;
         const legacy = book.display;
-        if (!fittedZoom && legacy.widthFit)
+        if (mode && fitKind && !legacy.viewportFit)
+            refitLayout();
+        else if (!fittedZoom && legacy.widthFit)
             setScale(fittedWidth / baseWidth, "width");
         else if (!fittedZoom && !mode && legacy.fitRatio > 0)
             setScale(wholePageZoom(legacy.fitRatio), "page");
@@ -499,7 +505,8 @@ Item {
         }
         visible: !view.panelsHidden || view.previewEdge === Qt.TopEdge
         width: parent.width
-        height: visible ? 56 : 0
+        implicitHeight: 56
+        height: visible ? implicitHeight : 0
         color: win.kit.paper
         RowLayout {
             anchors.fill: parent
@@ -652,16 +659,29 @@ Item {
         clip: true
         contentWidth: Math.max(width, view.rowWidth)
         contentHeight: view.mode ? Math.max(height, view.rowHeight) : view.count && view.offsets.length > view.count ? Math.max(view.pageTop(view.count), view.pageTop(view.count - 1) + height) : 0
+        readonly property real rangeX: view.mode ? Math.max(0, contentWidth - width) : 0
+        readonly property real rangeY: view.mode ? Math.max(0, contentHeight - height) : 0
+        onRangeXChanged: if (rangeX > 0)
+            contentX = view.savedX * rangeX
+        onRangeYChanged: if (rangeY > 0)
+            contentY = view.savedY * rangeY
         onContentHeightChanged: view.syncWidth()
         boundsBehavior: Flickable.StopAtBounds
         onContentYChanged: {
+            // Flickable may clamp an offset before its new range is published.
+            if (rangeY > 0 && rangeY === contentHeight - height)
+                view.savedY = contentY / rangeY;
             if (view.previousWidth === view.sheetWidth)
                 view.previousY = contentY;
             if (view.ready && !view.playing)
                 saveLater.restart();
         }
-        onContentXChanged: if (view.ready)
-            saveLater.restart()
+        onContentXChanged: {
+            if (rangeX > 0 && rangeX === contentWidth - width)
+                view.savedX = contentX / rangeX;
+            if (view.ready)
+                saveLater.restart();
+        }
         ScrollBar.vertical: ScrollBar {}
         ScrollBar.horizontal: ScrollBar {}
         Keys.onPressed: event => {
@@ -825,7 +845,8 @@ Item {
         visible: !view.panelsHidden || view.previewEdge === Qt.BottomEdge
         anchors.bottom: parent.bottom
         width: parent.width
-        height: visible ? 50 : 0
+        implicitHeight: 50
+        height: visible ? implicitHeight : 0
         color: win.kit.paper
         RowLayout {
             anchors.fill: parent
