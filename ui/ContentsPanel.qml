@@ -8,8 +8,36 @@ SidePanel {
     readonly property var entries: viewer.book ? viewer.book.outline : []
     property int currentSection: -1
     property var collapsed: ({})
-    interactive: entries.length > 0
-    width: Math.min(viewer.width * .9, 390)
+    readonly property bool keepOpenAfterVisit: viewer.width > 850
+    property int tab: entries.length ? 0 : 1
+    property int matchIndex: -1
+    readonly property bool searchActive: tab === 2
+    width: Math.min(viewer.width, 368)
+    modal: true
+    closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
+    palette.text: win.kit.ink
+    palette.windowText: win.kit.ink
+    palette.highlight: win.kit.accent
+    palette.button: win.kit.tint
+
+    function openNavigation() {
+        if (!entries.length && tab === 0)
+            tab = 1;
+        open();
+    }
+    function openSearch() {
+        tab = 2;
+        open();
+        search.focusQuery();
+    }
+    function stepMatch(direction) {
+        tab = 2;
+        search.step(direction);
+    }
+    function finishVisit() {
+        if (!keepOpenAfterVisit)
+            close();
+    }
 
     // Keep source indices stable when branches are folded.
     function rebuild() {
@@ -62,22 +90,52 @@ SidePanel {
         else
             list.positionViewAtIndex(list.model.findIndex(row => row.sourceIndex === best), ListView.Center);
     }
-    onAboutToShow: reveal(viewer.page)
+    onAboutToShow: {
+        if (tab === 0)
+            reveal(viewer.page);
+    }
+    onTabChanged: {
+        if (visible && tab === 0)
+            reveal(viewer.page);
+        if (visible && searchActive)
+            search.focusQuery();
+    }
+    Connections {
+        target: toc.viewer
+        function onPageChanged() {
+            if (toc.visible && toc.tab === 0)
+                toc.reveal(toc.viewer.page);
+        }
+    }
     contentItem: ColumnLayout {
         spacing: 0
         PanelHeader {
-            title: qsTranslate("Reader", "Содержание")
+            title: qsTranslate("Reader", "Навигация")
             titleName: "contentsTitle"
             closeName: "closeContents"
             onDismissed: toc.close()
         }
-        Rectangle {
-            Layout.fillWidth: true
-            Layout.preferredHeight: 1
-            color: win.kit.line
+        SegmentedControl {
+            Layout.leftMargin: 16
+            Layout.rightMargin: 16
+            Layout.bottomMargin: 12
+            readonly property int firstTab: toc.entries.length ? 0 : 1
+            labels: [qsTranslate("Reader", "Содержание"), qsTranslate("Reader", "Страницы"), qsTranslate("Reader", "Поиск")].slice(firstTab)
+            current: toc.tab - firstTab
+            onChosen: choice => toc.tab = choice + firstTab
+        }
+        ThumbnailPane {
+            panel: toc
+            visible: toc.tab === 1
+        }
+        SearchPane {
+            id: search
+            panel: toc
+            visible: toc.searchActive
         }
         ListView {
             id: list
+            visible: toc.tab === 0
             objectName: "chapterList"
             Layout.fillWidth: true
             Layout.fillHeight: true
@@ -118,7 +176,10 @@ SidePanel {
                         color: chapter.current ? win.kit.accent : win.kit.ink
                     }
                     Text {
-                        text: chapter.modelData.page + 1
+                        text: toc.viewer.pageLabel(chapter.modelData.page)
+                        Layout.maximumWidth: 90
+                        textFormat: Text.PlainText
+                        elide: Text.ElideRight
                         color: win.kit.accent
                         font.bold: chapter.current
                     }
@@ -128,8 +189,8 @@ SidePanel {
                     color: chapter.current ? win.kit.tint : chapter.hovered ? win.kit.soft : win.kit.paper
                 }
                 onClicked: {
-                    toc.viewer.jump(modelData.page);
-                    toc.close();
+                    toc.viewer.visit(modelData.page, true);
+                    toc.finishVisit();
                 }
             }
         }

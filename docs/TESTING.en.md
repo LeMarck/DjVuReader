@@ -10,9 +10,13 @@ ctest --test-dir build --output-on-failure
 
 - [updates](../tests/updates.cpp) covers version checks, package selection and network errors without contacting GitHub.
 - [reader](../tests/test.cpp) checks rendering, numeric and named outline links, reading history, session recovery, missing files and corrupt documents.
-- [interface](../tests/ui.cpp) simulates drag and drop, outline navigation and reopening a recent book. It also checks a narrow window and a book without an outline. Set `READER_SCREENSHOTS=1` before running CTest to save screenshots.
+- [interface](../tests/ui.cpp) simulates drag and drop, outline navigation and reopening a recent book. It also checks thumbnails in narrow windows, visibility of the current thumbnail frame when switching column counts, search, percentage input, navigation history and position retention when opening the panel. Set `READER_SCREENSHOTS=1` before running CTest to save screenshots.
+
+In a 1,024-pixel-wide window, the search tests check that all highlighted words remain visible beside the panel at 175% zoom on the left page of a spread and 100% on the right. Closing the panel clears the temporary offset. Reopening it reveals the selected match again. At 850 pixels, selecting a result closes the panel.
 
 The UI tests use Qt’s software renderer and run offscreen. Check native file pickers and trackpad gestures manually.
+
+The 201-page [navigation.djvu](../tests/navigation.djvu) uses the label iv on pages 12 and 13, links page 52 to 170 and includes searchable text on pages 54 and 170. The 1,000-page [scans.djvu](../tests/scans.djvu) has no text layer or outline and contains an illustration on page 997. Tests use temporary profiles and verify settings by reloading a profile within the same process.
 
 ## Code quality
 

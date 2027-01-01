@@ -1,6 +1,7 @@
 #pragma once
 #include "documentwatch.h"
 #include <QtCore>
+#include <atomic>
 #include <QQuickImageProvider>
 #include <QSqlDatabase>
 
@@ -11,6 +12,14 @@ struct Document {
     QByteArray fingerprint;
     DocumentWatch::Revision revision;
     QVariantList ratios, outline;
+    QStringList labels;
+    struct SearchResult {
+        QString state;
+        QVariantList matches;
+        bool limited = false;
+    };
+    SearchResult search(const QString &term, bool matchCase, bool whole, const std::atomic_bool &cancelled);
+    QVariantList links(int page);
     QImage cover;
     QVariantList scans;
     QVariantMap properties(int page);
@@ -31,6 +40,7 @@ public:
 
 signals:
     void rendered(int serial, int page);
+    void cropReady(int serial, int page, int turns, int layer, QRectF rect);
     void layerMissing(int serial, int page, int layer);
 
 private:
@@ -40,6 +50,9 @@ private:
 
 class Reader : public QObject {
     Q_OBJECT
+    Q_PROPERTY(QVariantList matches READ matches NOTIFY searchChanged)
+    Q_PROPERTY(QString searchState READ searchState NOTIFY searchChanged)
+    Q_PROPERTY(bool matchesLimited READ matchesLimited NOTIFY searchChanged)
     Q_PROPERTY(QVariantList recent READ recent NOTIFY changed)
     Q_PROPERTY(QVariantMap book MEMBER book NOTIFY changed)
     Q_PROPERTY(int pendingCount READ pendingCount NOTIFY changed)
@@ -56,6 +69,8 @@ class Reader : public QObject {
     Q_PROPERTY(bool privateBook READ isPrivate NOTIFY changed)
     Q_PROPERTY(bool fileChanged READ hasFileChanged NOTIFY changed)
     Q_PROPERTY(int theme MEMBER theme WRITE setTheme NOTIFY themeChanged)
+    Q_PROPERTY(
+        int thumbnailColumns MEMBER thumbnailColumns WRITE setThumbnailColumns NOTIFY thumbnailColumnsChanged)
 public:
     Reader(const QString &folder, Pages *pages);
     ~Reader() override;
@@ -66,6 +81,7 @@ public:
     QString error;
     bool busy = false;
     int theme = 2;
+    int thumbnailColumns = 2;
     int language = 0;
     bool startInLibrary = false;
     bool systemRecentEnabled = true;
@@ -86,10 +102,16 @@ public:
     static bool systemEnglish(const QStringList &languages);
     bool nativeMenus() const;
     bool systemDark() const;
+    QVariantList matches() const { return results.matches; }
+    QString searchState() const { return results.state; }
+    bool matchesLimited() const { return results.limited; }
+    Q_INVOKABLE void search(const QString &term, bool matchCase, bool whole);
+    Q_INVOKABLE void requestLinks(int page);
     Q_INVOKABLE void inspect(int page);
     Q_INVOKABLE void watchGestures(QObject *window);
     bool eventFilter(QObject *, QEvent *) override;
     void setTheme(int value);
+    void setThumbnailColumns(int value);
     Q_INVOKABLE void resume();
     Q_INVOKABLE void open(const QUrl &url);
     Q_INVOKABLE void save(int page, double fraction, double zoom, double horizontal);
@@ -103,18 +125,27 @@ public:
     Q_INVOKABLE void copyPath();
     Q_INVOKABLE void forget(const QString &path);
 signals:
+    void searchChanged();
+    void linksReady(int serial, int page, QVariantList links);
     void menuRequested();
     void replacingBook(bool saveCurrent);
     void changed();
     void languageChanged();
     void startupChanged();
     void themeChanged();
+    void thumbnailColumnsChanged();
+    void cropReady(int serial, int page, int turns, int layer, QRectF rect);
     void layerMissing(int serial, int page, int layer);
     void systemDarkChanged();
     void smartZoom(QPointF position);
     void inspected(int page, QVariantMap details);
 
 private:
+    Document::SearchResult results{"idle", {}};
+    QTimer searchDelay;
+    std::shared_ptr<std::atomic_bool> cancellation;
+    QList<int> linkQueue;
+    void fetchLinks();
     std::weak_ptr<Document> current;
     bool pendingRemoval(const QString &path, qint64 stamp) const;
     enum class OpenMode { Normal, Private, Restore, Reload };

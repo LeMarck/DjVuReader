@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.2.0 — Search and navigation
+
+- Navigation brings together the outline, thumbnails and search. Books without an outline open the panel on the Pages tab. Choose 1, 2 or 3 pages per row. The reader remembers your choice.
+- Search the embedded DjVu text layer by word or phrase. Filter by case or whole words. When word or line coordinates are available, the reader highlights matches. In wide windows, the page shifts as needed to show the match beside the search panel.
+- Follow internal links and use Back and Forward in the Go menu to restore your position and zoom. A temporary return button appears after following a link or choosing a chapter.
+- Enter a percentage such as 75% in the page field. Page labels appear alongside file numbers. Hover over the reading percentage to see how many pages remain in the chapter when its boundaries are known.
+- At 100% zoom, single pages and spreads now use the available window height, including in full screen. The reader keeps your place as you resize the window.
+- The app icon and the logo in the library and About window have a new design.
+- The update dialog groups changes from skipped releases. For subsequent in-app updates, the reader checks package provenance and can restore the previous version after a confirmed startup failure.
+
 ## 1.1.12 — Reading preferences
 
 - Pages follow the app theme by default. Choose Light or Dark under Reading → Page theme for an individual book. Dark pages now retain saturated colours in illustrations.

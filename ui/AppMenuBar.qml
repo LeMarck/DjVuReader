@@ -240,6 +240,14 @@ MenuBar {
     Section {
         id: goMenu
         title: qsTranslate("Reader", "Переход")
+        width: 290
+        Entry {
+            action: bar.cmd.back
+        }
+        Entry {
+            action: bar.cmd.forward
+        }
+        Rule {}
         PageEntry {
             action: bar.cmd.previous
             hint: "←"
@@ -273,6 +281,16 @@ MenuBar {
         }
         Entry {
             action: bar.cmd.contents
+        }
+        Rule {}
+        Entry {
+            action: bar.cmd.find
+        }
+        Entry {
+            action: bar.cmd.nextMatch
+        }
+        Entry {
+            action: bar.cmd.previousMatch
         }
     }
     Section {

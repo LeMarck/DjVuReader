@@ -4,11 +4,13 @@ import QtQuick.Layouts
 Rectangle {
     id: notice
     required property string message
-    required property string buttonName
+    property string buttonName: ""
+    readonly property bool passive: !buttonName
+    property real availableWidth: parent.width
     property string actionText: ""
-    readonly property bool warning: !actionText
+    readonly property bool warning: !passive && !actionText
     signal triggered
-    width: Math.min(parent.width - 32, row.implicitWidth + 32)
+    width: Math.min(availableWidth - 32, row.implicitWidth + (passive ? 34 : 32))
     height: Math.max(50, row.implicitHeight + 18)
     color: win.kit.notice
     border.color: win.kit.noticeBorder
@@ -17,12 +19,13 @@ Rectangle {
     Accessible.name: message
     MouseArea {
         anchors.fill: parent
+        enabled: !notice.passive
         acceptedButtons: Qt.AllButtons
     }
     RowLayout {
         id: row
         x: 17
-        width: parent.width - 29
+        width: parent.width - (notice.passive ? 34 : 29)
         anchors.verticalCenter: parent.verticalCenter
         spacing: 12
         Glyph {
@@ -59,6 +62,7 @@ Rectangle {
         }
         ActionButton {
             id: button
+            visible: !notice.passive
             objectName: notice.buttonName
             text: notice.actionText
             hint: notice.warning ? qsTranslate("Reader", "Закрыть") : ""

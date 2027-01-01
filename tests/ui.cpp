@@ -1,4 +1,5 @@
 #include "reader.h"
+#include "textfixture.h"
 #include "localization.h"
 #ifdef Q_OS_MACOS
 #include "recentbooks.h"
@@ -8,6 +9,8 @@
 #include "updates.h"
 #include "release_reply.h"
 #include <QtTest>
+#include <QSqlQuery>
+#include <QCryptographicHash>
 #include <QQmlApplicationEngine>
 #include <QQuickWindow>
 #include <QStyleHints>
@@ -40,6 +43,28 @@ public:
     bool supported() const { return true; }
 signals:
     void previewChanged();
+};
+
+// Own the QML engine for one isolated session. Reuse the profile to test reopening.
+struct NavigationSession {
+    Pages *pages = new Pages;
+    Reader reader;
+    ReleaseNetwork network;
+    Updates updates;
+    QQmlApplicationEngine engine;
+    QQuickWindow *window = nullptr;
+
+    explicit NavigationSession(const QString &path) : reader(path, pages), updates(path, &network) {
+        network.body = R"({"draft":false,"prerelease":false,"tag_name":"v1.0.0"})";
+        reader.setLanguage(1);
+        reader.setTheme(0);
+        installLocalization(reader, engine);
+        engine.addImageProvider("pages", pages);
+        engine.setInitialProperties(
+            {{"reader", QVariant::fromValue(&reader)}, {"updates", QVariant::fromValue(&updates)}});
+        engine.load(QUrl::fromLocalFile(QFINDTESTDATA("../ui/Main.qml")));
+        window = qobject_cast<QQuickWindow *>(engine.rootObjects().value(0));
+    }
 };
 
 class Ui : public QObject {
@@ -516,6 +541,827 @@ private slots:
         QCOMPARE(network.requests, 2);
         QCOMPARE(network.historyRequests.size(), 4);
     }
+    void navigation() {
+        QCoreApplication::setApplicationVersion(READER_VERSION);
+        QTemporaryDir dir;
+        auto pages = new Pages;
+        Reader reader(dir.path(), pages);
+        ReleaseNetwork network;
+        network.body = R"({"draft":false,"prerelease":false,"tag_name":"v1.0.0"})";
+        Updates updates(dir.path(), &network);
+        QQmlApplicationEngine engine;
+        engine.addImageProvider("pages", pages);
+        engine.setInitialProperties(
+            {{"reader", QVariant::fromValue(&reader)}, {"updates", QVariant::fromValue(&updates)}});
+        engine.load(QUrl::fromLocalFile(QFINDTESTDATA("../ui/Main.qml")));
+        QCOMPARE(engine.rootObjects().size(), 1);
+        auto window = qobject_cast<QQuickWindow *>(engine.rootObjects().first());
+        QVERIFY(window);
+        reader.setTheme(0);
+        window->resize(1024, 740);
+        auto item = [window](const QString &name) { return visualChild(window->contentItem(), name); };
+        reader.open(QUrl::fromLocalFile(QFINDTESTDATA("book.djvu")));
+        QTRY_VERIFY(item("viewer") && item("viewer")->property("ready").toBool());
+        auto v = item("viewer");
+        auto number = item("pageNumber");
+        QVERIFY(number);
+        auto enter = [&](const QString &text) {
+            number->forceActiveFocus();
+            number->setProperty("text", text);
+            QTest::keyClick(window, Qt::Key_Return);
+        };
+        QVERIFY(QMetaObject::invokeMethod(v, "magnify", Q_ARG(QVariant, 1.75)));
+        QVERIFY(QMetaObject::invokeMethod(v, "jump", Q_ARG(QVariant, 0), Q_ARG(QVariant, .2),
+                                          Q_ARG(QVariant, .4)));
+        const auto scroll = item("scroll");
+        QVERIFY(scroll);
+        const auto x = scroll->property("contentX").toReal();
+        const auto y = scroll->property("contentY").toReal();
+        enter("100%");
+        QTRY_COMPARE(v->property("page").toInt(), 2);
+        QVERIFY(QMetaObject::invokeMethod(v, "magnify", Q_ARG(QVariant, 1.0)));
+        QTest::mouseClick(window, Qt::BackButton, {}, QPoint(520, 305));
+        QTRY_COMPARE(v->property("page").toInt(), 0);
+        QCOMPARE(v->property("effectiveZoom").toReal(), 1.75);
+        QVERIFY(qAbs(scroll->property("contentY").toReal() - y) < 1);
+        QVERIFY(qAbs(scroll->property("contentX").toReal() - x) < 1);
+        QTest::mouseClick(window, Qt::ForwardButton, {}, QPoint(520, 305));
+        QTRY_COMPARE(v->property("page").toInt(), 2);
+        enter("0%");
+        QCOMPARE(v->property("page").toInt(), 0);
+        enter("101%");
+        QVERIFY(number->property("invalid").toBool());
+        QTest::keyClick(window, Qt::Key_Escape);
+        QTRY_COMPARE(number->property("text").toString(), "1");
+        enter("2");
+        QCOMPARE(v->property("page").toInt(), 1);
+        QVERIFY(QMetaObject::invokeMethod(v, "visit", Q_ARG(QVariant, 0), Q_ARG(QVariant, true)));
+        auto undo = item("returnPage");
+        QVERIFY(undo && undo->isVisible());
+        QTest::mouseClick(window, Qt::LeftButton, {}, undo->mapToScene({12, 12}).toPoint());
+        QCOMPARE(v->property("page").toInt(), 1);
+        QVERIFY(!undo->isVisible());
+        // Navigation overlays both toolbars without changing the viewport.
+        window->resize(960, 740);
+        QTRY_COMPARE(scroll->width(), 960.);
+        QTRY_COMPARE(scroll->height(), 634.);
+        QVERIFY(QMetaObject::invokeMethod(v, "configure", Q_ARG(QVariant, 1), Q_ARG(QVariant, 1),
+                                          Q_ARG(QVariant, 1.25)));
+        QVERIFY(QMetaObject::invokeMethod(v, "jump", Q_ARG(QVariant, 0), Q_ARG(QVariant, .65),
+                                          Q_ARG(QVariant, .3)));
+        const auto initialY = scroll->property("contentY").toReal();
+        QVERIFY(initialY > 1);
+        const auto initialWidth = v->property("sheetWidth");
+        const auto initialX = scroll->property("contentX").toReal();
+        auto nav = window->findChild<QObject *>("drawer");
+        QVERIFY(nav);
+        QVERIFY(QMetaObject::invokeMethod(v, "navigate"));
+        QTRY_VERIFY(nav->property("opened").toBool());
+        QCOMPARE(nav->property("y").toReal(), 0.);
+        QCOMPARE(nav->property("height").toReal(), v->height());
+        QCOMPARE(scroll->width(), v->width());
+        QCOMPARE(v->property("sheetWidth"), initialWidth);
+        QVERIFY(qAbs(scroll->property("contentX").toReal() - initialX) < 1);
+        QCOMPARE(scroll->property("contentY").toReal(), initialY);
+        QTest::mouseClick(window, Qt::LeftButton, {}, QPoint(520, 305));
+        QTRY_VERIFY(!nav->property("visible").toBool());
+        QTRY_VERIFY(qAbs(scroll->property("contentY").toReal() - initialY) < 1);
+        QCOMPARE(v->property("sheetWidth"), initialWidth);
+        QVERIFY(qAbs(scroll->property("contentX").toReal() - initialX) < 1);
+        QTest::keyClick(window, Qt::Key_F, Qt::ControlModifier);
+        QTRY_VERIFY(item("searchField") && item("searchField")->hasActiveFocus());
+        QTest::keyClick(window, Qt::Key_A);
+        QTRY_COMPARE(reader.searchState(), "noText");
+        QTRY_VERIFY(item("showThumbnails") && item("showThumbnails")->isVisible());
+        QTest::mouseClick(window, Qt::LeftButton, {}, item("showThumbnails")->mapToScene({20, 15}).toPoint());
+        QVERIFY(
+            QMetaObject::invokeMethod(v, "jump", Q_ARG(QVariant, 2), Q_ARG(QVariant, 0), Q_ARG(QVariant, 0)));
+        auto grid = item("thumbnails");
+        QVERIFY(grid);
+        QCOMPARE(grid->property("columns").toInt(), 2);
+        auto selector = item("thumbnailColumns");
+        QTRY_VERIFY(selector && selector->isVisible());
+        for (int columns : {3, 1, 2}) {
+            auto button = visualChild(selector, "choice" + QString::number(columns));
+            QVERIFY(button && button->isVisible());
+            QTest::mouseClick(window, Qt::LeftButton, {}, button->mapToScene({12, 12}).toPoint());
+            QTRY_COMPARE(grid->property("columns").toInt(), columns);
+            auto inView = [&](int page) {
+                auto border = item("thumbnailFrame" + QString::number(page));
+                return border && border->isVisible() &&
+                       grid->boundingRect().contains(border->mapRectToItem(grid, border->boundingRect()));
+            };
+            QTRY_VERIFY(inView(2));
+            if (columns == 2) { // Check the rightmost thumbnail as well.
+                QVERIFY(QMetaObject::invokeMethod(v, "jump", Q_ARG(QVariant, 1), Q_ARG(QVariant, 0),
+                                                  Q_ARG(QVariant, 0)));
+                QTRY_VERIFY(inView(1));
+                continue;
+            }
+            QCOMPARE(v->property("page").toInt(), 2);
+        }
+        QMetaObject::invokeMethod(window, "leave");
+        const QString path = dir.filePath("text.djvu");
+        QVERIFY(writeTextFixture(QFINDTESTDATA("single.djvu"), path));
+        reader.open(QUrl::fromLocalFile(path));
+        QTRY_VERIFY(!reader.busy && item("viewer") && item("viewer")->property("ready").toBool());
+        v = item("viewer");
+        QVERIFY(!v->property("canGoBack").toBool());
+        QVERIFY(QMetaObject::invokeMethod(v, "openSearch"));
+        auto drawer = window->findChild<QObject *>("drawer");
+        QVERIFY(drawer);
+        QTRY_VERIFY(drawer->property("opened").toBool());
+        auto field = item("searchField");
+        QVERIFY(field && field->hasActiveFocus());
+        field->setProperty("text", "кот");
+        QVERIFY(QMetaObject::invokeMethod(field, "textEdited"));
+        QTest::keyClick(window, Qt::Key_Return);
+        QTRY_COMPARE(reader.matches().size(), 4);
+        QTRY_COMPARE(v->property("activeHit").toInt(), 0);
+        QVERIFY(item("highlightNotice") && !item("highlightNotice")->isVisible());
+        QTRY_VERIFY(item("match0"));
+        QTest::keyClick(window, Qt::Key_Return);
+        QTRY_COMPARE(v->property("activeHit").toInt(), 1);
+        if (qEnvironmentVariableIsSet("READER_SCREENSHOTS")) {
+            QTest::qWait(400);
+            window->grabWindow().save("search.png");
+        }
+
+        QMetaObject::invokeMethod(window, "leave");
+        const auto plain = dir.filePath("page-only.djvu");
+        QVERIFY(writeTextFixture(QFINDTESTDATA("single.djvu"), plain, false));
+        for (int session = 0; session < 2; ++session) {
+            reader.open(QUrl::fromLocalFile(plain));
+            QTRY_VERIFY(!reader.busy && item("viewer") && item("viewer")->property("ready").toBool());
+            auto notice = item("highlightNotice");
+            QVERIFY(notice && !notice->isVisible());
+            reader.search("кот", false, false);
+            QTRY_COMPARE(reader.matches().size(), 4);
+            QVERIFY(!notice->isVisible());
+            QVERIFY(QMetaObject::invokeMethod(item("viewer"), "visitMatch", Q_ARG(QVariant, 0)));
+            QVERIFY(notice->isVisible());
+            QVERIFY(notice->property("passive").toBool());
+            if (!session) {
+                QElapsedTimer elapsed;
+                elapsed.start();
+                QVERIFY(QMetaObject::invokeMethod(item("viewer"), "visitMatch", Q_ARG(QVariant, 1)));
+                QVERIFY(notice->isVisible());
+                QTRY_VERIFY_WITH_TIMEOUT(!notice->isVisible(), 6000);
+                QVERIFY(elapsed.elapsed() >= 3800);
+                reader.search("Белый", false, false);
+                QTRY_COMPARE(reader.matches().size(), 1);
+                QVERIFY(QMetaObject::invokeMethod(item("viewer"), "visitMatch", Q_ARG(QVariant, 0)));
+                QVERIFY(!notice->isVisible());
+            }
+            QMetaObject::invokeMethod(window, "leave");
+        }
+    }
+    void navigationRoutes() {
+        QCoreApplication::setApplicationVersion(READER_VERSION);
+        QTemporaryDir dir;
+        NavigationSession session(dir.path());
+        auto &reader = session.reader;
+        auto window = session.window;
+        QVERIFY(window);
+        window->resize(1024, 740);
+        auto item = [window](const QString &name) { return visualChild(window->contentItem(), name); };
+        reader.open(QUrl::fromLocalFile(QFINDTESTDATA("navigation.djvu")));
+        QTRY_VERIFY(!reader.busy && item("viewer") && item("viewer")->property("ready").toBool());
+        auto v = item("viewer");
+        auto scroll = item("scroll");
+        auto commands = window->property("commands").value<QObject *>();
+        QVERIFY(scroll && commands);
+        auto enter = [&](const QString &text, int expected) {
+            auto field = item("pageNumber");
+            QVERIFY(field);
+            field->forceActiveFocus();
+            field->setProperty("text", text);
+            QTest::keyClick(window, Qt::Key_Return);
+            QTRY_COMPARE(item("viewer")->property("page").toInt(), expected - 1);
+            QVERIFY(!field->property("invalid").toBool());
+        };
+        auto invalid = [&](int expected) {
+            for (const auto text : {"-1%", "101%", "%"}) {
+                auto field = item("pageNumber");
+                QVERIFY(field);
+                field->forceActiveFocus();
+                field->setProperty("text", text);
+                QTest::keyClick(window, Qt::Key_Return);
+                QVERIFY(field->property("invalid").toBool());
+                QCOMPARE(item("viewer")->property("page").toInt(), expected - 1);
+                QTest::keyClick(window, Qt::Key_Escape);
+            }
+        };
+        enter("100%", 201);
+        invalid(201);
+        enter("0%", 1);
+        for (int n : {12, 13}) {
+            enter(QString::number(n), n);
+            QTRY_COMPARE(item("pageNumber")->property("text").toString(), QString("iv (%1)").arg(n));
+        }
+        for (int n : {51, 59, 60, 61}) {
+            enter(QString::number(n), n);
+            QCOMPARE(v->property("chapterRemaining").toInt(), n == 61 ? -1 : 60 - n);
+        }
+        auto action = [&](const char *name) {
+            auto command = commands->property(name).value<QObject *>();
+            QVERIFY(command && command->property("enabled").toBool());
+            QVERIFY(QMetaObject::invokeMethod(command, "trigger"));
+        };
+        for (int mode : {1, 2, 0}) {
+            QVERIFY(QMetaObject::invokeMethod(v, "configure", Q_ARG(QVariant, mode), Q_ARG(QVariant, 0),
+                                              Q_ARG(QVariant, 1)));
+            enter("52", 52);
+            enter("75%", 151);
+            action("back");
+            QTRY_COMPARE(v->property("page").toInt(), 51);
+#ifdef Q_OS_MACOS
+            QTest::keyClick(window, Qt::Key_BracketRight, Qt::ControlModifier);
+#else
+            QTest::keyClick(window, Qt::Key_Right, Qt::AltModifier);
+#endif
+            QTRY_COMPARE(v->property("page").toInt(), 150);
+        }
+        QVERIFY(QMetaObject::invokeMethod(v, "magnify", Q_ARG(QVariant, 1.75)));
+        QVERIFY(QMetaObject::invokeMethod(v, "jump", Q_ARG(QVariant, 51), Q_ARG(QVariant, .4),
+                                          Q_ARG(QVariant, .5)));
+        const auto top = scroll->property("contentY").toReal();
+        const auto left = scroll->property("contentX").toReal();
+        auto restored = [&] {
+            QTRY_COMPARE(v->property("page").toInt(), 51);
+            QCOMPARE(v->property("effectiveZoom").toReal(), 1.75);
+            QVERIFY(qAbs(scroll->property("contentY").toReal() - top) < 1);
+            QVERIFY(qAbs(scroll->property("contentX").toReal() - left) < 1);
+        };
+        // Wait for the asynchronous annotation and click its centre on page 52.
+        auto linkedPage = [&]() -> QQuickItem * {
+            QList<QQuickItem *> pending{scroll};
+            while (!pending.isEmpty()) {
+                auto child = pending.takeLast();
+                if (child->isVisible() && child->property("pageIndex").toInt() == 51 &&
+                    !child->property("links").toList().isEmpty())
+                    return child;
+                pending.append(child->childItems());
+            }
+            return nullptr;
+        };
+        QTRY_VERIFY(linkedPage());
+        auto sheet = linkedPage();
+        QTest::mouseClick(window, Qt::LeftButton, {},
+                          sheet->mapToScene(sheet->boundingRect().center()).toPoint());
+        QTRY_COMPARE(v->property("page").toInt(), 169);
+        auto undo = item("returnPage");
+        QTRY_VERIFY(undo && undo->isVisible());
+        QTest::mouseClick(window, Qt::LeftButton, {}, undo->mapToScene({15, 15}).toPoint());
+        restored();
+        action("forward");
+        QTRY_COMPARE(v->property("page").toInt(), 169);
+        scroll->setProperty("contentY", scroll->property("contentY").toReal() +
+                                            3 * (1.5 * v->property("sheetWidth").toReal() + 12));
+        QTRY_COMPARE(v->property("page").toInt(), 172);
+        QTest::mouseClick(window, Qt::BackButton, {}, QPoint(520, 305));
+        restored();
+        QTest::mouseClick(window, Qt::ForwardButton, {}, QPoint(520, 305));
+        QTRY_COMPARE(v->property("page").toInt(), 172);
+        action("back");
+        restored();
+        enter("61", 61);
+        QVERIFY(!v->property("canGoForward").toBool());
+        action("back");
+        restored();
+        auto panel = window->findChild<QObject *>("drawer");
+        QVERIFY(panel);
+        for (bool search : {false, true}) {
+            QVERIFY(QMetaObject::invokeMethod(v, search ? "openSearch" : "navigate"));
+            QTRY_VERIFY(panel->property("opened").toBool());
+            if (search) {
+                auto field = item("searchField");
+                QVERIFY(field);
+                field->setProperty("text", "Белый кот");
+                QVERIFY(QMetaObject::invokeMethod(field, "textEdited"));
+                QTRY_COMPARE(reader.matches().size(), 2);
+            }
+            const auto target = search ? "match1" : "chapter1";
+            QTRY_VERIFY(item(target) && item(target)->isVisible());
+            QTest::mouseClick(window, Qt::LeftButton, {}, item(target)->mapToScene({40, 15}).toPoint());
+            const int destination = search ? 169 : 60;
+            QTRY_COMPARE(v->property("page").toInt(), destination);
+            QTest::keyClick(window, Qt::Key_Escape);
+            QTRY_VERIFY(!panel->property("visible").toBool());
+            action("back");
+            restored();
+            action("forward");
+            QTRY_COMPARE(v->property("page").toInt(), destination);
+            action("back");
+            restored();
+        }
+        QTRY_VERIFY(linkedPage());
+        QVERIFY(QMetaObject::invokeMethod(window, "leave"));
+        reader.open(QUrl::fromLocalFile(QFINDTESTDATA("scans.djvu")));
+        QTRY_VERIFY(!reader.busy && item("viewer") && item("viewer")->property("ready").toBool());
+        enter("1000", 1000);
+        enter("1", 1);
+        QVERIFY(QMetaObject::invokeMethod(window, "leave"));
+        reader.open(QUrl::fromLocalFile(QFINDTESTDATA("single.djvu")));
+        QTRY_VERIFY(!reader.busy && item("viewer") && item("viewer")->property("ready").toBool());
+        for (const auto text : {"0%", "75%", "100%"})
+            enter(text, 1);
+        invalid(1);
+    }
+    void searchRegression() {
+        QCoreApplication::setApplicationVersion(READER_VERSION);
+        QTemporaryDir dir;
+        NavigationSession session(dir.path());
+        auto &reader = session.reader;
+        auto window = session.window;
+        QVERIFY(window);
+        window->resize(1024, 740);
+        auto item = [window](const QString &name) { return visualChild(window->contentItem(), name); };
+        auto openSearch = [&] {
+            QTRY_VERIFY(!reader.busy && item("viewer") && item("viewer")->property("ready").toBool());
+            QTest::keyClick(window, Qt::Key_F, Qt::ControlModifier);
+            QTRY_VERIFY(item("searchField") && item("searchField")->hasActiveFocus());
+            auto drawer = window->findChild<QObject *>("drawer");
+            QTRY_VERIFY(drawer && drawer->property("opened").toBool());
+        };
+        auto query = [&](const QString &text) {
+            auto field = item("searchField");
+            QVERIFY(field);
+            field->setProperty("text", text);
+            QVERIFY(QMetaObject::invokeMethod(field, "textEdited"));
+            QCOMPARE(reader.searchState(), "searching");
+        };
+        auto click = [&](const QString &name) {
+            QTRY_VERIFY(item(name) && item(name)->isVisible() && item(name)->width() > 0);
+            auto button = item(name);
+            QTest::mouseClick(window, Qt::LeftButton, {},
+                              button->mapToScene(button->boundingRect().center()).toPoint());
+        };
+        auto checkCount = [&](int expected) {
+            QTRY_COMPARE_WITH_TIMEOUT(reader.searchState(), "ready", 15000);
+            QCOMPARE(reader.matches().size(), expected);
+            QTRY_VERIFY(item("matchCount") && item("matchCount")->isVisible());
+            QVERIFY(item("matchCount")->property("text").toString().endsWith(QString::number(expected)));
+            QTRY_VERIFY(item("match0"));
+            QCOMPARE(item("match0")->property("modelData").toMap().value("text"),
+                     reader.matches().first().toMap().value("text"));
+        };
+
+        reader.open(QUrl::fromLocalFile(QFINDTESTDATA("navigation.djvu")));
+        openSearch();
+        auto viewer = item("viewer");
+        QVERIFY(viewer);
+        query("кот");
+        checkCount(5);
+        click("matchCase");
+        checkCount(4);
+        click("wholeWords");
+        checkCount(3);
+        click("matchCase");
+        checkCount(4);
+        click("wholeWords");
+        checkCount(5);
+
+        query("Белый кот");
+        checkCount(2);
+        click("nextMatch");
+        QTRY_COMPARE(viewer->property("page").toInt(), 53);
+        click("nextMatch");
+        QTRY_COMPARE(viewer->property("page").toInt(), 169);
+        QVERIFY(window->findChild<QObject *>("drawer")->property("opened").toBool());
+        QCOMPARE(item("searchField")->property("text").toString(), QStringLiteral("Белый кот"));
+        QCOMPARE(viewer->property("activeHit").toInt(), 1);
+        click("previousMatch");
+        QTRY_COMPARE(viewer->property("page").toInt(), 53);
+        const auto boxes = reader.matches().first().toMap().value("rects").toList();
+        QVERIFY(!boxes.isEmpty());
+        // Check the rendered highlight rectangles against the normalized positions from the text layer.
+        auto aligned = [&] {
+            auto scroll = item("scroll");
+            if (!scroll)
+                return false;
+            QList<QQuickItem *> pending{scroll};
+            while (!pending.isEmpty()) {
+                auto candidate = pending.takeLast();
+                const auto page = candidate->property("pageIndex");
+                if (!page.isValid() || page.toInt() != 53) {
+                    pending.append(candidate->childItems());
+                    continue;
+                }
+                if (!candidate->isVisible() || candidate->width() != viewer->property("sheetWidth").toReal())
+                    return false;
+                int found = 0;
+                for (auto child : candidate->childItems()) {
+                    if (!child->isVisible() || !child->property("box").isValid())
+                        continue;
+                    if (found >= boxes.size())
+                        return false;
+                    const auto rect = boxes.at(found++).toMap();
+                    if (qAbs(child->x() - rect.value("x").toReal() * candidate->width()) > 1 ||
+                        qAbs(child->y() - rect.value("y").toReal() * candidate->height()) > 1 ||
+                        qAbs(child->width() - rect.value("width").toReal() * candidate->width()) > 1 ||
+                        qAbs(child->height() - rect.value("height").toReal() * candidate->height()) > 1)
+                        return false;
+                }
+                return found == boxes.size();
+            }
+            return false;
+        };
+        QTRY_VERIFY(aligned());
+        QVERIFY(QMetaObject::invokeMethod(viewer, "magnify", Q_ARG(QVariant, 1.75)));
+        QCOMPARE(viewer->property("effectiveZoom").toReal(), 1.75);
+        QTRY_VERIFY(aligned());
+        // A phrase wrapping from the right edge to the left cannot fit beside the drawer.
+        const QVariantMap wrapped{
+            {"page", 53}, {"rects", QVariantList{QRectF(.78, .3, .1, .05), QRectF(.1, .4, .15, .05)}}};
+        QVERIFY(QMetaObject::invokeMethod(viewer, "revealHit", Q_ARG(QVariant, wrapped),
+                                          Q_ARG(QVariant, QRectF(0, 0, 1, 1))));
+        const auto start = viewer->property("searchOffset").toReal() -
+                           item("scroll")->property("contentX").toReal() +
+                           viewer->property("sheetWidth").toReal() * .78;
+        QVERIFY(start >= viewer->property("navigationCover").toReal());
+        QVERIFY(start + viewer->property("sheetWidth").toReal() * .1 <= viewer->width());
+        query("лиса");
+        QTRY_COMPARE_WITH_TIMEOUT(reader.searchState(), "ready", 15000);
+        QVERIFY(reader.matches().isEmpty());
+        QTRY_VERIFY(item("searchStatus") && item("searchStatus")->isVisible());
+        QCOMPARE(viewer->property("activeHit").toInt(), -1);
+        QVERIFY(QMetaObject::invokeMethod(viewer, "travel", Q_ARG(QVariant, false)));
+        QCOMPARE(viewer->property("activeHit").toInt(), -1);
+        QCOMPARE(viewer->property("searchOffset").toReal(), 0.);
+        click("clearSearch");
+        QCOMPARE(reader.searchState(), "idle");
+        QVERIFY(item("searchField")->property("text").toString().isEmpty());
+
+        query("лиса");
+        query("кот");
+        checkCount(5);
+        query("Белый кот");
+        reader.open(QUrl::fromLocalFile(QFINDTESTDATA("scans.djvu")));
+        QTRY_VERIFY_WITH_TIMEOUT(
+            !reader.busy && item("viewer") && item("viewer")->property("count").toInt() == 1000, 15000);
+        QCOMPARE(reader.searchState(), "idle");
+        QVERIFY(reader.matches().isEmpty());
+        openSearch();
+        query("кот");
+        QTRY_COMPARE_WITH_TIMEOUT(reader.searchState(), "noText", 15000);
+        QVERIFY(reader.matches().isEmpty());
+        click("showThumbnails");
+        QTRY_VERIFY(item("thumbnail0") && item("thumbnail0")->isVisible());
+    }
+    void thumbnailRegression() {
+        QCoreApplication::setApplicationVersion(READER_VERSION);
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+        const auto scans = QUrl::fromLocalFile(QFINDTESTDATA("scans.djvu"));
+        const auto single = QUrl::fromLocalFile(QFINDTESTDATA("single.djvu"));
+        // Recreate both the reader and the UI, keeping only the profile.
+        for (int expected : {2, 3, 1}) {
+            NavigationSession session(dir.path());
+            auto &reader = session.reader;
+            auto window = session.window;
+            QVERIFY(window);
+            QCOMPARE(reader.thumbnailColumns, expected);
+            window->resize(960, 740);
+            auto item = [window](const QString &name) { return visualChild(window->contentItem(), name); };
+            auto click = [&](const QString &name) {
+                QTRY_VERIFY2(item(name) && item(name)->isVisible(), qPrintable(name));
+                auto target = item(name);
+                QTest::mouseClick(window, Qt::LeftButton, {},
+                                  target->mapToScene(target->boundingRect().center()).toPoint());
+            };
+            auto openPages = [&] {
+                QTRY_VERIFY_WITH_TIMEOUT(
+                    !reader.busy && item("viewer") && item("viewer")->property("ready").toBool(), 15000);
+                click("contents");
+                auto drawer = window->findChild<QObject *>("drawer");
+                QTRY_VERIFY(drawer && drawer->property("opened").toBool());
+                QCOMPARE(drawer->property("tab").toInt(), 1);
+                QTRY_VERIFY(item("thumbnails") && item("thumbnails")->isVisible());
+            };
+            auto selected = [&](int columns) {
+                auto button = item("choice" + QString::number(columns));
+                return button && button->property("selected").toBool() &&
+                       reader.thumbnailColumns == columns && item("thumbnails") &&
+                       item("thumbnails")->property("columns").toInt() == columns;
+            };
+            auto choose = [&](int columns) {
+                click("choice" + QString::number(columns));
+                QTRY_VERIFY(selected(columns));
+            };
+            auto inView = [&](int index) {
+                auto grid = item("thumbnails");
+                auto tile = item("thumbnail" + QString::number(index));
+                auto frame = item("thumbnailFrame" + QString::number(index));
+                if (!grid || !tile || !tile->property("current").toBool() || !frame || !frame->isVisible())
+                    return false;
+                const auto bounds = frame->mapRectToItem(tile, frame->boundingRect());
+                return grid->boundingRect().contains(frame->mapRectToItem(grid, frame->boundingRect())) &&
+                       bounds.left() >= 4 && qAbs(bounds.center().x() - tile->width() / 2) <= 1 &&
+                       bounds.bottom() <= tile->height() - 18;
+            };
+            reader.open(scans);
+            openPages();
+            QTRY_VERIFY(selected(expected));
+            if (expected == 1)
+                continue;
+            auto viewer = item("viewer");
+            auto grid = item("thumbnails");
+            QVERIFY(viewer && grid);
+            QTRY_COMPARE(grid->property("count").toInt(), 1000);
+            QCOMPARE(viewer->property("chapterRemaining").toInt(), -1);
+            auto jump = [&](int index) {
+                QVERIFY(QMetaObject::invokeMethod(viewer, "jump", Q_ARG(QVariant, index), Q_ARG(QVariant, 0),
+                                                  Q_ARG(QVariant, 0)));
+                QTRY_VERIFY(inView(index));
+            };
+            if (expected == 2) {
+                QVERIFY(!item("thumbnailSize") && !item("choice4"));
+                auto selector = item("thumbnailColumns");
+                QVERIFY(selector);
+                auto caption = QAccessible::queryAccessibleInterface(selector);
+                QVERIFY(caption);
+                QCOMPARE(caption->text(QAccessible::Name), QStringLiteral("Страниц в ряду"));
+                jump(0);
+                for (int index : {0, 999}) {
+                    jump(index);
+                    for (int n : {1, 3, 2})
+                        choose(n);
+                    QTRY_VERIFY(inView(index));
+                }
+                jump(0);
+                choose(3);
+                QTRY_VERIFY(inView(0));
+                auto endVisible = [&] {
+                    auto frame = item("thumbnailFrame996");
+                    return grid->property("atYEnd").toBool() && frame && frame->isVisible() &&
+                           grid->boundingRect().contains(
+                               frame->mapRectToItem(grid, frame->boundingRect()).center());
+                };
+                QTRY_VERIFY(QMetaObject::invokeMethod(grid, "positionViewAtEnd") && endVisible());
+                click("thumbnail996");
+                QTRY_VERIFY(inView(996));
+                QVERIFY(QMetaObject::invokeMethod(viewer, "step", Q_ARG(QVariant, -1)));
+                QTRY_VERIFY(inView(995));
+                QVERIFY(QMetaObject::invokeMethod(viewer, "configure", Q_ARG(QVariant, 2), Q_ARG(QVariant, 0),
+                                                  Q_ARG(QVariant, 1.25)));
+                jump(41);
+                for (int language : {1, 2}) {
+                    reader.setLanguage(language);
+                    QTRY_COMPARE(caption->text(QAccessible::Name), language == 1
+                                                                       ? QStringLiteral("Страниц в ряду")
+                                                                       : QStringLiteral("Pages per row"));
+                    for (int theme : {0, 1}) {
+                        reader.setTheme(theme);
+                        window->resize(theme == 0 ? 960 : 480, theme == 0 ? 740 : 500);
+                        QTRY_COMPARE(viewer->width(), double(window->width()));
+                        for (int n : {2, 3, 1, 2}) {
+                            choose(n);
+                            QTRY_VERIFY(inView(41));
+                            QCOMPARE(viewer->property("page").toInt(), 41);
+                            QCOMPARE(viewer->property("effectiveZoom").toReal(), 1.25);
+                            if (theme == 0 && n == 3)
+                                QTRY_VERIFY(item("thumbnailFrame47") &&
+                                            item("thumbnailFrame47")->isVisible());
+                            if (qEnvironmentVariableIsSet("READER_SCREENSHOTS"))
+                                QVERIFY(window->grabWindow().save(
+                                    QString("thumbs-%1-%2-%3.png").arg(language).arg(theme).arg(n)));
+                        }
+                    }
+                }
+                reader.setLanguage(1);
+            }
+            const int saved = expected == 2 ? 3 : 1;
+            choose(saved);
+            click("choiceПоиск");
+            QTRY_VERIFY(!grid->isVisible());
+            click("choiceСтраницы");
+            QTRY_VERIFY(grid->isVisible() && selected(saved));
+            click("closeContents");
+            QTRY_VERIFY(!window->findChild<QObject *>("drawer")->property("visible").toBool());
+            openPages();
+            QTRY_VERIFY(selected(saved));
+            QVERIFY(QMetaObject::invokeMethod(window, "leave"));
+            QTRY_VERIFY(!item("viewer"));
+            reader.open(single);
+            openPages();
+            QTRY_VERIFY(selected(saved) && inView(0));
+            for (int n : {1, 3, 2, saved})
+                choose(n);
+            QTRY_VERIFY(inView(0));
+            click("thumbnail0");
+            QCOMPARE(item("viewer")->property("page").toInt(), 0);
+            QVERIFY(QMetaObject::invokeMethod(window, "leave"));
+        }
+    }
+    void upgradedSpreadSearch() {
+        QCoreApplication::setApplicationVersion(READER_VERSION);
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+        const auto path = dir.filePath("normal.djvu");
+        const auto privatePath = dir.filePath("private.djvu");
+        QVERIFY(QFile::copy(QFINDTESTDATA("navigation.djvu"), path));
+        QVERIFY(QFile::copy(path, privatePath));
+        auto bytes = [](const QString &fileName) {
+            QFile file(fileName);
+            return file.open(QIODevice::ReadOnly) ? file.readAll() : QByteArray();
+        };
+        const auto original = bytes(path);
+        QVERIFY(!original.isEmpty());
+
+        // Recreate the 1.1.12 profile independently of the current writer.
+        const auto connection = QUuid::createUuid().toString();
+        {
+            auto db = QSqlDatabase::addDatabase("QSQLITE", connection);
+            db.setDatabaseName(dir.filePath("books.sqlite"));
+            QVERIFY(db.open());
+            QSqlQuery statement(db);
+            QVERIFY(statement.exec("CREATE TABLE books (path TEXT PRIMARY KEY,title TEXT,total INTEGER,"
+                                   "page INTEGER DEFAULT 0,fraction REAL DEFAULT 0,zoom REAL DEFAULT 1,"
+                                   "horizontal REAL DEFAULT 0,stamp INTEGER,cover TEXT)"));
+            QVERIFY(statement.exec("CREATE INDEX books_by_date ON books(stamp DESC)"));
+            QVERIFY(statement.exec("PRAGMA user_version=1"));
+            QVERIFY(
+                statement.prepare("INSERT INTO books(path,title,total,page,fraction,zoom,horizontal,stamp)"
+                                  " VALUES(?,'normal.djvu',201,51,0.5,1.75,0.25,1)"));
+            statement.addBindValue(path);
+            QVERIFY(statement.exec());
+            QSettings prefs(dir.filePath("session.ini"), QSettings::IniFormat);
+            prefs.setValue("last", path);
+            const auto key =
+                "display/" + QCryptographicHash::hash(path.toUtf8(), QCryptographicHash::Sha256).toHex();
+            prefs.setValue(QString::fromLatin1(key),
+                           QVariantMap{{"mode", 2}, {"separateCover", true}, {"pageTheme", 2}});
+            prefs.sync();
+            QCOMPARE(prefs.status(), QSettings::NoError);
+        }
+        QSqlDatabase::removeDatabase(connection);
+        NavigationSession session(dir.path());
+        auto &reader = session.reader;
+        auto window = session.window;
+        QVERIFY(window);
+        window->resize(1024, 740);
+        auto item = [window](const QString &name) { return visualChild(window->contentItem(), name); };
+        reader.resume();
+        QTRY_VERIFY(!reader.busy && item("viewer") && item("viewer")->property("ready").toBool());
+        auto viewer = item("viewer");
+        QCOMPARE(viewer->property("page").toInt(), 51);
+        QCOMPARE(viewer->property("mode").toInt(), 2);
+        QCOMPARE(viewer->property("pageTheme").toInt(), 2);
+        QVERIFY(viewer->property("separateCover").toBool());
+        QCOMPARE(viewer->property("effectiveZoom").toReal(), 1.75);
+        auto scroll = item("scroll");
+        QVERIFY(scroll);
+        const auto rangeX = scroll->property("contentWidth").toReal() - scroll->width();
+        const auto rangeY = scroll->property("contentHeight").toReal() - scroll->height();
+        QVERIFY(rangeX > 0 && rangeY > 0);
+        QVERIFY(qAbs(scroll->property("contentX").toReal() - rangeX / 4) < 1);
+        QVERIFY(qAbs(scroll->property("contentY").toReal() - rangeY / 2) < 1);
+
+        // A separate cover puts page 54 on the left. Pairing from the cover puts it on the right.
+        auto searchSpread = [&](QQuickItem *view, int first) {
+            QVERIFY(QMetaObject::invokeMethod(view, "openSearch"));
+            auto panel = window->findChild<QObject *>("drawer");
+            QTRY_VERIFY(panel && panel->property("opened").toBool());
+            auto field = item("searchField");
+            QVERIFY(field);
+            field->setProperty("text", "Белый кот");
+            QVERIFY(QMetaObject::invokeMethod(field, "textEdited"));
+            QTRY_COMPARE_WITH_TIMEOUT(reader.searchState(), "ready", 15000);
+            QCOMPARE(reader.matches().size(), 2);
+            QVERIFY(QMetaObject::invokeMethod(view, "visitMatch", Q_ARG(QVariant, 0)));
+            QTRY_COMPARE(view->property("page").toInt(), 53);
+            QCOMPARE(view->property("first").toInt(), first);
+            QCOMPARE(view->property("columns").toInt(), 2);
+            QCOMPARE(view->property("activeHit").toInt(), 0);
+            QVERIFY(panel->property("opened").toBool());
+            QVERIFY(field->hasActiveFocus());
+            QTest::keyClick(window, Qt::Key_Return);
+            QTRY_COMPARE(view->property("page").toInt(), 169);
+            QCOMPARE(view->property("first").toInt(), first + 116);
+            QCOMPARE(view->property("activeHit").toInt(), 1);
+            auto viewport = item("scroll");
+            QVERIFY(viewport);
+            QVERIFY(panel->property("opened").toBool());
+            const auto zoom = first == 53 ? 1.75 : 1.0;
+            QCOMPARE(view->property("effectiveZoom").toReal(), zoom);
+            const auto boxes = reader.matches().at(1).toMap().value("rects").toList();
+            QVERIFY(!boxes.isEmpty());
+            auto correctHighlight = [&] {
+                auto visible = viewport->boundingRect();
+                if (panel->property("visible").toBool())
+                    visible.setLeft(panel->property("width").toReal());
+                QList<QQuickItem *> pending{viewport};
+                int found = 0;
+                while (!pending.isEmpty()) {
+                    auto child = pending.takeLast();
+                    if (child->isVisible() && child->property("box").isValid() &&
+                        child->parentItem()->property("pageIndex").toInt() == 169) {
+                        const auto hit = child->mapRectToItem(viewport, child->boundingRect());
+                        if (hit.isEmpty() || !visible.contains(hit))
+                            return false;
+                        ++found;
+                    }
+                    pending.append(child->childItems());
+                }
+                return found == boxes.size();
+            };
+            QTRY_VERIFY(correctHighlight());
+            QVERIFY(QMetaObject::invokeMethod(view, "travel", Q_ARG(QVariant, false)));
+            QCOMPARE(view->property("page").toInt(), 53);
+            QCOMPARE(view->property("activeHit").toInt(), 0);
+            QVERIFY(QMetaObject::invokeMethod(view, "travel", Q_ARG(QVariant, true)));
+            QCOMPARE(view->property("page").toInt(), 169);
+            QCOMPARE(view->property("activeHit").toInt(), 1);
+            QTRY_VERIFY(correctHighlight());
+            if (first == 53)
+                QVERIFY(view->property("searchOffset").toReal() > 0);
+            else
+                QCOMPARE(view->property("searchOffset").toReal(), 0.);
+            const auto width = view->property("sheetWidth").toReal();
+            const auto x = viewport->property("contentX").toReal();
+            QVERIFY(QMetaObject::invokeMethod(panel, "close"));
+            QTRY_VERIFY(!panel->property("visible").toBool());
+            QTRY_VERIFY(correctHighlight());
+            QCOMPARE(view->property("searchOffset").toReal(), 0.);
+            QCOMPARE(view->property("sheetWidth").toReal(), width);
+            QCOMPARE(viewport->property("contentX").toReal(), x);
+            QCOMPARE(view->property("activeHit").toInt(), 1);
+            QVERIFY(QMetaObject::invokeMethod(view, "openSearch"));
+            QTRY_VERIFY(panel->property("opened").toBool());
+            QCOMPARE(field->property("text").toString(), QStringLiteral("Белый кот"));
+            QTRY_VERIFY(correctHighlight());
+            window->resize(850, 740);
+            QTRY_COMPARE(viewport->width(), 850.);
+            QTest::keyClick(window, Qt::Key_Return);
+            QTRY_COMPARE(view->property("activeHit").toInt(), 0);
+            QTRY_VERIFY(!panel->property("visible").toBool());
+            QCOMPARE(view->property("effectiveZoom").toReal(), zoom);
+            window->resize(1024, 740);
+            QTRY_COMPARE(viewport->width(), 1024.);
+        };
+        searchSpread(viewer, 53);
+        QVERIFY(QMetaObject::invokeMethod(window, "leave"));
+        const auto history = reader.recent();
+        QCOMPARE(history.size(), 1);
+        reader.openPrivate(QUrl::fromLocalFile(privatePath));
+        QTRY_VERIFY(!reader.busy && item("viewer") && item("viewer")->property("ready").toBool());
+        QVERIFY(reader.isPrivate());
+        auto privateView = item("viewer");
+        QVERIFY(QMetaObject::invokeMethod(privateView, "configure", Q_ARG(QVariant, 2), Q_ARG(QVariant, 0),
+                                          Q_ARG(QVariant, 1.0)));
+        QVERIFY(QMetaObject::invokeMethod(privateView, "changeCover", Q_ARG(QVariant, false)));
+        searchSpread(privateView, 52);
+        QVERIFY(QMetaObject::invokeMethod(window, "leave"));
+        QCOMPARE(reader.recent(), history);
+        QCOMPARE(reader.searchState(), "idle");
+        QVERIFY(reader.matches().isEmpty());
+        QCOMPARE(bytes(path), original);
+        QCOMPARE(bytes(privatePath), original);
+    }
+    void navigationScreenshot() {
+        if (!qEnvironmentVariableIsSet("READER_NAV_SAMPLE"))
+            return;
+
+        QCoreApplication::setApplicationVersion(READER_VERSION);
+        QTemporaryDir dir;
+        auto pages = new Pages;
+        Reader reader(dir.path(), pages);
+        ReleaseNetwork network;
+        network.body = R"({"draft":false,"prerelease":false,"tag_name":"v1.0.0"})";
+        Updates updates(dir.path(), &network);
+        QQmlApplicationEngine engine;
+        engine.addImageProvider("pages", pages);
+        engine.setInitialProperties(
+            {{"reader", QVariant::fromValue(&reader)}, {"updates", QVariant::fromValue(&updates)}});
+        engine.load(QUrl::fromLocalFile(QFINDTESTDATA("../ui/Main.qml")));
+        QCOMPARE(engine.rootObjects().size(), 1);
+        auto window = qobject_cast<QQuickWindow *>(engine.rootObjects().first());
+        QVERIFY(window);
+        reader.setTheme(0);
+        window->resize(1680, 920);
+        reader.openPrivate(QUrl::fromLocalFile(qEnvironmentVariable("READER_NAV_SAMPLE")));
+        auto item = [window](const QString &name) { return visualChild(window->contentItem(), name); };
+        QTRY_VERIFY_WITH_TIMEOUT(!reader.busy && item("viewer") && item("viewer")->property("ready").toBool(),
+                                 15000);
+        auto v = item("viewer");
+        QVERIFY(QMetaObject::invokeMethod(v, "navigate"));
+        auto drawer = window->findChild<QObject *>("drawer");
+        QTRY_VERIFY(drawer && drawer->property("opened").toBool());
+        drawer->setProperty("tab", 1);
+        QTest::qWait(1500);
+        window->grabWindow().save("navigation.png");
+        QVERIFY(QMetaObject::invokeMethod(v, "openSearch"));
+        auto field = item("searchField");
+        field->setProperty("text", qEnvironmentVariable("READER_QUERY", "море"));
+        QVERIFY(QMetaObject::invokeMethod(field, "textEdited"));
+        QTRY_VERIFY_WITH_TIMEOUT(reader.searchState() != "searching", 30000);
+        qInfo() << reader.searchState() << reader.matches().size();
+        if (!reader.matches().isEmpty())
+            QVERIFY(QMetaObject::invokeMethod(v, "visitMatch", Q_ARG(QVariant, 0)));
+        QTest::qWait(600);
+        window->grabWindow().save("results.png");
+    }
     void flow() {
         QCoreApplication::setApplicationVersion(READER_VERSION);
         QTemporaryDir dir;
@@ -523,7 +1369,7 @@ private slots:
         Reader reader(dir.path(), pages);
         ReleaseNetwork network;
         network.body =
-            R"({"draft":false,"prerelease":false,"tag_name":"v9.0.0","body":"- В библиотеке можно искать книги по названию и открывать их с сохранённой страницы.\n- В настройках чтения можно выбрать светлую, тёмную или системную тему.\n- Откройте свойства документа, чтобы узнать разрешение скана и проверить наличие текстового слоя.\n- Навигация теперь находится у шкалы прогресса. В книге без оглавления она переводит фокус на номер страницы.\n- Лупа и автопрокрутка доступны на верхней панели."})";
+            R"({"draft":false,"prerelease":false,"tag_name":"v9.0.0","body":"- В библиотеке можно искать книги по названию и открывать их с сохранённой страницы.\n- В настройках чтения можно выбрать светлую, тёмную или системную тему.\n- Откройте свойства документа, чтобы узнать разрешение скана и проверить наличие текстового слоя.\n- Навигация теперь находится у шкалы прогресса. В книге без оглавления она открывает миниатюры.\n- Лупа и автопрокрутка доступны на верхней панели."})";
         Updates updates(dir.path(), &network);
         QQmlApplicationEngine engine;
         engine.addImageProvider("pages", pages);
@@ -678,9 +1524,23 @@ private slots:
         const int destination = outline.at(1).toMap().value("page").toInt();
         if (!qEnvironmentVariableIsSet("READER_SAMPLE"))
             QCOMPARE(destination, 1);
-        QTest::mouseClick(window, Qt::LeftButton, {}, QPoint(65, 126));
+        auto chapter = visualChild(window->contentItem(), "chapter1");
+        QVERIFY(chapter);
+        QTest::mouseClick(window, Qt::LeftButton, {}, chapter->mapToScene({100, 15}).toPoint());
         QTRY_COMPARE(viewer()->property("page").toInt(), destination);
+        auto returnButton = visualChild(window->contentItem(), "returnPage");
+        QVERIFY(returnButton);
+        if (window->width() > 850) {
+            QVERIFY(!returnButton->isVisible());
+            QVERIFY(drawer->property("opened").toBool());
+            QVERIFY(QMetaObject::invokeMethod(drawer, "close"));
+        }
         QTRY_VERIFY(!drawer->property("visible").toBool());
+        if (!qEnvironmentVariableIsSet("READER_SAMPLE")) {
+            QTRY_VERIFY(returnButton->isVisible());
+            QTest::mouseClick(window, Qt::LeftButton, {}, returnButton->mapToScene({20, 15}).toPoint());
+            QTRY_COMPARE(viewer()->property("page").toInt(), 0);
+        }
         QTest::qWait(400);
         QVERIFY(viewer());
         QVERIFY(QMetaObject::invokeMethod(viewer(), "jump", Q_ARG(QVariant, 1), Q_ARG(QVariant, .2),
@@ -717,7 +1577,11 @@ private slots:
         auto nav = window->findChild<QQuickItem *>("contents");
         QVERIFY(nav && nav->isVisible());
         QTest::mouseClick(window, Qt::LeftButton, {}, nav->mapToScene({15, 15}).toPoint());
-        QTRY_VERIFY(window->findChild<QQuickItem *>("pageNumber")->hasActiveFocus());
+        QTRY_VERIFY(visualChild(window->contentItem(), "thumbnail0"));
+        auto thumb = visualChild(window->contentItem(), "thumbnail0");
+        QTRY_VERIFY(window->findChild<QObject *>("drawer")->property("opened").toBool());
+        QTest::mouseClick(window, Qt::LeftButton, {}, thumb->mapToScene({25, 25}).toPoint());
+        QTRY_VERIFY(!window->findChild<QObject *>("drawer")->property("visible").toBool());
         auto fileName = viewer()->findChild<QQuickItem *>("fileName");
         auto infoButton = viewer()->findChild<QQuickItem *>("infoButton");
         QVERIFY(fileName && infoButton);
@@ -730,8 +1594,9 @@ private slots:
         QTest::mouseMove(window, {250, window->height() - 4});
         QTRY_VERIFY(nav->isVisible());
         QTest::mouseClick(window, Qt::LeftButton, {}, nav->mapToScene({15, 15}).toPoint());
-        QTRY_VERIFY(window->findChild<QQuickItem *>("pageNumber")->hasActiveFocus());
-        QTest::keyClick(window, Qt::Key_Return);
+        QTRY_VERIFY(window->findChild<QObject *>("drawer")->property("opened").toBool());
+        QTest::keyClick(window, Qt::Key_Escape);
+        QTRY_VERIFY(!window->findChild<QObject *>("drawer")->property("visible").toBool());
         QTest::mouseMove(window, {250, 300});
         QTRY_VERIFY(!nav->isVisible());
         QVERIFY(viewer()->property("panelsHidden").toBool());

@@ -209,6 +209,11 @@ AppPopup {
                 }
                 Divider {}
                 KeyGroup {
+                    title: win.commands.contents.text
+                    entries: [[win.commands.back.text, panel.mac ? "⌘ [" : "Alt ←"], [win.commands.forward.text, panel.mac ? "⌘ ]" : "Alt →"], [win.commands.find.text, panel.modifier + " F"], [win.commands.nextMatch.text, panel.mac ? "⌘ G" : "F3"], [win.commands.previousMatch.text, panel.mac ? "⇧ ⌘ G" : "Shift F3"]]
+                }
+                Divider {}
+                KeyGroup {
                     title: qsTranslate("Reader", "Масштаб")
                     entries: [[qsTranslate("Reader", "Увеличить"), panel.modifier + " +"], [qsTranslate("Reader", "Уменьшить"), panel.modifier + " −"], [qsTranslate("Reader", "Исходный масштаб"), panel.modifier + " 0"], [qsTranslate("Reader", "По ширине"), panel.modifier + " 1"], [qsTranslate("Reader", "Вписать страницу"), panel.modifier + " 2"]]
                 }
