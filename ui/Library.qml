@@ -46,16 +46,12 @@ Item {
         spacing: 18
         RowLayout {
             spacing: 10
-            Rectangle {
+            Image {
                 Layout.preferredWidth: 34
                 Layout.preferredHeight: 34
-                radius: 10
-                color: win.kit.primary
-                Glyph {
-                    name: "book"
-                    ink: "white"
-                    anchors.centerIn: parent
-                }
+                source: "library-mark.svg"
+                sourceSize: Qt.size(68, 68)
+                mipmap: true
             }
             Text {
                 text: qsTranslate("Reader", "Библиотека")

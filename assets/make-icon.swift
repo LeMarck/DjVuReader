@@ -1,103 +1,71 @@
-// Regenerate Windows and Linux artwork from assets/ with "swift make-icon.swift".
-// The macOS version is maintained separately in DjVuReader.icon with Icon Composer.
+// Run "swift make-icon.swift" from assets/ to generate the library mark, Icon
+// Composer layers, PNG and ICO. Copy the actool-generated ICNS after building.
 import AppKit
 
-func color(_ hex: Int, _ alpha: CGFloat = 1) -> NSColor {
-    NSColor(srgbRed: CGFloat(hex >> 16) / 255, green: CGFloat(hex >> 8 & 255) / 255,
-            blue: CGFloat(hex & 255) / 255, alpha: alpha)
+// The same paths drive all three platforms. The cutouts in both back pages
+// must clear the opening of the D, even when macOS offsets the glass layers.
+let hole = "M278 196V476H420Q560 476 560 300V196Z"
+let rear = hole + "M119 222Q119 181 163 181H372C673 181 653 626 370 626H170Q119 626 119 574Z"
+let page = hole + "M151 180Q151 139 192 139H372C679 139 658 592 388 592H202Q151 592 151 540Z"
+let ribbon = "M226 555H300V668L263 637L226 668Z"
+let front = "M184 136Q184 102 217 102H386C693 102 697 558 390 558H224Q184 558 184 518ZM299 215V451H390C539 451 537 215 390 215Z"
+let tile = "M192 0H542Q734 0 734 192V542Q734 734 542 734H192Q0 734 0 542V192Q0 0 192 0Z"
+
+func path(_ shape: String, _ fill: String) -> String {
+    #"<path fill-rule="evenodd" fill="\#(fill)" d="\#(shape)"/>"#
 }
 
-func gradient(_ path: NSBezierPath, _ colors: [Int], angle: CGFloat = 90) {
-    NSGradient(colors: colors.map { color($0) })!.draw(in: path, angle: angle)
+func svg(_ body: String, padding: Int = 0) -> Data {
+    let edge = 734 + 2 * padding
+    let markup = """
+    <svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="\(-padding) \(-padding) \(edge) \(edge)">
+    \(body)
+    </svg>
+
+    """
+    return Data(markup.utf8)
 }
 
-func shadow(_ radius: CGFloat, _ down: CGFloat, _ alpha: CGFloat, draw: () -> Void) {
-    NSGraphicsContext.saveGraphicsState()
-    let shade = NSShadow()
-    shade.shadowOffset = NSSize(width: 0, height: -down)
-    shade.shadowBlurRadius = radius
-    shade.shadowColor = color(0x002c29, alpha)
-    shade.set()
-    draw()
-    NSGraphicsContext.restoreGraphicsState()
+let pages = path(rear, "#54c8ac") + "\n" + path(page, "#a6ebd9")
+let bookmark = path(ribbon, "#ff9e00")
+let letter = path(front, "#ffffff")
+let background = ##"<rect width="734" height="734" rx="212" fill="#087968"/>"##
+try save(svg([background, pages, bookmark, letter].joined(separator: "\n")), "../ui/library-mark.svg")
+for (name, body) in [("Cover", pages), ("Bookmark", bookmark), ("Pages", letter)] {
+    try save(svg(body, padding: 92), "DjVuReader.icon/Assets/\(name).svg")
 }
 
-// Draw in a 1024-point, top-left coordinate system.
+func layer(_ shape: String, _ colors: [String], vertical: Bool = false) -> NSImage {
+    let stops = colors.enumerated().map { index, color in
+        let offset = Double(index) / Double(colors.count - 1)
+        return #"<stop offset="\#(offset)" stop-color="\#(color)"/>"#
+    }.joined()
+    let gradient = #"<defs><linearGradient id="g" x2="\#(vertical ? 0 : 0.28)" y2="1">\#(stops)</linearGradient></defs>"#
+    return NSImage(data: svg(gradient + path(shape, "url(#g)")))!
+}
+
+let layers = [
+    layer(tile, ["#01d9b2", "#008975", "#00594e"]),
+    layer(rear, ["#bef7e3", "#8be7cd"]),
+    layer(page, ["#edfdef", "#cbf5e1"]),
+    layer(ribbon, ["#b44b00", "#ffa900", "#ff8500"], vertical: true),
+    layer(front, ["#fffaf1", "#faf2e7"])
+]
+
 func drawIcon(_ pixels: Int) {
-    let a = NSAffineTransform()
-    a.translateX(by: 0, yBy: CGFloat(pixels))
-    let scale = CGFloat(pixels) / 1024
-    a.scaleX(by: scale, yBy: -scale)
-    a.concat()
-    do {
-        let tile = NSBezierPath()
-        tile.move(to: NSPoint(x: 512, y: 100))
-        for turn in 0..<4 {
-            func point(_ x: CGFloat, _ y: CGFloat) -> NSPoint {
-                var p = NSPoint(x: x, y: y)
-                for _ in 0..<turn { p = NSPoint(x: 1024-p.y, y: p.x) }
-                return p
-            }
-            tile.line(to: point(655,100))
-            tile.curve(to: point(863,161), controlPoint1: point(773,100), controlPoint2: point(816,119))
-            tile.curve(to: point(924,369), controlPoint1: point(905,208), controlPoint2: point(924,251))
-            tile.line(to: point(924,512))
-        }
-        tile.close()
-        shadow(18 * scale, 10 * scale, 0.30) { color(0x004940).setFill(); tile.fill() }
-        gradient(tile, [0x40ceb1,0x149a85,0x087564,0x044e49], angle: 72)
-        color(0xffffff,0.28).setStroke()
-        tile.lineWidth = 3
-        tile.stroke()
-
-    }
-    // Reflect the two leaves around the spine. Simplify the smallest Dock sizes.
-    let small = pixels <= 32
-    let gap: CGFloat = small ? 19 : 6
-    for side in [1,-1] {
+    let size = CGFloat(pixels)
+    for (index, image) in layers.enumerated() {
         NSGraphicsContext.saveGraphicsState()
-        if side == -1 {
-            let flip = NSAffineTransform()
-            flip.translateX(by: 1024, yBy: 0)
-            flip.scaleX(by: -1,yBy: 1)
-            flip.concat()
+        if index != 0 && pixels > 24 {
+            let shadow = NSShadow()
+            shadow.shadowOffset = NSSize(width: 0, height: -(index == 1 ? 23 : 10) * size / 734)
+            shadow.shadowBlurRadius = (index == 1 ? 20 : 10) * size / 734
+            shadow.shadowColor = NSColor(srgbRed: 0, green: 0.17, blue: 0.14, alpha: 0.5)
+            shadow.set()
         }
-        let cover = NSBezierPath()
-        cover.move(to: NSPoint(x: 512-gap, y: 759))
-        cover.curve(to: NSPoint(x: 248, y: 712), controlPoint1: NSPoint(x: 423,y: 714), controlPoint2: NSPoint(x: 337,y: 705))
-        cover.curve(to: NSPoint(x: 216,y: 683), controlPoint1: NSPoint(x: 230,y: 714), controlPoint2: NSPoint(x: 216,y: 702))
-        cover.line(to: NSPoint(x: 216,y: 370))
-        cover.curve(to: NSPoint(x: 258,y: 334), controlPoint1: NSPoint(x: 216,y: 345), controlPoint2: NSPoint(x: 229,y: 334))
-        cover.line(to: NSPoint(x: 512-gap,y: 393))
-        cover.close()
-        if !small {
-            shadow(18*scale,16*scale,0.46) { color(0x88dacc).setFill();cover.fill() }
-            gradient(cover,[0xb9f9e9,0x71bfb8,0x569992],angle: 0)
-        }
-
-        let edge: CGFloat = small ? 216 : 249
-        let paper = NSBezierPath()
-        paper.move(to: NSPoint(x: 512-gap, y: small ? 738 : 726))
-        paper.curve(to: NSPoint(x: edge+26, y: 666),controlPoint1: NSPoint(x: 421,y: 670), controlPoint2: NSPoint(x: 341,y: 659))
-        paper.curve(to: NSPoint(x: edge, y: 642), controlPoint1: NSPoint(x: edge+10,y: 668),controlPoint2: NSPoint(x: edge,y: 658))
-        paper.line(to: NSPoint(x: edge,y: 318))
-        paper.curve(to: NSPoint(x: edge+27,y: 289),controlPoint1: NSPoint(x: edge,y: 301), controlPoint2: NSPoint(x: edge+10,y: 292))
-        paper.curve(to: NSPoint(x: 512-gap,y: 349), controlPoint1: NSPoint(x: 349,y: 275),controlPoint2: NSPoint(x: 427,y: 293))
-        paper.close()
-        shadow(9*scale,7*scale,0.29) { NSColor.white.setFill(); paper.fill() }
-        gradient(paper, [0xe8f5f4,0xffffff,0xfffef9,0xeaf5f3,0xc0dad8],angle:0)
+        image.draw(in: NSRect(x: 0, y: 0, width: size, height: size))
         NSGraphicsContext.restoreGraphicsState()
     }
-    let ribbon = NSBezierPath()
-    let width: CGFloat = small ? 96 : 72
-    ribbon.move(to: NSPoint(x: 658-width/2,y: 292))
-    ribbon.curve(to: NSPoint(x: 658+width/2,y: 285),controlPoint1: NSPoint(x: 641,y: 287),controlPoint2: NSPoint(x: 675,y: 284))
-    ribbon.line(to: NSPoint(x: 658+width/2,y: 469))
-    ribbon.line(to: NSPoint(x: 658,y: 439))
-    ribbon.line(to: NSPoint(x: 658-width/2,y: 469))
-    ribbon.close()
-    shadow(6*scale,4*scale,0.28) { color(0xe98e22).setFill(); ribbon.fill() }
-    gradient(ribbon,[0xffd26b,0xffac37,0xf0881d])
 }
 
 func render(_ n: Int) -> Data {

@@ -54,7 +54,7 @@ qt_add_qml_module(DjVuReader URI Book QML_FILES
     ui/Main.qml ui/ReloadPanel.qml ui/SettingsPanel.qml ui/Commands.qml ui/AppMenuBar.qml ui/HelpPanel.qml ui/UpdatePanel.qml ui/UpdateProgress.qml
     ui/Library.qml ui/LibraryPattern.qml ui/ThemeButton.qml ui/Viewer.qml
     ui/ContentsPanel.qml ui/ReadingPanel.qml ui/BookInfo.qml
-    RESOURCES ui/library-pattern.svg ui/cat-light.svg ui/cat-dark.svg)
+    RESOURCES ui/library-mark.svg ui/library-pattern.svg ui/cat-light.svg ui/cat-dark.svg)
 set_target_properties(DjVuReader PROPERTIES
     MACOSX_BUNDLE_GUI_IDENTIFIER org.openreader.djvu
     MACOSX_BUNDLE_BUNDLE_NAME "DjVu Reader"
