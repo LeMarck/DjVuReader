@@ -2,9 +2,14 @@
 // depend on Qt or MinGW DLLs that are about to be replaced.
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
+#include <winver.h>
+#include <cwchar>
 #include "update_progress.h"
+#include <algorithm>
 #include <filesystem>
 #include <fstream>
+#include <memory>
+#include <set>
 #include <string>
 #include <vector>
 #include <stdexcept>
@@ -12,8 +17,9 @@
 namespace fs = std::filesystem;
 using std::wstring;
 struct StillRunning {};
+struct Restored {};
 
-static bool run(const fs::path &program, const wstring &args, bool wait = true) {
+static bool run(const fs::path &program, const wstring &args, HANDLE ready = nullptr) {
     STARTUPINFOW startup{};
     startup.cb = sizeof(startup);
     PROCESS_INFORMATION process{};
@@ -22,17 +28,26 @@ static bool run(const fs::path &program, const wstring &args, bool wait = true) 
                         program.parent_path().c_str(), &startup, &process))
         return false;
     CloseHandle(process.hThread);
-    DWORD code = 0;
-    if (wait) {
-        if (WaitForSingleObject(process.hProcess, 300000) != WAIT_OBJECT_0) {
-            CloseHandle(process.hProcess);
-            throw StillRunning{};
-        }
-        if (!GetExitCodeProcess(process.hProcess, &code))
-            code = 1;
+    if (ready) {
+        // Prefer a delivered first frame when both handles are already signalled.
+        const HANDLE events[] = {ready, process.hProcess};
+        const auto result = WaitForMultipleObjects(2, events, FALSE, 30000);
+        CloseHandle(process.hProcess);
+        if (result == WAIT_OBJECT_0)
+            return true;
+        if (result == WAIT_OBJECT_0 + 1)
+            return false;
+        // A timeout or failed wait does not prove that the reader exited.
+        throw StillRunning{};
     }
+    if (WaitForSingleObject(process.hProcess, 300000) != WAIT_OBJECT_0) {
+        CloseHandle(process.hProcess);
+        throw StillRunning{};
+    }
+    DWORD code = 0;
+    const bool success = GetExitCodeProcess(process.hProcess, &code) && code == 0;
     CloseHandle(process.hProcess);
-    return code == 0;
+    return success;
 }
 
 static void checkPath(const fs::path &path) {
@@ -43,13 +58,37 @@ static void checkPath(const fs::path &path) {
         throw std::runtime_error("unexpected hard link");
 }
 
+// Never invoke an installer which might ignore the manifest-only switch.
+static bool exportsManifest(const fs::path &payload) {
+    const auto size = GetFileVersionInfoSizeW(payload.c_str(), nullptr);
+    if (!size)
+        return false;
+    std::vector<BYTE> data(size);
+    if (!GetFileVersionInfoW(payload.c_str(), 0, size, data.data()))
+        return false;
+    void *value = nullptr;
+    UINT length = 0;
+    if (!VerQueryValueW(data.data(), L"\\VarFileInfo\\Translation", &value, &length) ||
+        length < 2 * sizeof(WORD))
+        return false;
+    const auto *translation = static_cast<const WORD *>(value);
+    wchar_t key[64]{};
+    std::swprintf(key, 64, L"\\StringFileInfo\\%04x%04x\\ReaderManifest",
+                  static_cast<unsigned>(translation[0]), static_cast<unsigned>(translation[1]));
+    return VerQueryValueW(data.data(), key, &value, &length) && length == 2 &&
+           static_cast<const wchar_t *>(value)[0] == L'1';
+}
+
 static void install(const fs::path &payload, const fs::path &exe, bool setup, UpdateProgress &progress) {
     const auto temp = payload.parent_path();
     const auto source = temp / L"DjVu Reader", backup = temp / L"backup", root = exe.parent_path();
     checkPath(root);
     if (fs::exists(source) || !fs::create_directory(backup))
         throw std::runtime_error("staging");
-    if (!setup) {
+    if (setup) {
+        if (!exportsManifest(payload) || !run(payload, L"/ReaderManifest"))
+            throw std::runtime_error("setup manifest");
+    } else {
         wchar_t system[MAX_PATH]{};
         if (!GetSystemDirectoryW(system, MAX_PATH))
             throw std::runtime_error("system");
@@ -59,8 +98,11 @@ static void install(const fs::path &payload, const fs::path &exe, bool setup, Up
             throw std::runtime_error("zip");
     }
 
-    // Never walk the user's install directory. Back up only the managed files.
-    std::ifstream manifest((setup ? root : source) / L"package-files.txt");
+    // The incoming list covers every path this update can overwrite or create.
+    // Back up collisions as well, including files absent from the previous release.
+    checkPath(source);
+    checkPath(source / L"package-files.txt");
+    std::ifstream manifest(source / L"package-files.txt");
     std::vector<fs::path> paths;
     std::string line;
     while (std::getline(manifest, line)) {
@@ -76,17 +118,37 @@ static void install(const fs::path &payload, const fs::path &exe, bool setup, Up
         }
         paths.push_back(rel);
     }
-    if (!manifest.eof() || paths.empty())
-        throw std::runtime_error("missing manifest");
+    if (manifest.bad() || !manifest.eof() ||
+        std::find(paths.begin(), paths.end(), fs::path(L"DjVuReader.exe")) == paths.end() ||
+        std::find(paths.begin(), paths.end(), fs::path(L"package-files.txt")) == paths.end())
+        throw std::runtime_error("incomplete manifest");
+    manifest.close();
     if (setup)
         paths.push_back(L"Uninstall.exe");
+    std::set<fs::path> originals, newDirectories;
     for (const auto &rel : paths) {
         checkPath(root / rel);
+        for (auto dir = rel.parent_path(); !dir.empty() && !fs::exists(root / dir); dir = dir.parent_path())
+            newDirectories.insert(dir);
         if (fs::exists(root / rel)) {
             fs::create_directories((backup / rel).parent_path());
             fs::copy_file(root / rel, backup / rel);
+            originals.insert(rel);
         }
     }
+    const auto cleanup = [&] {
+        std::error_code ec;
+        fs::remove_all(source, ec);
+        fs::remove_all(backup, ec);
+        fs::remove(payload, ec);
+    };
+    constexpr auto uninstallKey =
+        LR"(Software\Microsoft\Windows\CurrentVersion\Uninstall\OpenReader.DjVuReader)";
+    wchar_t oldVersion[128]{};
+    DWORD versionBytes = sizeof(oldVersion);
+    if (setup && RegGetValueW(HKEY_CURRENT_USER, uninstallKey, L"DisplayVersion", RRF_RT_REG_SZ, nullptr,
+                              oldVersion, &versionBytes) != ERROR_SUCCESS)
+        throw std::runtime_error("missing installed version");
     try {
         if (setup) {
             if (!run(payload, L"/S /D=" + root.wstring()))
@@ -99,39 +161,42 @@ static void install(const fs::path &payload, const fs::path &exe, bool setup, Up
         }
         if (!run(exe, L"--check-tls"))
             throw std::runtime_error("launch");
+        progress.restarting();
+        const auto id = std::to_wstring(GetCurrentProcessId());
+        const auto name = L"Local\\DjVuReaderReady-" + id;
+        const std::unique_ptr<void, decltype(&CloseHandle)> ready(
+            CreateEventW(nullptr, TRUE, FALSE, name.c_str()), CloseHandle);
+        if (!ready || GetLastError() == ERROR_ALREADY_EXISTS || !run(exe, L"--updated " + id, ready.get()))
+            throw std::runtime_error("restart");
     } catch (const StillRunning &) {
-        // NSIS may still be writing. Preserve the backup and avoid racing its writes.
+        // The installer or the new reader may still be running. Preserve the backup.
         throw;
     } catch (...) {
         bool restored = true;
         for (const auto &rel : paths) {
             std::error_code ec;
-            if (fs::exists(backup / rel))
+            if (originals.contains(rel))
                 fs::copy_file(backup / rel, root / rel, fs::copy_options::overwrite_existing, ec);
             else
                 fs::remove(root / rel, ec);
             if (ec)
                 restored = false;
         }
+        // Remove only previously absent directories, children first. Never recurse
+        // into a directory that now contains files added by the user.
+        for (auto it = newDirectories.rbegin(); it != newDirectories.rend(); ++it)
+            RemoveDirectoryW((root / *it).c_str());
+        if (setup && restored &&
+            RegSetKeyValueW(HKEY_CURRENT_USER, uninstallKey, L"DisplayVersion", REG_SZ, oldVersion,
+                            versionBytes) != ERROR_SUCCESS)
+            restored = false;
         if (!restored)
             throw std::runtime_error("restore");
-        throw;
+        cleanup();
+        throw Restored{};
     }
-    {
-        progress.restarting();
-        const auto id = std::to_wstring(GetCurrentProcessId());
-        const auto name = L"Local\\DjVuReaderReady-" + id;
-        HANDLE ready = CreateEventW(nullptr, TRUE, FALSE, name.c_str());
-        if (!ready || !run(exe, L"--updated " + id, false) ||
-            WaitForSingleObject(ready, 30000) != WAIT_OBJECT_0)
-            throw std::runtime_error("restart");
-        CloseHandle(ready);
-        progress.complete();
-    }
-    std::error_code ec;
-    if (!setup)
-        fs::remove_all(source, ec);
-    fs::remove_all(backup, ec);
+    progress.complete();
+    cleanup();
 }
 
 int wmain(int argc, wchar_t **argv) {
@@ -204,9 +269,14 @@ int wmain(int argc, wchar_t **argv) {
             install(payload, exe, false, progress);
         else
             return 2;
-        std::error_code ec;
-        fs::remove(payload, ec);
         return 0;
+    } catch (const Restored &) {
+        if (!test)
+            MessageBoxW(nullptr,
+                        english ? L"Update failed. The previous version was restored."
+                                : L"Не удалось обновить приложение. Восстановлена предыдущая версия.",
+                        L"DjVu Reader", MB_OK | MB_ICONWARNING);
+        return 1;
     } catch (const StillRunning &) {
         const wstring message =
             (english ? L"Timed out. Wait for the installer to finish before trying again. Recovery folder:\n"

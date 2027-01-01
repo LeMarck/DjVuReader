@@ -35,6 +35,8 @@ jobs:
       attestations: write
   draft:
     needs: [select, rebuild]
+    outputs:
+      manifest: ${{ steps.verify.outputs.manifest }}
     if: >-
       !cancelled() && needs.select.result == 'success' &&
       ((needs.select.outputs.run_id != '' && needs.rebuild.result == 'skipped') ||
@@ -52,6 +54,7 @@ jobs:
           run-id: ${{ needs.select.outputs.run_id || github.run_id }}
           digest-mismatch: error
       - name: Verify the source commit, workflow and checksums
+        id: verify
         env:
           GH_TOKEN: ${{ github.token }}
           BUILD_REF: ${{ needs.select.outputs.run_id && 'refs/heads/main' || github.ref }}
@@ -62,6 +65,7 @@ jobs:
               --source-digest "$GITHUB_SHA" --source-ref "$BUILD_REF"
           done
           (cd release && sha256sum --check --strict SHA256SUMS.txt)
+          echo "manifest=$(sha256sum release/SHA256SUMS.txt | cut -d ' ' -f1)" >> "$GITHUB_OUTPUT"
       - name: Create draft for manual review
         env:
           GH_TOKEN: ${{ github.token }}
@@ -69,3 +73,16 @@ jobs:
           test "$(gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_REF" --jq .sha)" = "$GITHUB_SHA"
           gh release create "$GITHUB_REF_NAME" release/* --repo "$GITHUB_REPOSITORY" \
             --verify-tag --draft --title "DjVu Reader ${GITHUB_REF_NAME#v}" --notes-file release-notes.md
+
+  receipt:
+    needs: draft
+    if: >-
+      !cancelled() && needs.draft.result == 'success' && github.ref_type == 'tag'
+    # Public Actions job metadata binds the tag and manifest to this run.
+    name: verified ${{ github.ref_name }} ${{ needs.draft.outputs.manifest }}
+    permissions: {}
+    runs-on: ubuntu-latest
+    steps:
+      - env:
+          MANIFEST: ${{ needs.draft.outputs.manifest }}
+        run: '[[ "$MANIFEST" =~ ^[0-9a-f]{64}$ ]]'

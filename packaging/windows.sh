@@ -4,7 +4,7 @@ source packaging/build.sh
 dest="win/DjVu Reader"
 mkdir -p "$dest"
 strip build/DjVuReader.exe
-g++ -Wall -Wextra -Wpedantic -std=c++20 -O2 -s -static -municode -mwindows packaging/update_windows.cpp -lgdi32 -o "$dest/ReaderUpdate.exe"
+g++ -Wall -Wextra -Wpedantic -std=c++20 -O2 -s -static -municode -mwindows packaging/update_windows.cpp -lgdi32 -lversion -o "$dest/ReaderUpdate.exe"
 cp build/DjVuReader.exe LICENSE "$dest/"
 printf '[Paths]\nPrefix=.\nPlugins=plugins\nQmlImports=qml\n' >"$dest/qt.conf"
 
@@ -52,3 +52,12 @@ cp -R /ucrt64/share/licenses "$dest/licenses"
 done) >files.nsh
 cp packaging/windows.nsi install.nsi
 "/c/Program Files (x86)/NSIS/makensis.exe" -V2 -INPUTCHARSET UTF8 "-DVERSION=$version" install.nsi
+
+# A separate CI fixture exercises the restart after a successful preflight.
+mkdir -p "build/rollback/DjVu Reader/new-plugin/bin"
+gcc -Wall -Wextra -Wpedantic -static tests/windows-early-exit.c -o "build/rollback/DjVu Reader/DjVuReader.exe"
+touch "build/rollback/DjVu Reader/new-plugin/bin/added-by-update.dll"
+printf '%s\n' DjVuReader.exe new-plugin/bin/added-by-update.dll package-files.txt >"build/rollback/DjVu Reader/package-files.txt"
+(cd build/rollback && zip -qr "../early-exit.zip" 'DjVu Reader')
+"/c/Program Files (x86)/NSIS/makensis.exe" -V2 -INPUTCHARSET UTF8 "-DVERSION=99.0.0" \
+    "-DOUTPUT=build\early-exit.exe" "-DPAYLOAD=build\rollback\DjVu Reader" install.nsi

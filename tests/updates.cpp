@@ -92,6 +92,45 @@ private slots:
         check("## Скачать\nlinks\n## What's new\nEnglish", "English", "English");
         check("## Скачать\nlinks\n## What's new\n", "", "");
     }
+    void history() {
+        QTemporaryDir dir;
+        ReleaseNetwork net;
+        QCoreApplication::setApplicationVersion("1.9.8");
+        net.body = response();
+        const QByteArray ru = "## 1.10.0 — Новое\n- Новости\n## 1.9.9 — Исправления\n- Исправлено";
+        const QByteArray en = "## 1.10.0 — New\n- News\n## 1.9.9 — Fixes\n- Fixed";
+        net.russianHistory = ru + "\n## 1.9.8 — Старое\n- Не показывать";
+        net.englishHistory = en + "\n## 1.9.8 — Installed\n- Hidden";
+        Updates u(dir.path(), &net);
+        QSignalSpy offered(&u, &Updates::available);
+        u.check();
+        QTRY_COMPARE(u.notes(), QString::fromUtf8(ru));
+        QTRY_COMPARE(u.englishNotes(), QString::fromUtf8(en));
+        QCOMPARE(offered.count(), 1);
+        QCOMPARE(net.historyRequests.size(), 2);
+        QCOMPARE(net.historyRequests.first(),
+                 QUrl("https://raw.githubusercontent.com/LeMarck/DjVuReader/v1.10.0/CHANGELOG.md"));
+        QCOMPARE(net.historyRequests.last().fileName(), "CHANGELOG.en.md");
+        const auto complete = net.russianHistory;
+        for (const auto &bad : {QByteArray(), QByteArray(512 * 1024 + 1, 'a'), ru,
+                                QByteArray(complete).replace("1.9.8", "1.9.7"),
+                                QByteArray(complete).replace("1.10.0", "1.11.0"),
+                                QByteArray(complete).replace("1.9.9", "1.10.0"),
+                                QByteArray(complete).replace("1.9.9", "1.9.9-beta")}) {
+            net.russianHistory = bad;
+            u.check();
+            QTRY_VERIFY(!u.busy());
+            QTRY_COMPARE(u.englishNotes(), QString::fromUtf8(en));
+            QVERIFY(u.error().isEmpty());
+            QCOMPARE(u.notes(), "- Изменения");
+        }
+        net.historyRequests.clear();
+        net.body = response().replace("1.10.0", "1.9.9");
+        u.check();
+        QTRY_VERIFY(!u.busy());
+        QCOMPARE(u.notes(), "- Изменения");
+        QVERIFY(net.historyRequests.isEmpty());
+    }
     void assets() {
         const QMap<Package, QString> expected{{Package::Setup, "DjVuReader-1.10.0-Windows-x64-Setup.exe"},
                                               {Package::Portable, "DjVuReader-1.10.0-Windows-x64.zip"},
@@ -109,17 +148,39 @@ private slots:
             QVERIFY(parse(response("wrong.zip")).download.isEmpty());
         }
     }
+    void manifest() {
+        const auto name = QStringLiteral("DjVuReader-1.10.0-Windows-x64.zip");
+        auto json = QJsonDocument::fromJson(response(name)).object();
+        auto assets = json["assets"].toArray();
+        const auto second = QJsonObject{{"name", "A.png"}, {"digest", "sha256:" + QString(64, 'b')}};
+        assets.append(second);
+        assets.append(QJsonObject{{"name", "SHA256SUMS.txt"}});
+        auto parse = [&] {
+            json["assets"] = assets;
+            return Release::parse(QJsonDocument(json).toJson(), "1.1.3", Package::Portable);
+        };
+        const auto sums =
+            QByteArray(64, 'b') + "  A.png\n" + QByteArray(64, 'a') + "  " + name.toLatin1() + "\n";
+        QCOMPARE(parse().manifestDigest, QCryptographicHash::hash(sums, QCryptographicHash::Sha256));
+        assets.append(second);
+        QVERIFY(parse().manifestDigest.isEmpty());
+        QVERIFY(!parse().verifiable());
+    }
     void verifyDownload_data() {
         QTest::addColumn<QByteArray>("bytes");
+        QTest::addColumn<QString>("fault");
         QTest::addColumn<bool>("cancel");
         QTest::addColumn<bool>("valid");
-        QTest::newRow("valid") << QByteArray("reader") << false << true;
-        QTest::newRow("truncated") << QByteArray("read") << false << false;
-        QTest::newRow("oversized") << QByteArray("reader!") << false << false;
-        QTest::newRow("corrupt") << QByteArray("Reader") << false << false;
-        QTest::newRow("cancel") << QByteArray("reader") << true << false;
+        QTest::newRow("valid") << QByteArray("reader") << QString() << false << true;
+        QTest::newRow("truncated") << QByteArray("read") << QString() << false << false;
+        QTest::newRow("oversized") << QByteArray("reader!") << QString() << false << false;
+        QTest::newRow("corrupt") << QByteArray("Reader") << QString() << false << false;
+        QTest::newRow("cancel") << QByteArray("reader") << QString() << true << false;
+        for (auto fault : {"tag", "workflow", "manifest", "conclusion", "missing"})
+            QTest::newRow(fault) << QByteArray("reader") << QString::fromLatin1(fault) << false << false;
     }
     void verifyDownload() {
+        QFETCH(QString, fault);
         QFETCH(QByteArray, bytes);
         QFETCH(bool, cancel);
         QFETCH(bool, valid);
@@ -127,6 +188,28 @@ private slots:
         net.body = bytes;
         Release info;
         info.download = QUrl("https://github.com/LeMarck/DjVuReader/releases/download/v1.1.3/test.zip");
+        info.version = "1.1.3";
+        info.manifestDigest = QByteArray(32, 'x');
+        const QString root = "/repos/LeMarck/DjVuReader/";
+        const QString sha(40, 'a');
+        net.origin[root + "commits/refs/tags/v1.1.3"] = QByteArray(40, fault == "tag" ? 'c' : 'a');
+        const QJsonObject run{{"path", fault == "workflow" ? "other.yml" : ".github/workflows/release.yml"},
+                              {"head_branch", "v1.1.3"},
+                              {"event", "push"},
+                              {"head_sha", sha},
+                              {"id", 42},
+                              {"conclusion", "success"}};
+        net.origin[root + "actions/workflows/release.yml/runs"] =
+            QJsonDocument(QJsonObject{{"workflow_runs", QJsonArray{run}}}).toJson();
+        const QJsonObject receipt{
+            {"name", "verified v1.1.3 " +
+                         QString::fromLatin1(QByteArray(32, fault == "manifest" ? 'y' : 'x').toHex())},
+            {"head_sha", sha},
+            {"run_id", 42},
+            {"conclusion", fault == "conclusion" ? "failure" : "success"}};
+        if (fault != "missing")
+            net.origin[root + "actions/runs/42/jobs"] =
+                QJsonDocument(QJsonObject{{"jobs", QJsonArray{receipt}}}).toJson();
         info.size = 6;
         info.digest = QCryptographicHash::hash("reader", QCryptographicHash::Sha256);
         QTemporaryDir profile;
