@@ -41,6 +41,8 @@ Read offline with no ads or sign-up. The interface is available in English and R
 | [![Reading view](docs/screenshots/reading.png)](docs/screenshots/reading.png) | [![Document properties](docs/screenshots/properties.png)](docs/screenshots/properties.png) |
 | **Reading settings** | **Updates** |
 | [![Reading settings](docs/screenshots/settings.png)](docs/screenshots/settings.png) | [![Updates](docs/screenshots/updates.png)](docs/screenshots/updates.png) |
+| **About in light mode** | **About in dark mode** |
+| [![About in light mode](docs/screenshots/about-light.png)](docs/screenshots/about-light.png) | [![About in dark mode](docs/screenshots/about-dark.png)](docs/screenshots/about-dark.png) |
 
 ## Installation
 

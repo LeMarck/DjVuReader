@@ -41,6 +41,8 @@
 | [![Чтение](docs/screenshots/reading.png)](docs/screenshots/reading.png) | [![Свойства документа](docs/screenshots/properties.png)](docs/screenshots/properties.png) |
 | **Настройки чтения** | **Обновления** |
 | [![Настройки чтения](docs/screenshots/settings.png)](docs/screenshots/settings.png) | [![Обновления](docs/screenshots/updates.png)](docs/screenshots/updates.png) |
+| **О программе в светлой теме** | **О программе в тёмной теме** |
+| [![О программе в светлой теме](docs/screenshots/about-light.png)](docs/screenshots/about-light.png) | [![О программе в тёмной теме](docs/screenshots/about-dark.png)](docs/screenshots/about-dark.png) |
 
 ## Установка
 
