@@ -58,13 +58,13 @@ QtObject {
         text: qsTranslate("Reader", "Увеличить")
         shortcut: "Ctrl++"
         enabled: commands.reading && commands.viewer.effectiveZoom < 4
-        onTriggered: commands.viewer.adjust(1.2)
+        onTriggered: commands.viewer.adjust(1)
     }
     readonly property Action zoomOut: Action {
         text: qsTranslate("Reader", "Уменьшить")
         shortcut: "Ctrl+-"
         enabled: commands.reading && commands.viewer.effectiveZoom > .5
-        onTriggered: commands.viewer.adjust(1 / 1.2)
+        onTriggered: commands.viewer.adjust(-1)
     }
     readonly property Action actualSize: Action {
         text: qsTranslate("Reader", "Исходный масштаб")

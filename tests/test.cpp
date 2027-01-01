@@ -161,7 +161,8 @@ private slots:
         QVERIFY(lighter != normal);
         QVERIFY(image("0/0/0/0/-50") != normal);
         for (int y = 0; y < normal.height(); ++y) {
-            QCOMPARE(qRed(normal.pixel(50, y)) + qRed(night.pixel(50, y)), 255);
+            const int gray = qGray(normal.pixel(50, y));
+            QCOMPARE(qRed(night.pixel(50, y)), 27 + 205 * (255 - gray) / 255);
         }
     }
     void layersAndTone() {
@@ -192,6 +193,17 @@ private slots:
                                       {64, 0});
         };
         QCOMPARE(corrected(100, 0), photo);
+        auto night = pages.requestImage("0/1/0/0/1", nullptr, {64, 0});
+        int preserved = 0;
+        for (int y = 0; y < photo.height(); ++y)
+            for (int x = 0; x < photo.width(); ++x) {
+                auto pixel = photo.pixel(x, y);
+                if (qAbs(qRed(pixel) - qBlue(pixel)) >= 64) {
+                    QCOMPARE(night.pixel(x, y), pixel);
+                    ++preserved;
+                }
+            }
+        QVERIFY(preserved > 0);
         const auto middle = photo.pixel(32, 32);
         QVERIFY(qRed(corrected(150, 0).pixel(32, 32)) > qRed(middle));
         QVERIFY(qRed(corrected(50, 0).pixel(32, 32)) < qRed(middle));

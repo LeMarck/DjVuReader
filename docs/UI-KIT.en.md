@@ -22,7 +22,7 @@ Bind colors to style properties. Keep illustration colors and the color temperat
 | Component | Usage |
 | --- | --- |
 | ActionButton, Glyph | Set primary for the main action or secondary for a secondary action. Supply glyph and hint for icon-only buttons. The hint provides the accessible name. |
-| AppSwitch | Bind checked to the screen state and update the state in onToggled. |
+| AppSwitch | Place the label on the left and the switch on the right. Set Accessible.name for an external label. Bind checked to the screen state and update the state in onToggled. |
 | SegmentedControl | Provide labels and current. Handle the selected index in onChosen. |
 | AppPopup, DialogHeader | Use the shared modal frame and focus behavior. Add a patterned header separately. UpdatePanel overrides the close policy during updates. |
 | SidePanel, PanelHeader | Supply viewer and set the width and edge on the screen. Place the header above the scrolling area and close the panel in onDismissed. |

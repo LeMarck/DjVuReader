@@ -44,12 +44,12 @@ Read offline with no ads or sign-up. The interface is available in English and R
 
 ## Installation
 
-| Platform | Download 1.1.11 | First launch |
+| Platform | Download 1.1.12 | First launch |
 | --- | --- | --- |
-| macOS 14.4+ · Apple Silicon | [DMG](https://github.com/LeMarck/DjVuReader/releases/download/v1.1.11/DjVuReader-1.1.11-macOS-arm64.dmg) | Drag the app to Applications and open it there. |
-| Windows x64 | [Installer](https://github.com/LeMarck/DjVuReader/releases/download/v1.1.11/DjVuReader-1.1.11-Windows-x64-Setup.exe) · [Portable ZIP](https://github.com/LeMarck/DjVuReader/releases/download/v1.1.11/DjVuReader-1.1.11-Windows-x64.zip) | Run the installer or extract the entire ZIP into its own folder and open `DjVuReader.exe`. |
-| Linux x86-64 | [AppImage](https://github.com/LeMarck/DjVuReader/releases/download/v1.1.11/DjVuReader-1.1.11-x86_64.AppImage) | Make the file executable. Requires glibc 2.39+ and X11 or XWayland. |
-| Debian 13 amd64 | [DEB](https://github.com/LeMarck/DjVuReader/releases/download/v1.1.11/djvureader_1.1.11-1_amd64.deb) | Use APT to install the package and its dependencies. |
+| macOS 14.4+ · Apple Silicon | [DMG](https://github.com/LeMarck/DjVuReader/releases/download/v1.1.12/DjVuReader-1.1.12-macOS-arm64.dmg) | Drag the app to Applications and open it there. |
+| Windows x64 | [Installer](https://github.com/LeMarck/DjVuReader/releases/download/v1.1.12/DjVuReader-1.1.12-Windows-x64-Setup.exe) · [Portable ZIP](https://github.com/LeMarck/DjVuReader/releases/download/v1.1.12/DjVuReader-1.1.12-Windows-x64.zip) | Run the installer or extract the entire ZIP into its own folder and open `DjVuReader.exe`. |
+| Linux x86-64 | [AppImage](https://github.com/LeMarck/DjVuReader/releases/download/v1.1.12/DjVuReader-1.1.12-x86_64.AppImage) | Make the file executable. Requires glibc 2.39+ and X11 or XWayland. |
+| Debian 13 amd64 | [DEB](https://github.com/LeMarck/DjVuReader/releases/download/v1.1.12/djvureader_1.1.12-1_amd64.deb) | Use APT to install the package and its dependencies. |
 
 The Windows installer is unsigned. The macOS app is signed ad hoc and lacks Apple notarization. If your system warns you, [verify the checksum and package provenance](CODE_SIGNING.md). Stop if they do not match. Keep system protections enabled. On macOS, see [Apple’s instructions](https://support.apple.com/102445).
 
@@ -59,14 +59,14 @@ The Windows installer is unsigned. The macOS app is signed ad hoc and lacks Appl
 **AppImage**
 
 ```sh
-chmod +x DjVuReader-1.1.11-x86_64.AppImage
-./DjVuReader-1.1.11-x86_64.AppImage
+chmod +x DjVuReader-1.1.12-x86_64.AppImage
+./DjVuReader-1.1.12-x86_64.AppImage
 ```
 
 **Debian 13**
 
 ```sh
-sudo apt install ./djvureader_1.1.11-1_amd64.deb
+sudo apt install ./djvureader_1.1.12-1_amd64.deb
 ```
 
 </details>
@@ -101,7 +101,13 @@ Use **File** to switch books. If the file you’re reading changes on disk, the 
 
 The top toolbar includes the magnifier and auto-scroll. Auto-scroll stops when you switch to another application. Click the arrow beside Play to change the speed. Click the ⓘ icon next to the file name to open document properties.
 
-Click the page once to hide or restore the toolbars. While they are hidden, move the pointer to the top or bottom edge to briefly reveal the corresponding toolbar. In multi-page documents, a thin progress bar appears automatically when the bottom toolbar is hidden.
+Under **Reading → Page theme**, choose **Match app** to follow the interface, including system theme changes. Choose **Light** or **Dark** to override it for this book. Dark pages use light text and retain saturated colours. For photos and diagrams, use Light to keep the original colours.
+
+At 100% zoom, pages fit narrow windows and keep side margins in wider windows. Use **−** and **+** for preset zoom levels or pinch for smooth zooming.
+
+In **Two pages**, turn on **Separate cover** to display page 1 alone, then pages 2–3, 4–5 and so on. Turn it off to start with pages 1–2. The reader remembers this choice for each book.
+
+In full screen, the toolbars hide after five seconds of inactivity. Click the page once to hide or restore the toolbars. While they are hidden, move the pointer to the top or bottom edge to briefly reveal the corresponding toolbar. In multi-page documents, a thin progress bar appears automatically when the bottom toolbar is hidden.
 
 ## Controls
 
@@ -124,7 +130,7 @@ Use `⌘` instead of `Ctrl` for keyboard shortcuts on macOS.
 | Dismiss a panel, stop a tool, restore toolbars, leave full screen or return to the library | `Esc` |
 | Search the library | `Ctrl+F` or `⌘F` on macOS |
 | Turn pages | `←` or `→`. In single-page and spread modes, swipe horizontally at 100% zoom |
-| Toggle full screen | `⌃⌘F` on macOS, `F11` on Windows and Linux. Entering full screen hides both toolbars |
+| Toggle full screen | `⌃⌘F` on macOS, `F11` on Windows and Linux |
 
 The reader remembers the window size and, where supported, its position. On macOS, the red button and `⌘W` close the window and stop auto-scroll. Click the Dock icon to return to your book or library without another update check. Use `⌘M` to minimize, `⌘H` to hide the app and `⌘Q` to quit even with the window closed.
 
