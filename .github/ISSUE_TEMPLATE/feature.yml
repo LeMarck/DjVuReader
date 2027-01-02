@@ -1,0 +1,28 @@
+name: Улучшение / Feature request
+description: Что упростило бы работу с книгами? / What would make working with books easier?
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Пишите по-русски или по-английски. Не публикуйте личные данные.
+
+        Write in Russian or English. Keep personal information out of this public issue.
+  - type: textarea
+    id: problem
+    attributes:
+      label: Какую задачу вы хотите решить? / What are you trying to do?
+    validations:
+      required: true
+  - type: textarea
+    id: context
+    attributes:
+      label: Когда возникает эта потребность? / When does this come up?
+      description: Приведите пример из своей практики. / Describe a recent example.
+  - type: textarea
+    id: suggestion
+    attributes:
+      label: Как это могло бы работать? / How could this work?
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Какие ещё варианты вы пробовали? / What alternatives have you tried?

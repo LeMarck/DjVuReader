@@ -1,0 +1,57 @@
+name: Ошибка / Bug report
+description: Что работает не так, как ожидалось? / What went wrong?
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Пишите по-русски или по-английски. Обсуждение публичное. [Об уязвимостях сообщайте приватно](https://github.com/LeMarck/DjVuReader/blob/main/SECURITY.md).
+
+        Write in Russian or English. This issue is public. [Report vulnerabilities privately](https://github.com/LeMarck/DjVuReader/blob/main/SECURITY.md).
+  - type: input
+    id: version
+    attributes:
+      label: Версия DjVu Reader / DjVu Reader version
+      placeholder: "1.2.1"
+    validations:
+      required: true
+  - type: dropdown
+    id: platform
+    attributes:
+      label: Операционная система / Operating system
+      options:
+        - macOS
+        - Windows
+        - Linux
+        - Другая / Other
+    validations:
+      required: true
+  - type: input
+    id: os-version
+    attributes:
+      label: Версия ОС / OS version
+      placeholder: "macOS 15.4, Windows 11 24H2, Debian 13"
+  - type: textarea
+    id: steps
+    attributes:
+      label: Как воспроизвести ошибку? / How can we reproduce the issue?
+      description: Если ошибка возникает не всегда, расскажите, что делали перед этим. / If it happens intermittently, describe what you did just before it happened.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Какого результата вы ожидали? / What did you expect?
+  - type: textarea
+    id: actual
+    attributes:
+      label: Что произошло? / What happened?
+    validations:
+      required: true
+  - type: textarea
+    id: attachments
+    attributes:
+      label: Скриншот, видео или пример файла / Screenshot, video or sample file
+      description: |
+        Уберите личные данные и пути к файлам. Прикладывайте только материалы, которые можно публиковать.
+
+        Remove personal information and file paths. Only attach material you can share publicly.

@@ -1,0 +1,28 @@
+name: Доступность / Accessibility issue
+description: Что мешает читать или управлять приложением? / What makes it hard to read or use the app?
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Пишите по-русски или по-английски. Достаточно описать препятствие. Сведения о здоровье не нужны.
+
+        Write in Russian or English. Describe the barrier you encountered. Please leave out medical information.
+  - type: textarea
+    id: barrier
+    attributes:
+      label: Что вы хотели сделать и что вам помешало? / What were you trying to do and what got in the way?
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: Версии приложения и ОС / App and OS versions
+  - type: input
+    id: tools
+    attributes:
+      label: Как вы управляете приложением? / How do you interact with the app?
+      placeholder: Клавиатура / Keyboard, VoiceOver, NVDA, Orca
+  - type: textarea
+    id: expected
+    attributes:
+      label: Что помогло бы выполнить задачу? / What would help you complete the task?
