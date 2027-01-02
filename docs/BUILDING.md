@@ -2,13 +2,13 @@
 
 [README](../README.md) · [English](BUILDING.en.md)
 
-Нужны CMake 3.22+, Ninja, компилятор C++20, Qt 6.5+ и DjVuLibre с заголовками. Приложение использует Qt Quick, QML, Quick Controls, Quick Dialogs, Qt Network, Concurrent и Qt SQL с драйвером SQLite. Для тестов нужен Qt Test. На macOS для системного меню Dock нужен Qt Widgets из qtbase.
+Нужны CMake 3.22+, Ninja, компилятор C++20, Qt 6.5+ и DjVuLibre с заголовочными файлами. Приложение использует Qt Quick, QML, Quick Controls, Quick Dialogs, Qt Network, Qt Concurrent и Qt SQL с драйвером SQLite. Для тестов нужен Qt Test, для меню Dock на macOS — Qt Widgets из qtbase.
 
-Выполняйте команды из корня проекта. CMake собирает программу и тесты. Создание установщиков и AppImage требует отдельной упаковки.
+Запускайте команды из корня проекта. CMake собирает приложение и тесты. Установщики и AppImage [собираются отдельно](../RELEASING.md#локальная-сборка).
 
 ### macOS
 
-Для сборки DMG с целевой версией macOS 14.4 установите Xcode, CMake и Ninja и выполните `bash packaging/macos.sh` на Mac с Apple Silicon. Скрипт проверяет минимальную версию macOS для каждого бинарного файла в пакете. При локальной разработке с Homebrew зависимости могут требовать более новую систему.
+Для DMG под macOS 14.4 установите Xcode, CMake и Ninja на Mac с Apple Silicon и выполните `bash packaging/macos.sh`. Скрипт проверяет минимальную версию macOS для каждого бинарного файла в пакете. Зависимости из Homebrew для локальной сборки могут требовать более новую версию macOS.
 
 Проверено с Qt 6.12.1, DjVuLibre 3.5.30 и Apple Clang 21.
 
@@ -23,7 +23,7 @@ cmake --install build --prefix "$PWD/dist"
 
 ### Linux
 
-Для Debian 13 установите зависимости и соберите приложение. Для проверки пакетов использовалась Qt 6.8.2.
+Пакеты для Debian 13 проверены с Qt 6.8.2.
 
 ```sh
 sudo apt install build-essential cmake ninja-build libdjvulibre-dev \
@@ -39,11 +39,11 @@ ctest --test-dir build --output-on-failure
 ./build/DjVuReader
 ```
 
-В [Ubuntu 24.04](https://packages.ubuntu.com/noble/qt6-base-dev) системная Qt 6.4.2 ниже требуемой версии. Установите Qt 6.5+ с перечисленными выше модулями и драйвером SQLite. Для конфигурации используйте `bin/qt-cmake` из этой установки вместо `cmake`. Компилятор, Ninja, CMake и `libdjvulibre-dev` можно установить через APT.
+В [Ubuntu 24.04](https://packages.ubuntu.com/noble/qt6-base-dev) доступна Qt 6.4.2. Установите Qt 6.5+ с указанными выше модулями и драйвером SQLite. При конфигурации замените `cmake` на `bin/qt-cmake` из этой установки. Компилятор, Ninja, CMake и `libdjvulibre-dev` доступны через APT.
 
 ### Windows
 
-Для сборки x64 использовались MinGW-w64 и библиотеки MSYS2 UCRT64 с Qt 6.12.1. Для локальной сборки в терминале UCRT64 используйте совместимые пакеты из одного окружения.
+Сборка x64 проверена с MinGW-w64 и Qt 6.12.1 в MSYS2 UCRT64. Запускайте команды в терминале UCRT64 и устанавливайте пакеты из этого окружения.
 
 ```sh
 pacman -S --needed mingw-w64-ucrt-x86_64-{gcc,cmake,ninja,qt6-base,qt6-declarative,qt6-svg,djvulibre}

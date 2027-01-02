@@ -13,30 +13,30 @@
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-GPL--2.0--or--later-555555" alt="GPL-2.0-or-later"></a>
 </p>
 
-**DjVu Reader is a cross-platform desktop app for reading DjVu books and scans.** Pick up where you left off. By default, the reader remembers your page, scroll position and zoom level for each book.
+**DjVu Reader** is an app for reading DjVu books and scanned documents on macOS, Windows and Linux.
 
-Read offline with no ads or sign-up. The interface is available in English and Russian.
+You can search the text, navigate by chapter or thumbnail, and read single pages or two-page spreads. By default, the app remembers the page, scroll position, zoom level and reading settings for each book.
 
 <p align="center"><a href="https://github.com/LeMarck/DjVuReader/releases/latest"><strong>Download the latest release</strong></a></p>
 
 [Features](#features) · [Installation](#installation) · [Updates](#updates) · [Quick start](#quick-start) · [Controls](#controls) · [Developers](#developers)
 
-**[Search and navigation](#search-and-navigation)** let you find a phrase, browse page thumbnails and return to your previous reading position.
+[![Alice’s Adventures in Wonderland in two-page view](docs/screenshots/reading.png)](docs/screenshots/reading.png)
 
-[![Navigation panel in DjVu Reader 1.2.0](docs/screenshots/navigation.png)](docs/screenshots/navigation.png)
+*Lewis Carroll, [Alice’s Adventures in Wonderland](https://commons.wikimedia.org/wiki/File:Carroll_-_Alice%27s_adventures_in_Wonderland,_1866.djvu), 1866. Illustrations by John Tenniel.*
 
 ## Features
 
-- **Library.** Search recent books by title and see covers and reading progress at a glance.
-- **[Privacy and history](#privacy-and-security).** Open a book without saving your progress, hide recent books in the Dock or Windows Jump List, or clear your history.
-- **Reading modes.** Scroll continuously, turn individual pages or view two-page spreads. Go full screen or set your own auto-scroll speed.
-- **Contents.** Open the outline to see the current section expanded and highlighted.
-- **Scans.** Rotate the book, trim light margins and adjust brightness, contrast, gamma and color temperature. View individual DjVu layers. Use the 2× magnifier to inspect fine print.
-- **Night reading.** Under **Reading → Page theme**, choose **Dark** for light text on a dark background. Illustrations retain their saturated colors. For diagrams and photos where exact colors matter, choose **Light**. The reader saves your choice for each book. Choose **Match app** to follow the interface theme.
+- **Library.** Browse book covers and reading progress, or search by title.
+- **[Search and navigation](#search-and-navigation).** Search for words and phrases in books with a text layer. The outline highlights the current section. Navigation history lets you return to your previous position.
+- **Reading modes.** Continuous scrolling, single pages and two-page spreads all support full screen and auto-scroll.
+- **Scans.** Rotate pages, trim light margins and adjust brightness, contrast, gamma and color temperature. Inspect details with the 2× magnifier or view individual DjVu layers.
+- **Night reading.** In **Reading → Page theme**, choose **Dark** for light text on a dark background. Illustrations retain saturated colors. Choose **Light** for accurate colors or **Match app** to follow the interface theme.
+- **[Privacy and history](#privacy-and-security).** Open a book without adding it to your reading history.
 
 | Library | Dark theme |
 | --- | --- |
-| [![Recent books and reading progress](docs/screenshots/library.png)](docs/screenshots/library.png) | [![Reading in dark mode](docs/screenshots/dark.png)](docs/screenshots/dark.png) |
+| [![Recent books and reading progress](docs/screenshots/library-en.png)](docs/screenshots/library-en.png) | [![Reading in dark mode](docs/screenshots/dark.png)](docs/screenshots/dark.png) |
 
 ## Installation
 
@@ -71,78 +71,94 @@ sudo apt install ./djvureader_1.2.0-1_amd64.deb
 
 DjVu Reader checks GitHub for a new stable release at startup. To check manually on macOS, choose **DjVu Reader → Check for Updates…**. On Windows and Linux, press and release `Alt`, then choose **Help → Check for Updates…**.
 
-Close other copies of the app and choose **Download and install**. The reader verifies the package before installation. To postpone the update, choose **Later**. Click the arrow in the library to reopen the dialog. See [package verification and recovery](CODE_SIGNING.md).
+Close other copies of the app and choose **Download and install**. The reader verifies the package before installation. If you choose **Later**, click the arrow in the library to reopen the dialog. See [package verification and recovery](CODE_SIGNING.md).
 
 ## Quick start
 
-1. **Open a book.** Click **Open file**, drag a file into the library or paste a copied file with `Ctrl+V` (`⌘V` on Mac) outside the search field. You can also pass a file path as the first command-line argument.
-2. **Find a page.** Type a page number or percentage and press `Enter`, or drag the slider. Click **Navigation** beside the progress bar to browse chapters and thumbnails. Press `Ctrl+F` (`⌘F` on Mac) to search the book.
-3. **Set up your reading view.** Open **Reading** to choose a page layout, page theme and image settings. In **Two pages** mode, turn on **Separate cover** to display page 1 alone, then pages 2–3, 4–5 and so on.
-4. **Pick up where you left off.** With the default **Resume reading** option, close the window with your book open. To start in the library next time, click **←** on the top toolbar before closing.
+1. Click **Open file** or drag a book into the library.
+2. Enter a page number or percentage and press `Enter`. You can also drag the slider or open the [navigation panel](#search-and-navigation).
+3. Open **Reading** to choose a layout, page theme and image settings. In **Two pages** mode, enable **Separate cover** to display page 1 alone, then pages 2–3, 4–5 and so on.
+4. With **Resume reading** enabled, the app reopens the last book on startup. To start in the library next time, click **←** on the top toolbar before closing the window.
 
-To change the language, appearance or startup screen, open **DjVu Reader → Settings…** on macOS or **File → Settings…** on Windows and Linux. If the interface is in Russian, press `⌘,` on macOS or `Ctrl+,` on Windows and Linux, then select **English** under **Язык интерфейса**. Press and release `Alt` to show the menu on Windows and Linux. Use **File → Open…** to switch books while reading.
+**Opening files.** In the library, paste a copied file with `Ctrl+V` (`⌘V` on Mac) outside the search field. From the command line, pass the file path as the first argument. To switch books while reading, choose **File → Open…**.
 
-In the library, press `Ctrl+F` (`⌘F` on Mac) to search by title. Clicking **×** removes a book’s history entry and settings. You have six seconds to undo the removal. The file stays on disk.
+**Settings.** To change the language, appearance or startup screen, open **DjVu Reader → Settings…** on macOS or **File → Settings…** on Windows and Linux. If the interface is in Russian, press `⌘,` on macOS or `Ctrl+,` on Windows and Linux, then select **English** under **Язык интерфейса**.
+
+[![App settings](docs/screenshots/preferences-en.png)](docs/screenshots/preferences-en.png)
+
+**Library.** Click **×** to remove a book’s history entry and settings. You have six seconds to undo the removal. The file stays on disk.
 
 ### Search and navigation
 
-Click **Navigation** beside the progress bar to open the panel on the left. In narrow windows, the panel closes after you select a result. In wide windows, search stays open. If a match would be hidden, the page shifts into view without changing the zoom level. Closing the panel restores the usual alignment.
+Click **Navigation** beside the progress bar to open the panel on the left. In narrow windows, the panel closes after you select a result. In wide windows, search stays open. If the panel covers a match, the page shifts temporarily without changing the zoom level.
 
 - **Pages.** Books without a table of contents open the panel in thumbnail view. Choose 1, 2 or 3 pages per row and click a thumbnail to open that page. The default is 2. The app remembers your choice.
-- **Search.** Press `Ctrl+F` (`⌘F` on Mac) and type a word or phrase. You can match case or limit results to whole words. The reader shows the match count and text snippets. Matches are highlighted on the page when the file includes word or line coordinates. Select a snippet to jump to a match. A `+` after the count means the results are incomplete. Try a more specific query. Search uses the embedded DjVu text layer. For scans without one, choose **Show thumbnails**.
+- **Search.** Search requires an embedded DjVu text layer. Highlighting also requires word or line coordinates. Press `Ctrl+F` (`⌘F` on Mac) and enter a word or phrase. Use **Match case** or **Whole words** to narrow the results. Click a snippet to jump to a match. A `+` after the count means only some matches are shown. For scans without a text layer, choose **Show thumbnails**.
 - **Page number or percentage.** Type `75%` in the page field and press `Enter` to jump three quarters of the way through the book. Use `0%` and `100%` for the first and last pages. In `iv (12)`, `iv` is the page label and `12` is its position in the file. Enter `12` to open it.
-- **Navigation history.** After you follow an internal link or select a chapter, a button briefly appears to take you back. **Go → Back** and **Go → Forward** restore your position and zoom level. They also work after you select a search result or enter a page number. Scrolling leaves your navigation history unchanged.
+- **Navigation history.** **Go → Back** and **Go → Forward** restore your position and zoom after you follow a link, select a chapter or search result, or enter a page number. A temporary return button also appears after you follow a link or select a chapter. Scrolling leaves your history unchanged.
 
 Hover over the reading percentage to see how many pages remain in the chapter when chapter boundaries are known.
+
+| Page thumbnails | Search results |
+| --- | --- |
+| [![Page thumbnails](docs/screenshots/reader-en.png)](docs/screenshots/reader-en.png) | [![Search results](docs/screenshots/navigation-en.png)](docs/screenshots/navigation-en.png) |
 
 ### While reading
 
 The top toolbar includes document properties (ⓘ), a magnifier and auto-scroll. Click the arrow beside Play to change the speed. The reader saves the speed for each book and pauses auto-scroll when you switch apps.
 
-At 100% zoom, pages fit narrow windows. **Single** and **Two pages** modes also use the available height, including in full screen. Hiding the toolbars keeps the page size unchanged. Use **−** and **+** for preset zoom levels or pinch for smooth zooming.
+At 100% zoom, pages fit the width of narrow windows. **Single** and **Two pages** modes also account for the available height. Hiding the toolbars keeps the page size unchanged.
 
 In full screen, the toolbars hide after five seconds of inactivity. Click the page to hide or restore them. Move the pointer to the top or bottom edge to briefly reveal the corresponding toolbar. In multi-page books, a thin progress bar appears when the bottom toolbar is hidden.
 
+| Reading settings | Document properties |
+| --- | --- |
+| [![Reading settings](docs/screenshots/settings-en.png)](docs/screenshots/settings-en.png) | [![Document properties](docs/screenshots/properties-en.png)](docs/screenshots/properties-en.png) |
+
 ## Controls
 
-Use `⌘` instead of `Ctrl` for keyboard shortcuts on macOS.
+On macOS, use `⌘` in place of `Ctrl` in the first table unless otherwise indicated.
 
 | Action | Key or gesture |
 | --- | --- |
-| Open application settings | `Ctrl+,` or `⌘,` on macOS |
-| Open a file from the library or while reading | `Ctrl+O` or `⌘O` on macOS |
+| Open settings | `Ctrl+,` |
+| Open a file from the library or while reading | `Ctrl+O` |
 | Scroll up or down | `↑` or `↓` |
-| Scroll by almost one screen | `Page Up`, `Page Down` or `Space` to scroll down |
+| Scroll by almost one screen | `Page Up` to scroll up, `Page Down` or `Space` to scroll down |
 | Go to the first or last page | `Home` or `End` |
 | Jump to a page | Type a page number or percentage and press `Enter` |
-| Zoom from 50% to 400% | **−** and **+**, pinch, or `Ctrl` + mouse wheel on Windows and Linux |
+| Zoom from 50% to 400% | Use **−** and **+** for preset levels or pinch for smooth zooming. On Windows and Linux, you can also use `Ctrl` + mouse wheel |
 | Zoom in, zoom out or reset to 100% | `Ctrl++`, `Ctrl+-`, `Ctrl+0` |
 | Fit width or whole page | `Ctrl+1` or `Ctrl+2` |
 | Fit width and return to the previous view | Double-click or use Smart Zoom on a supported trackpad |
 | Toggle toolbars or show them with keyboard focus | `F8` or `F6` |
 | View file size, metadata, scan resolution and text layer status for the current page | `Ctrl+I` |
 | Dismiss a panel, stop a tool, restore toolbars, leave full screen or return to the library | `Esc` |
-| Search the library | `Ctrl+F` or `⌘F` on macOS |
 | Turn pages | `←` or `→`. In single-page and spread modes, swipe horizontally at 100% zoom |
 | Toggle full screen | `⌃⌘F` on macOS, `F11` on Windows and Linux |
-
-On macOS, press `⌘W` to close the window, `⌘M` to minimize it or `⌘Q` to quit. Click the Dock icon to resume reading after closing the window.
 
 **Search and navigation shortcuts**
 
 | Action | Windows and Linux | macOS |
 | --- | --- | --- |
-| Search the open book | `Ctrl+F` | `⌘F` |
+| Search by title in the library or find text in the open book | `Ctrl+F` | `⌘F` |
 | Next or previous match | `F3` or `Shift+F3` | `⌘G` or `⇧⌘G` |
 | Go back or forward in navigation history | `Alt+←` or `Alt+→` | `⌘[` or `⌘]` |
 
 In the book search field, press `Enter` for the next match or `Shift+Enter` for the previous one. You can also use the side buttons on your mouse to go back and forward in navigation history.
 
+On macOS, press `⌘W` to close the window, `⌘M` to minimize it or `⌘Q` to quit. Click the Dock icon to resume reading after closing the window.
+
 ## Privacy and security
 
-Choose **File → Open Without Saving History…** for a single reading session. The app skips saving the file path, cover, position and book settings. It leaves any existing history entry unchanged and skips adding the book to the system menu. Your operating system may keep its own history.
+You can read books offline. The app contacts GitHub at startup to check for updates.
 
-In **Settings → Privacy & History**, you can hide the reader’s list of recent books in the macOS Dock or Windows Jump List. Your library and reading positions stay intact. To remove all entries, covers, positions, individual book settings and the database backup, choose **Clear History** and confirm. Your DjVu files stay on disk.
+**File → Open Without Saving History…** applies until you close the selected book. The app skips saving its path, cover, position and settings, and leaves it out of the system menu. Any existing history entry stays unchanged. Your operating system may keep its own history.
+
+Under **Settings → Privacy & History** you can manage recent books and saved data.
+
+- On macOS, turn off **Show recent books in the Dock**. On Windows, turn off **Show recent books in the taskbar menu**. Your library and reading positions stay intact.
+- Choose **Clear History** and confirm to remove all entries, covers, positions, individual book settings and the database backup. Your DjVu files stay on disk.
 
 The app keeps history in `books.sqlite` and settings in `session.ini` on your device. It backs up the database before changing its structure. If the app crashes while reopening a book, the next launch takes you to the library. If a book has moved, click its entry again and select the file in its new location.
 
@@ -150,7 +166,7 @@ The app keeps history in `books.sqlite` and settings in `session.ini` on your de
 
 ## Roadmap and feedback
 
-Next, we plan to show page previews over the progress bar and internal links. Longer-term plans include multiple open documents, bookmarks, annotations and offline text recognition.
+Planned features include page previews on the progress bar and internal links, followed by support for multiple open documents, bookmarks, annotations and offline text recognition.
 
 [Changelog](CHANGELOG.en.md) · [Earlier releases in Russian](CHANGELOG.md) · [Suggest a feature or report a bug](https://github.com/LeMarck/DjVuReader/issues)
 
