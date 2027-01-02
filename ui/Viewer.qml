@@ -27,6 +27,10 @@ Item {
     property int speed: 40
     property bool loupe: false
     property bool playing: false
+    property var previewOverlay: null
+    readonly property bool scrolling: scroll.moving
+    readonly property real previewBottom: footer.y
+    readonly property bool seeking: seeker.pressed && seeker.previewing
     property int selected: 0
     readonly property bool full: win.visibility === Window.FullScreen
     property bool panelsHidden: false
@@ -97,6 +101,9 @@ Item {
     function jump(i, f = 0, x = 0) {
         if (i < 0 || i >= count)
             return;
+        if (previewOverlay)
+            previewOverlay.dismissPreview();
+        seeker.previewing = false;
         pendingHit = null;
         searchAnchor = null;
         returnPending = false;
@@ -522,6 +529,14 @@ Item {
         toc.close();
     }
     function goBack() {
+        if (seeker.previewing) {
+            seeker.previewing = false;
+            return;
+        }
+        if (previewOverlay) {
+            previewOverlay.dismissPreview();
+            return;
+        }
         if (number.activeFocus)
             scroll.forceActiveFocus();
         else if (info.visible)
@@ -601,7 +616,7 @@ Item {
         ready = true;
     }
     onFullChanged: setPanelsHidden(false)
-    readonly property bool canHidePanels: ready && full && win.active && !panelsHidden && !popupOpen && !win.menuActive && !headerHover.hovered && !footerHover.hovered && !keyboardInBars() && !scroll.moving
+    readonly property bool canHidePanels: ready && full && win.active && !panelsHidden && !popupOpen && !win.menuActive && !headerHover.hovered && !footerHover.hovered && !seeking && !keyboardInBars() && !scroll.moving
     onCanHidePanelsChanged: {
         if (canHidePanels)
             idlePanels.restart();
@@ -627,7 +642,7 @@ Item {
         id: hidePreview
         interval: 1500
         onTriggered: {
-            if (view.popupOpen || win.menuActive || headerHover.hovered || footerHover.hovered || view.keyboardInBars())
+            if (view.popupOpen || win.menuActive || headerHover.hovered || footerHover.hovered || view.seeking || view.keyboardInBars())
                 restart();
             else
                 view.previewEdge = 0;
@@ -684,7 +699,7 @@ Item {
         id: motion
         interval: 16
         repeat: true
-        running: view.playing && !view.popupOpen && !win.menuActive && !win.blocked && !scroll.moving && Application.state === Qt.ApplicationActive
+        running: view.playing && !view.seeking && !view.popupOpen && !win.menuActive && !win.blocked && !scroll.moving && Application.state === Qt.ApplicationActive
         property real elapsed: 0
         onRunningChanged: elapsed = 0
         onTriggered: view.advance(interval)
@@ -1156,6 +1171,7 @@ Item {
             }
             Slider {
                 id: progress
+                objectName: "progressSlider"
                 Layout.fillWidth: true
                 Layout.minimumWidth: 40
                 from: 0
@@ -1164,6 +1180,49 @@ Item {
                 value: view.page
                 enabled: view.count > 1
                 onMoved: view.jump(Math.round(value))
+                onActiveFocusChanged: if (!activeFocus && view.seeking)
+                    seeker.previewing = false
+
+                // Keep native keyboard control. Only a pointer release commits a seek.
+                MouseArea {
+                    id: seeker
+                    anchors.fill: parent
+                    z: 1
+                    hoverEnabled: true
+                    property bool previewing: false
+                    readonly property bool available: visible && enabled && win.active && view.ready && !view.popupOpen && !win.menuActive
+                    readonly property real travel: Math.max(1, progress.availableWidth - progress.handle.width)
+                    readonly property real offset: progress.leftPadding + progress.handle.width / 2
+                    property real grabOffset: 0
+                    readonly property real fraction: view.bounded((mouseX - offset - grabOffset) / travel, 1)
+                    readonly property int target: Math.round(fraction * progress.to)
+                    onAvailableChanged: if (!available)
+                        previewing = false
+                    onEntered: if (!pressed)
+                        previewing = available
+                    onPositionChanged: if (!pressed)
+                        previewing = available && containsMouse
+                    onExited: if (!pressed)
+                        previewing = false
+                    onPressed: {
+                        const delta = mouseX - offset - progress.visualPosition * travel;
+                        grabOffset = Math.abs(delta) <= progress.handle.width / 2 ? delta : 0;
+                        progress.forceActiveFocus(Qt.MouseFocusReason);
+                        scroll.cancelFlick();
+                        previewing = available;
+                    }
+                    onCanceled: {
+                        previewing = false;
+                        grabOffset = 0;
+                    }
+                    onReleased: {
+                        const destination = previewing ? target : view.page;
+                        previewing = false;
+                        grabOffset = 0;
+                        if (destination !== view.page)
+                            view.visit(destination);
+                    }
+                }
                 background: Rectangle {
                     x: progress.leftPadding
                     y: (progress.height - height) / 2
@@ -1172,14 +1231,23 @@ Item {
                     radius: 2
                     color: win.kit.line
                     Rectangle {
-                        width: parent.width * progress.visualPosition
+                        width: parent.width * view.page / progress.to
                         height: 4
                         color: win.kit.accent
                         radius: 2
                     }
                 }
+                Rectangle {
+                    visible: seeker.previewing && !seeker.pressed
+                    x: seeker.offset + seeker.fraction * seeker.travel - radius
+                    y: (progress.height - height) / 2
+                    width: 6
+                    height: 6
+                    radius: 3
+                    color: win.kit.accent
+                }
                 handle: Rectangle {
-                    x: progress.leftPadding + progress.visualPosition * (progress.availableWidth - width)
+                    x: progress.leftPadding + (view.seeking ? seeker.fraction : progress.visualPosition) * seeker.travel
                     y: (progress.height - height) / 2
                     width: 12
                     height: 12
@@ -1207,6 +1275,14 @@ Item {
                 font.bold: true
             }
         }
+    }
+    PagePreview {
+        objectName: "progressPreview"
+        viewer: view
+        pageIndex: seeker.previewing ? seeker.target : -1
+        anchorPoint: Qt.point(progress.parent.x + progress.x + seeker.offset + seeker.fraction * seeker.travel, footer.y + footer.height / 2)
+        link: false
+        z: 4
     }
     TapHandler {
         acceptedButtons: Qt.BackButton | Qt.ForwardButton

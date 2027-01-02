@@ -63,9 +63,45 @@ Item {
         }
         return -1;
     }
+    function dismissPreview() {
+        previewDelay.stop();
+        previewDelay.page = -1;
+        if (viewer.previewOverlay === overlay)
+            viewer.previewOverlay = null;
+    }
     HoverHandler {
-        enabled: overlay.links.length > 0
-        cursorShape: overlay.linkAt(point.position.x / overlay.width, point.position.y / overlay.height) >= 0 ? Qt.PointingHandCursor : Qt.ArrowCursor
+        id: hover
+        enabled: overlay.visible && overlay.links.length > 0 && !overlay.viewer.popupOpen && !overlay.viewer.loupe && !overlay.viewer.seeking
+        readonly property int destination: enabled && hovered && overlay.width > 0 && overlay.height > 0 ? overlay.linkAt(point.position.x / overlay.width, point.position.y / overlay.height) : -1
+        cursorShape: destination >= 0 ? Qt.PointingHandCursor : Qt.ArrowCursor
+        readonly property bool canPreview: destination >= 0 && win.active && !win.menuActive && !win.reader.busy && !overlay.viewer.scrolling && !overlay.viewer.playing
+        readonly property int previewTarget: canPreview ? destination : -1
+        onPreviewTargetChanged: {
+            overlay.dismissPreview();
+            if (previewTarget >= 0) {
+                overlay.viewer.previewOverlay = overlay;
+                previewDelay.restart();
+            }
+        }
+    }
+    Timer {
+        id: previewDelay
+        property int page: -1
+        interval: win.kit.tooltipDelay
+        onTriggered: page = hover.previewTarget
+    }
+    Loader {
+        // Keep the card outside the clipped sheet and load it only after the hover delay.
+        parent: overlay.viewer
+        z: 2
+        active: overlay.viewer.previewOverlay === overlay && previewDelay.page >= 0
+        sourceComponent: PagePreview {
+            objectName: "linkPreview"
+            viewer: overlay.viewer
+            pageIndex: previewDelay.page
+            anchorPoint: overlay.mapToItem(overlay.viewer, hover.point.position)
+            link: true
+        }
     }
     Repeater {
         model: overlay.viewer.pageHits[overlay.pageIndex] || []

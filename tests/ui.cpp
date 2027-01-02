@@ -716,6 +716,61 @@ private slots:
             QMetaObject::invokeMethod(window, "leave");
         }
     }
+    void progressPreview() {
+        QTemporaryDir dir;
+        NavigationSession session(dir.path());
+        auto window = session.window;
+        QVERIFY(window);
+        window->resize(480, 500);
+        auto item = [window](const QString &name) { return visualChild(window->contentItem(), name); };
+        session.reader.open(QUrl::fromLocalFile(QFINDTESTDATA("navigation.djvu")));
+        QTRY_VERIFY(!session.reader.busy && item("viewer") && item("viewer")->property("ready").toBool());
+        auto viewer = item("viewer");
+        QVERIFY(QMetaObject::invokeMethod(viewer, "configure", Q_ARG(QVariant, 2), Q_ARG(QVariant, 0),
+                                          Q_ARG(QVariant, 1)));
+        auto slider = item("progressSlider");
+        auto preview = item("progressPreview");
+        QVERIFY(slider && preview);
+        slider->parentItem()->ensurePolished();
+        QTRY_VERIFY(slider->isVisible() && slider->width() > 40);
+        auto point = [slider](qreal x) { return slider->mapToScene({x, slider->height() / 2}).toPoint(); };
+        const auto first = point(2);
+        const auto last = point(slider->width() - 2);
+        const auto middle = point(slider->width() / 2);
+        QTest::mouseMove(window, last);
+        QTRY_VERIFY(preview->isVisible());
+        QCOMPARE(preview->property("pageIndex").toInt(), 200);
+        QVERIFY(
+            window->contentItem()->boundingRect().contains(preview->mapRectToScene(preview->boundingRect())));
+        QTest::mouseMove(window, first);
+        QTRY_COMPARE(preview->property("pageIndex").toInt(), 0);
+        QTest::mouseMove(window, {20, 100});
+        QTRY_VERIFY(!preview->isVisible());
+        QCOMPARE(viewer->property("page").toInt(), 0);
+
+        auto handle = slider->property("handle").value<QQuickItem *>();
+        QVERIFY(handle);
+        QTest::mouseClick(window, Qt::LeftButton, {}, point(handle->x() + handle->width() - 2));
+        QCOMPARE(viewer->property("page").toInt(), 0);
+        QVERIFY(!viewer->property("canGoBack").toBool());
+
+        for (bool cancel : {true, false}) {
+            QTest::mousePress(window, Qt::LeftButton, {}, first);
+            QTest::mouseMove(window, middle);
+            QTest::mouseMove(window, last);
+            QTRY_VERIFY(preview->isVisible());
+            QTRY_COMPARE(preview->property("pageIndex").toInt(), 200);
+            QCOMPARE(viewer->property("page").toInt(), 0);
+            QVERIFY(!viewer->property("canGoBack").toBool());
+            if (cancel) {
+                QTest::keyClick(window, Qt::Key_Escape);
+                QTRY_VERIFY(!preview->isVisible());
+            }
+            QTest::mouseRelease(window, Qt::LeftButton, {}, last);
+            QTRY_COMPARE(viewer->property("page").toInt(), cancel ? 0 : 200);
+            QTRY_COMPARE(slider->property("value").toInt(), cancel ? 0 : 200);
+        }
+    }
     void navigationRoutes() {
         QCoreApplication::setApplicationVersion(READER_VERSION);
         QTemporaryDir dir;
@@ -793,7 +848,7 @@ private slots:
             QVERIFY(qAbs(scroll->property("contentY").toReal() - top) < 1);
             QVERIFY(qAbs(scroll->property("contentX").toReal() - left) < 1);
         };
-        // Wait for the asynchronous annotation and click its centre on page 52.
+        // Wait for the asynchronous annotation on page 52.
         auto linkedPage = [&]() -> QQuickItem * {
             QList<QQuickItem *> pending{scroll};
             while (!pending.isEmpty()) {
@@ -807,9 +862,31 @@ private slots:
         };
         QTRY_VERIFY(linkedPage());
         auto sheet = linkedPage();
-        QTest::mouseClick(window, Qt::LeftButton, {},
-                          sheet->mapToScene(sheet->boundingRect().center()).toPoint());
+        const auto link = sheet->mapToScene(sheet->boundingRect().center()).toPoint();
+        auto linkPreview = [v]() {
+            auto card = visualChild(v, "linkPreview");
+            return card && card->isVisible() ? card : nullptr;
+        };
+        const auto history = v->property("past").toList();
+        QTest::mouseMove(window, link);
+        QTRY_VERIFY(linkPreview());
+        QCOMPARE(linkPreview()->property("pageIndex").toInt(), 169);
+        QVERIFY(!linkPreview()->mapRectToScene(linkPreview()->boundingRect()).contains(link));
+        restored();
+        QCOMPARE(v->property("past").toList(), history);
+        const auto footerTop = item("readingFooter")->y();
+        const QPointF nearFooter(200, footerTop - linkPreview()->height());
+        QVERIFY(linkPreview()->setProperty("anchorPoint", nearFooter));
+        QVERIFY(linkPreview()->y() + linkPreview()->height() < nearFooter.y());
+        QTest::keyClick(window, Qt::Key_Escape);
+        QTRY_VERIFY(!linkPreview());
+        restored();
+        QTest::mouseMove(window, {20, 100});
+        QTest::mouseMove(window, link);
+        QTRY_VERIFY(linkPreview());
+        QTest::mouseClick(window, Qt::LeftButton, {}, link);
         QTRY_COMPARE(v->property("page").toInt(), 169);
+        QTRY_VERIFY(!linkPreview());
         auto undo = item("returnPage");
         QTRY_VERIFY(undo && undo->isVisible());
         QTest::mouseClick(window, Qt::LeftButton, {}, undo->mapToScene({15, 15}).toPoint());

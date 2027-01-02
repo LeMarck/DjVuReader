@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.2.1 — Page previews
+
+- Hover over the progress bar or drag the slider to see a thumbnail and page number.
+- Release the slider to open the selected page, or press Esc while dragging to cancel. After jumping to a page, use Back to return to your previous position.
+- Hover over an internal link to preview the top of the linked page. Previewing a page keeps your place and leaves your navigation history unchanged.
+
 ## 1.2.0 — Search and navigation
 
 - Navigation brings together the outline, thumbnails and search. Books without an outline open the panel on the Pages tab. Choose 1, 2 or 3 pages per row. The reader remembers your choice.

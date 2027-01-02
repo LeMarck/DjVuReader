@@ -2,7 +2,7 @@ cmake_minimum_required(VERSION 3.22)
 if(CMAKE_HOST_APPLE AND NOT DEFINED CMAKE_OSX_DEPLOYMENT_TARGET AND NOT DEFINED ENV{MACOSX_DEPLOYMENT_TARGET})
     set(CMAKE_OSX_DEPLOYMENT_TARGET "14.4" CACHE STRING "Minimum macOS version")
 endif()
-project(DjVuReader VERSION 1.2.0 LANGUAGES CXX)
+project(DjVuReader VERSION 1.2.1 LANGUAGES CXX)
 file(WRITE "${CMAKE_CURRENT_BINARY_DIR}/version.txt" "${PROJECT_VERSION}\n")
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -53,7 +53,7 @@ qt_add_qml_module(DjVuReader URI Book QML_FILES
     ui/AppPopup.qml ui/DialogHeader.qml ui/SidePanel.qml ui/PanelHeader.qml ui/NotificationBar.qml
     ui/Main.qml ui/ReloadPanel.qml ui/SettingsPanel.qml ui/Commands.qml ui/AppMenuBar.qml ui/HelpPanel.qml ui/UpdatePanel.qml ui/UpdateProgress.qml
     ui/Library.qml ui/LibraryPattern.qml ui/ThemeButton.qml ui/Viewer.qml
-    ui/ContentsPanel.qml ui/PageOverlay.qml ui/SearchPane.qml ui/ThumbnailPane.qml ui/ReadingPanel.qml ui/BookInfo.qml
+    ui/ContentsPanel.qml ui/PageOverlay.qml ui/PagePreview.qml ui/SearchPane.qml ui/ThumbnailPane.qml ui/ReadingPanel.qml ui/BookInfo.qml
     RESOURCES ui/library-mark.svg ui/library-pattern.svg ui/cat-light.svg ui/cat-dark.svg)
 set_target_properties(DjVuReader PROPERTIES
     MACOSX_BUNDLE_GUI_IDENTIFIER org.openreader.djvu

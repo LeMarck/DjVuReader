@@ -40,12 +40,12 @@ You can search the text, navigate by chapter or thumbnail, and read single pages
 
 ## Installation
 
-| Platform | Download 1.2.0 | First launch |
+| Platform | Download 1.2.1 | First launch |
 | --- | --- | --- |
-| macOS 14.4+ · Apple Silicon | [DMG](https://github.com/LeMarck/DjVuReader/releases/download/v1.2.0/DjVuReader-1.2.0-macOS-arm64.dmg) | Drag the app to Applications and open it there. |
-| Windows x64 | [Installer](https://github.com/LeMarck/DjVuReader/releases/download/v1.2.0/DjVuReader-1.2.0-Windows-x64-Setup.exe) · [Portable ZIP](https://github.com/LeMarck/DjVuReader/releases/download/v1.2.0/DjVuReader-1.2.0-Windows-x64.zip) | Run the installer or extract the entire ZIP into its own folder and open `DjVuReader.exe`. |
-| Linux x86-64 | [AppImage](https://github.com/LeMarck/DjVuReader/releases/download/v1.2.0/DjVuReader-1.2.0-x86_64.AppImage) | Make the file executable. Requires glibc 2.39+ and X11 or XWayland. |
-| Debian 13 amd64 | [DEB](https://github.com/LeMarck/DjVuReader/releases/download/v1.2.0/djvureader_1.2.0-1_amd64.deb) | Use APT to install the package and its dependencies. |
+| macOS 14.4+ · Apple Silicon | [DMG](https://github.com/LeMarck/DjVuReader/releases/download/v1.2.1/DjVuReader-1.2.1-macOS-arm64.dmg) | Drag the app to Applications and open it there. |
+| Windows x64 | [Installer](https://github.com/LeMarck/DjVuReader/releases/download/v1.2.1/DjVuReader-1.2.1-Windows-x64-Setup.exe) · [Portable ZIP](https://github.com/LeMarck/DjVuReader/releases/download/v1.2.1/DjVuReader-1.2.1-Windows-x64.zip) | Run the installer or extract the entire ZIP into its own folder and open `DjVuReader.exe`. |
+| Linux x86-64 | [AppImage](https://github.com/LeMarck/DjVuReader/releases/download/v1.2.1/DjVuReader-1.2.1-x86_64.AppImage) | Make the file executable. Requires glibc 2.39+ and X11 or XWayland. |
+| Debian 13 amd64 | [DEB](https://github.com/LeMarck/DjVuReader/releases/download/v1.2.1/djvureader_1.2.1-1_amd64.deb) | Use APT to install the package and its dependencies. |
 
 The Windows installer is unsigned. The macOS app is signed ad hoc and lacks Apple notarization. If your system warns you, [verify the checksum and package provenance](CODE_SIGNING.md). Stop if they do not match. Keep system protections enabled. On macOS, see [Apple’s instructions](https://support.apple.com/102445).
 
@@ -55,14 +55,14 @@ The Windows installer is unsigned. The macOS app is signed ad hoc and lacks Appl
 **AppImage**
 
 ```sh
-chmod +x DjVuReader-1.2.0-x86_64.AppImage
-./DjVuReader-1.2.0-x86_64.AppImage
+chmod +x DjVuReader-1.2.1-x86_64.AppImage
+./DjVuReader-1.2.1-x86_64.AppImage
 ```
 
 **Debian 13**
 
 ```sh
-sudo apt install ./djvureader_1.2.0-1_amd64.deb
+sudo apt install ./djvureader_1.2.1-1_amd64.deb
 ```
 
 </details>
@@ -95,7 +95,9 @@ Click **Navigation** beside the progress bar to open the panel on the left. In n
 - **Pages.** Books without a table of contents open the panel in thumbnail view. Choose 1, 2 or 3 pages per row and click a thumbnail to open that page. The default is 2. The app remembers your choice.
 - **Search.** Search requires an embedded DjVu text layer. Highlighting also requires word or line coordinates. Press `Ctrl+F` (`⌘F` on Mac) and enter a word or phrase. Use **Match case** or **Whole words** to narrow the results. Click a snippet to jump to a match. A `+` after the count means only some matches are shown. For scans without a text layer, choose **Show thumbnails**.
 - **Page number or percentage.** Type `75%` in the page field and press `Enter` to jump three quarters of the way through the book. Use `0%` and `100%` for the first and last pages. In `iv (12)`, `iv` is the page label and `12` is its position in the file. Enter `12` to open it.
-- **Navigation history.** **Go → Back** and **Go → Forward** restore your position and zoom after you follow a link, select a chapter or search result, or enter a page number. A temporary return button also appears after you follow a link or select a chapter. Scrolling leaves your history unchanged.
+- **Progress bar.** Hover over the bar to see a thumbnail and page number. Drag the slider and release it to open the selected page. Press `Esc` while dragging to cancel.
+- **Internal links.** Hover over a link to preview the top of the linked page. Previewing a page leaves your reading position and navigation history unchanged.
+- **Navigation history.** **Go → Back** and **Go → Forward** restore your position and zoom after you follow a link, select a chapter or search result, enter a page number, or drag the slider. A temporary return button also appears after you follow a link or select a chapter. Scrolling leaves your history unchanged.
 
 Hover over the reading percentage to see how many pages remain in the chapter when chapter boundaries are known.
 
@@ -166,7 +168,7 @@ The app keeps history in `books.sqlite` and settings in `session.ini` on your de
 
 ## Roadmap and feedback
 
-Planned features include page previews on the progress bar and internal links, followed by support for multiple open documents, bookmarks, annotations and offline text recognition.
+Planned features include support for multiple open documents, bookmarks, annotations and offline text recognition.
 
 [Changelog](CHANGELOG.en.md) · [Earlier releases in Russian](CHANGELOG.md) · [Suggest a feature or report a bug](https://github.com/LeMarck/DjVuReader/issues)
 
