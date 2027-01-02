@@ -170,7 +170,7 @@ The app keeps history in `books.sqlite` and settings in `session.ini` on your de
 
 Planned features include support for multiple open documents, bookmarks, annotations and offline text recognition.
 
-[Changelog](CHANGELOG.en.md) · [Earlier releases in Russian](CHANGELOG.md) · [Suggest a feature or report a bug](https://github.com/LeMarck/DjVuReader/issues)
+[Changelog](CHANGELOG.en.md) · [Earlier releases in Russian](CHANGELOG.md) · [Suggest a feature or report a bug](https://github.com/LeMarck/DjVuReader/issues) · [Contributing](CONTRIBUTING.en.md)
 
 ## Developers
 

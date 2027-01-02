@@ -170,7 +170,7 @@ sudo apt install ./djvureader_1.2.1-1_amd64.deb
 
 В планах — работа с несколькими документами, закладки, аннотации и локальное распознавание текста.
 
-[История изменений](CHANGELOG.md) · [Предложить идею или сообщить об ошибке](https://github.com/LeMarck/DjVuReader/issues)
+[История изменений](CHANGELOG.md) · [Предложить идею или сообщить об ошибке](https://github.com/LeMarck/DjVuReader/issues) · [Как помочь проекту](CONTRIBUTING.md)
 
 ## Разработчикам
 
