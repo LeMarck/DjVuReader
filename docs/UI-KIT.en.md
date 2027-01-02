@@ -36,6 +36,9 @@ Bind colors to style properties. Keep illustration colors and the color temperat
 | ThumbnailPane | Pass ContentsPanel as `panel`. Populate GridView only while the tab is visible. Load thumbnails asynchronously through `viewer.imageUrl(index, false)` with margin trimming disabled. Use SegmentedControl with reader.thumbnailColumns for 1–3 columns (default 2). Keep the current page in view when the page or column count changes. |
 | SearchPane | Supply the same `panel`. When the query or either search option changes, reset `panel.matchIndex` and call `win.reader.search(query, matchCase, wholeWords)`. Escape book text before adding highlight markup. Offer the thumbnails tab when the book has no text layer. |
 | PageOverlay | Supply `viewer` and a zero-based `pageIndex`. Place the overlay over the image and show it once the page loads. Use `viewer.project()` for both highlights and internal links to account for rotation and margin trimming. |
+| PagePreview | Pass `viewer`, a zero-based `pageIndex` and an `anchorPoint` in `viewer` coordinates. Set `link: false` on the progress bar to show the full thumbnail. Set `link: true` for an internal link to show the top of the page. Keep the label visible if the image fails to load. |
+
+While dragging, move the slider handle and preview card together. Keep the bar fill, current page number and reading percentage unchanged. Call `viewer.visit(i)` once when the reader releases the slider on a different page. Pressing `Esc` cancels the jump.
 
 Call `panel.finishVisit()` after the reader selects a chapter, thumbnail or match. The panel closes at window widths of 850 logical pixels or less. In wider windows, search stays open. The page shifts as needed to show the match beside the panel. The offset disappears when the panel closes and does not affect zoom or navigation history.
 

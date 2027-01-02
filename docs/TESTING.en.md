@@ -13,6 +13,8 @@ ctest --test-dir build --output-on-failure
 - [reader](../tests/test.cpp) checks rendering, numeric and named outline links, reading history, session recovery, missing files and corrupt documents.
 - [interface](../tests/ui.cpp) covers drag and drop, outline navigation, reopening recent books, search, percentage input and navigation history. It also checks that opening the panel preserves the reading position and that the current thumbnail frame stays visible when changing column counts in a narrow window.
 
+In a window 480 logical pixels wide, `progressPreview` checks previews of the first and last pages in spread mode, cancellation with `Esc` while dragging and navigation on release. The `navigationRoutes` test checks that hovering over the link on page 52 previews page 170 without changing the reading position or history. Clicking the link opens page 170.
+
 At a window width of 1,024 logical pixels, the tests check that the entire phrase is visible beside the search panel at 175% zoom on the left page of a spread and 100% on the right. Closing the panel clears the offset. Reopening it reveals the selected match. At 850 pixels, selecting a result closes the panel.
 
 UI tests run offscreen with Qt’s software renderer. Set `READER_SCREENSHOTS=1` before running CTest to save screenshots. Check native file pickers and trackpad gestures manually.
