@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.2.2 — Tabs and session restore
+
+- To switch tabs by number, press Ctrl+1–9 on Windows and Linux or ⌘1–9 on Mac. Fit Width (formerly Ctrl+1 or ⌘1) and Fit Page (formerly Ctrl+2 or ⌘2) are still available in the View menu.
+- Open a second book or drag several files into the window. Press Ctrl+Tab to switch tabs. Each book keeps its own reading position and zoom.
+- While reading on Mac, press ⌘W to close the tab or ⇧⌘W to close the window. On Windows and Linux, press Ctrl+W to close the tab.
+- Resume reading now restores your tabs on startup, except for books opened without saving history. If you return to the library before quitting, the app starts in the library next time.
+
 ## 1.2.1 — Page previews
 
 - Hover over the progress bar or drag the slider to see a thumbnail and page number.

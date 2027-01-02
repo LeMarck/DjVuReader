@@ -26,12 +26,12 @@ Item {
     }
     DropArea {
         id: drop
-        enabled: !win.blocked
+        enabled: win.commands.available
         anchors.fill: parent
         onEntered: drag => drag.accepted = drag.hasUrls
         onDropped: event => {
             if (event.hasUrls) {
-                home.api.open(event.urls[0]);
+                win.openBooks(event.urls);
                 event.acceptProposedAction();
             }
         }
@@ -46,7 +46,16 @@ Item {
         spacing: 18
         RowLayout {
             spacing: 10
+            ActionButton {
+                objectName: "returnToBook"
+                visible: home.api.lastTab >= 0
+                enabled: win.commands.available
+                glyph: "back"
+                hint: qsTranslate("Reader", "Вернуться к книге")
+                onClicked: win.selectTab(home.api.lastTab)
+            }
             Image {
+                visible: home.api.lastTab < 0
                 Layout.preferredWidth: 34
                 Layout.preferredHeight: 34
                 source: "library-mark.svg"
@@ -232,7 +241,8 @@ Item {
                 height: 88
                 padding: 0
                 hoverEnabled: true
-                Accessible.name: modelData.title
+                readonly property bool alreadyOpen: home.api.tabs.some(tab => !tab.privateBook && tab.path === modelData.path)
+                Accessible.name: alreadyOpen ? modelData.title + ", " + qsTranslate("Reader", "Уже открыта") : modelData.title
                 Accessible.description: modelData.missing ? qsTranslate("Reader", "Файл недоступен. Выберите его заново.") : ""
                 onClicked: win.openRecent(modelData)
                 TapHandler {
@@ -275,7 +285,7 @@ Item {
                         spacing: 6
                         Text {
                             Layout.fillWidth: true
-                            text: entry.modelData.title
+                            text: (entry.alreadyOpen ? "✓ " : "") + entry.modelData.title
                             textFormat: Text.PlainText
                             font.pixelSize: 15
                             font.weight: Font.DemiBold

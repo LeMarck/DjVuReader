@@ -109,6 +109,9 @@ MenuBar {
         objectName: "fileMenu"
         title: qsTranslate("Reader", "Файл")
         Entry {
+            action: bar.cmd.newTab
+        }
+        Entry {
             action: bar.cmd.open
         }
         Entry {
@@ -131,6 +134,9 @@ MenuBar {
         }
         Rule {}
         Entry {
+            action: bar.cmd.closeTab
+        }
+        Entry {
             action: bar.cmd.library
         }
         Entry {
@@ -146,7 +152,7 @@ MenuBar {
         }
         Action {
             text: bar.cmd.mac ? qsTranslate("Reader", "Закрыть окно") : qsTranslate("Reader", "Выход")
-            shortcut: bar.cmd.mac ? "Ctrl+W" : bar.windows ? "Alt+F4" : "Ctrl+Q"
+            shortcut: bar.cmd.mac ? (win.reading ? "Ctrl+Shift+W" : "Ctrl+W") : bar.windows ? "Alt+F4" : "Ctrl+Q"
             enabled: !win.updates.transferring
             onTriggered: win.close()
         }
@@ -296,6 +302,13 @@ MenuBar {
     Section {
         id: windowMenu
         title: qsTranslate("Reader", "Окно")
+        Entry {
+            action: bar.cmd.nextTab
+        }
+        Entry {
+            action: bar.cmd.previousTab
+        }
+        Rule {}
         Action {
             text: qsTranslate("Reader", "Свернуть")
             shortcut: bar.cmd.mac ? "Ctrl+M" : ""

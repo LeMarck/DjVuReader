@@ -9,6 +9,30 @@ QtObject {
     readonly property bool bookReady: win.visible && win.visibility !== Window.Minimized && !!viewer && viewer.ready
     readonly property bool reading: available && bookReady
     readonly property bool navigating: bookReady && !win.blocked && !win.reader.busy && !viewer.otherPopupOpen
+    readonly property Action newTab: Action {
+        text: qsTranslate("Reader", "Новая вкладка")
+        shortcut: "Ctrl+T"
+        enabled: commands.reading
+        onTriggered: win.leave()
+    }
+    readonly property Action closeTab: Action {
+        text: qsTranslate("Reader", "Закрыть вкладку")
+        shortcut: win.reading ? "Ctrl+W" : ""
+        enabled: commands.reading
+        onTriggered: win.closeTab(win.reader.activeTab)
+    }
+    readonly property Action nextTab: Action {
+        text: qsTranslate("Reader", "Следующая вкладка")
+        shortcut: commands.mac ? "Meta+Tab" : "Ctrl+Tab"
+        enabled: commands.available && win.reader.tabs.length > 1
+        onTriggered: win.cycleTab(1)
+    }
+    readonly property Action previousTab: Action {
+        text: qsTranslate("Reader", "Предыдущая вкладка")
+        shortcut: commands.mac ? "Meta+Shift+Tab" : "Ctrl+Shift+Tab"
+        enabled: commands.nextTab.enabled
+        onTriggered: win.cycleTab(-1)
+    }
     readonly property Action open: Action {
         objectName: "openFileAction"
         text: qsTranslate("Reader", "Открыть…")
@@ -75,14 +99,14 @@ QtObject {
         onTriggered: commands.viewer.magnify(1)
     }
     readonly property Action fitWidth: Action {
+        objectName: "fitWidthAction"
         text: qsTranslate("Reader", "По ширине")
-        shortcut: "Ctrl+1"
         enabled: commands.reading
         onTriggered: commands.viewer.fitWidth()
     }
     readonly property Action fitPage: Action {
+        objectName: "fitPageAction"
         text: qsTranslate("Reader", "Вписать страницу")
-        shortcut: "Ctrl+2"
         enabled: commands.reading
         onTriggered: commands.viewer.fitPage()
     }

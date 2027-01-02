@@ -13,6 +13,16 @@ public:
         if (qstrcmp(context, "Reader") != 0)
             return {};
         static const QHash<QByteArray, QString> messages = {
+            {"Новая вкладка", "New Tab"},
+            {"Закрыть вкладку", "Close Tab"},
+            {"Все вкладки", "All Tabs"},
+            {"Следующая вкладка", "Next Tab"},
+            {"Предыдущая вкладка", "Previous Tab"},
+            {"Вкладки", "Tabs"},
+            {"Выбрать вкладку", "Select Tab"},
+            {"Без записи в историю", "Without saving history"},
+            {"Вернуться к книге", "Back to book"},
+            {"Уже открыта", "Already open"},
             {"Открыть без записи в историю…", "Open Without Saving History…"},
             {"Файл изменён", "File changed"},
             {"Файл изменился на диске. Перечитать его и продолжить с текущего места?",

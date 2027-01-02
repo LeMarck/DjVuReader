@@ -716,6 +716,139 @@ private slots:
             QMetaObject::invokeMethod(window, "leave");
         }
     }
+    void tabControls() {
+        QTemporaryDir dir;
+        NavigationSession session(dir.path());
+        auto &reader = session.reader;
+        auto window = session.window;
+        QVERIFY(window);
+        window->resize(1024, 740);
+        auto item = [window](const QString &name) { return visualChild(window->contentItem(), name); };
+        auto ready = [&](int index) {
+            return !reader.busy && reader.property("activeTab").toInt() == index && item("viewer") &&
+                   window->property("activeViewer").value<QObject *>() == item("viewer") &&
+                   item("viewer")->property("ready").toBool();
+        };
+        reader.open(QUrl::fromLocalFile(QFINDTESTDATA("book.djvu")));
+        QTRY_VERIFY(ready(0));
+        QVERIFY(!item("bookTabs") || !item("bookTabs")->isVisible());
+        QTest::keyClick(window, Qt::Key_Equal, Qt::ControlModifier);
+        const auto scale = item("viewer")->property("zoom").toDouble();
+        QVERIFY(scale > 1.);
+        auto page = item("pageNumber");
+        QVERIFY(page);
+        page->forceActiveFocus();
+        page->setProperty("text", "3");
+        QTest::keyClick(window, Qt::Key_Return);
+        QTRY_VERIFY(item("viewer")->property("canGoBack").toBool());
+        QTest::keyClick(window, Qt::Key_2, Qt::ControlModifier);
+        QCOMPARE(item("viewer")->property("zoom").toDouble(), scale);
+        reader.open(QUrl::fromLocalFile(QFINDTESTDATA("single.djvu")));
+        QTRY_VERIFY(ready(1));
+        QVERIFY(!item("viewer")->property("canGoBack").toBool());
+        QTRY_VERIFY(item("bookTabs") && item("bookTabs")->isVisible());
+        auto bounds = [&](const QString &name) {
+            auto control = item(name);
+            return control && control->isVisible() ? control->mapRectToScene(control->boundingRect())
+                                                   : QRectF();
+        };
+        QTRY_VERIFY(!bounds("closeTab0").isEmpty() && !bounds("bookTab0").isEmpty());
+        // The last pixel of the name selects the tab. Dragging out of its close button cancels the click.
+        const auto name = bounds("bookTab0");
+        const QPoint end(qCeil(name.right()) - 1, qRound(name.center().y()));
+        QTest::mouseClick(window, Qt::LeftButton, {}, end);
+        QTRY_VERIFY(ready(0));
+        QVERIFY(item("viewer")->property("canGoBack").toBool());
+        QCOMPARE(item("viewer")->property("page").toInt(), 2);
+        QCOMPARE(item("viewer")->property("zoom").toDouble(), scale);
+        QTRY_VERIFY(!bounds("closeTab0").isEmpty());
+        const auto close = bounds("closeTab0").center().toPoint();
+        QTest::mousePress(window, Qt::LeftButton, {}, close);
+        QTest::mouseMove(window, {280, 300});
+        QTest::mouseRelease(window, Qt::LeftButton, {}, {280, 300});
+        QCOMPARE(reader.property("tabs").toList().size(), 2);
+#ifdef Q_OS_MACOS
+        const auto cycle = Qt::MetaModifier;
+#else
+        const auto cycle = Qt::ControlModifier;
+#endif
+        QTest::keyClick(window, Qt::Key_Tab, cycle);
+        QTRY_VERIFY(ready(1));
+        QTest::keyClick(window, Qt::Key_Tab, cycle | Qt::ShiftModifier);
+        QTRY_VERIFY(ready(0));
+        for (const int width : {799, 800, 480}) {
+            window->resize(width, 500);
+            QTRY_COMPARE(item("viewer")->width(), qreal(width));
+            QTRY_COMPARE(item("bookTabs")->property("separate").toBool(), width < 800);
+            QSignalSpy frame(window, &QQuickWindow::frameSwapped);
+            window->update();
+            QTRY_VERIFY(!frame.isEmpty());
+            QTRY_VERIFY(!bounds("closeTab1").isEmpty() && bounds("closeTab1").right() <= width);
+        }
+        const auto button = bounds("closeTab1");
+        QTest::mouseClick(window, Qt::LeftButton, {}, {qCeil(button.left()), qRound(button.center().y())});
+        QTRY_COMPARE(reader.property("tabs").toList().size(), 1);
+        QTRY_VERIFY(ready(0));
+        QVERIFY(!item("bookTabs") || !item("bookTabs")->isVisible());
+        QTest::keyClick(window, Qt::Key_W, Qt::ControlModifier);
+        QTRY_VERIFY(reader.book.isEmpty() && reader.property("tabs").toList().isEmpty());
+        QVERIFY(window->isVisible());
+        QCOMPARE(reader.recent().size(), 2);
+    }
+
+    void tabOverflow() {
+        QTemporaryDir dir;
+        NavigationSession session(dir.path());
+        auto window = session.window;
+        QVERIFY(window);
+        window->resize(480, 500);
+        auto &reader = session.reader;
+        reader.setLanguage(2);
+        reader.setTheme(1);
+        QList<QUrl> urls;
+        for (int i = 1; i <= 9; ++i) {
+            const auto path = dir.filePath(QString("История географических открытий. Том %1.djvu").arg(i));
+            QVERIFY(QFile::copy(QFINDTESTDATA("single.djvu"), path));
+            urls.append(QUrl::fromLocalFile(path));
+        }
+        reader.openFiles(urls);
+        auto item = [window](const QString &name) { return visualChild(window->contentItem(), name); };
+        auto visible = [&](int index) {
+            auto tab = item(QString("bookTab%1").arg(index));
+            return !reader.busy && reader.book.value("url").toUrl() == urls[index] && tab &&
+                   tab->isVisible() &&
+                   window->contentItem()->boundingRect().contains(tab->mapRectToScene(tab->boundingRect()));
+        };
+        QTRY_VERIFY_WITH_TIMEOUT(visible(8), 15000);
+        QTRY_VERIFY(item("allTabsButton") && item("allTabsButton")->isVisible());
+        auto button = item("allTabsButton");
+        QTest::mouseClick(window, Qt::LeftButton, {},
+                          button->mapToScene(button->boundingRect().center()).toPoint());
+        QTRY_VERIFY(item("allTabsList") && item("allTabsList")->hasActiveFocus());
+        auto list = item("allTabsList");
+        QTest::keyClick(window, Qt::Key_Home);
+        QTRY_COMPARE(list->property("currentIndex").toInt(), 0);
+        QTRY_VERIFY(!list->property("moving").toBool());
+        QTRY_VERIFY(
+            item("listedTab0") && item("listedTab0")->isVisible() &&
+            list->mapRectToScene(list->boundingRect())
+                .contains(item("listedTab0")->mapToScene(item("listedTab0")->boundingRect().center())));
+        auto first = item("listedTab0");
+        QTest::mouseClick(window, Qt::LeftButton, {},
+                          first->mapToScene(first->boundingRect().center()).toPoint());
+        QTRY_VERIFY(visible(0));
+        for (int index : {1, 2, 3, 4, 5, 6, 7, 8, 0}) {
+            QTest::keyClick(window, Qt::Key(Qt::Key_1 + index), Qt::ControlModifier);
+            QTRY_VERIFY(visible(index));
+        }
+        window->resize(1100, 740);
+        QTRY_COMPARE(item("viewer")->width(), 1100.);
+        QTRY_VERIFY(visible(0));
+        QTest::keyClick(window, Qt::Key_T, Qt::ControlModifier);
+        QTRY_VERIFY(reader.book.isEmpty());
+        QCOMPARE(reader.property("tabs").toList().size(), 9);
+    }
+
     void progressPreview() {
         QTemporaryDir dir;
         NavigationSession session(dir.path());
@@ -2461,6 +2594,7 @@ private slots:
         reader.open(book);
         QTRY_VERIFY(!reader.busy);
         QTRY_VERIFY(viewer() && viewer()->property("ready").toBool());
+        QTRY_COMPARE(window->height(), 1051);
         QCOMPARE(viewer()->property("rowHeight").toDouble(), 933.);
         QCOMPARE(viewer()->property("effectiveZoom").toDouble(), 1.);
 
@@ -2594,7 +2728,12 @@ private slots:
         QCOMPARE(v->property("zoom").toDouble(), .5);
         QTest::keyClick(window, Qt::Key_End);
         QCOMPARE(v->property("page").toInt(), 2);
-        QTest::keyClick(window, Qt::Key_2, Qt::ControlModifier);
+        auto fit = [&](const char *name) {
+            auto action = window->findChild<QObject *>(name);
+            QVERIFY(action && action->property("enabled").toBool());
+            QVERIFY(QMetaObject::invokeMethod(action, "trigger"));
+        };
+        fit("fitPageAction");
         const double fitted = v->property("sheetWidth").toDouble();
         QVERIFY(fitted * 1.5 <= scroll->height());
         QTest::keyClick(window, Qt::Key_Minus, Qt::ControlModifier);
@@ -2627,7 +2766,7 @@ private slots:
         QVERIFY(v->property("effectiveZoom").toDouble() < .5);
         checkFullscreenScale();
         QTest::keyClick(window, Qt::Key_Home);
-        QTest::keyClick(window, Qt::Key_1, Qt::ControlModifier);
+        fit("fitWidthAction");
         QCOMPARE(v->property("effectiveZoom").toDouble(), 1.);
         checkFullscreenScale();
         for (int direction : {-1, 1}) {
@@ -2635,7 +2774,7 @@ private slots:
             QTest::keyClick(window, direction > 0 ? Qt::Key_Equal : Qt::Key_Minus, Qt::ControlModifier);
             QCOMPARE(v->property("zoom").toDouble(), direction > 0 ? 1.5 : 1.25);
         }
-        QTest::keyClick(window, Qt::Key_1, Qt::ControlModifier);
+        fit("fitWidthAction");
         for (double z : {1., 1.25, .75}) {
             if (z != 1.)
                 QVERIFY(QMetaObject::invokeMethod(v, "magnify", Q_ARG(QVariant, z)));
@@ -2650,7 +2789,7 @@ private slots:
         }
         window->resize(1800, 740);
         QTRY_COMPARE(scroll->width(), 1800.);
-        QTest::keyClick(window, Qt::Key_1, Qt::ControlModifier);
+        fit("fitWidthAction");
         QCOMPARE(v->property("sheetWidth").toDouble(), 1752.);
         checkFullscreenScale();
         for (int n = 0; n < 5; ++n)
@@ -2663,7 +2802,7 @@ private slots:
         checkFullscreenScale();
         click("zoomInButton");
         QCOMPARE(v->property("effectiveZoom").toDouble(), 1.);
-        QTest::keyClick(window, Qt::Key_1, Qt::ControlModifier);
+        fit("fitWidthAction");
         QVERIFY(QMetaObject::invokeMethod(window, "toggleFull"));
         QTRY_VERIFY(v->property("full").toBool());
         QCOMPARE(qRound(v->property("effectiveZoom").toDouble() * 100), 192);
@@ -2675,7 +2814,7 @@ private slots:
         QCOMPARE(v->property("effectiveZoom").toDouble(), 1.);
         window->resize(960, 740);
         QTRY_COMPARE(scroll->width(), 960.);
-        QTest::keyClick(window, Qt::Key_1, Qt::ControlModifier);
+        fit("fitWidthAction");
         QCOMPARE(v->property("zoom").toDouble(), 1.);
         QTest::keyClick(window, Qt::Key_Equal, Qt::ControlModifier);
         QVERIFY(v->property("zoom").toDouble() > 1.);
@@ -2822,7 +2961,7 @@ private slots:
         }
         window->resize(1440, 500);
         QTRY_COMPARE(scroll->width(), 1440.);
-        QTest::keyClick(window, Qt::Key_1, Qt::ControlModifier);
+        fit("fitWidthAction");
         QCOMPARE(v->property("sheetWidth").toDouble(), v->property("available").toDouble());
         QTest::keyClick(window, Qt::Key_0, Qt::ControlModifier);
         window->resize(960, 740);
@@ -2831,7 +2970,7 @@ private slots:
         auto mixed = reader.book;
         mixed["ratios"] = QVariantList{2., 1.2, 1.5};
         v->setProperty("book", mixed);
-        QTest::keyClick(window, Qt::Key_1, Qt::ControlModifier);
+        fit("fitWidthAction");
         QTest::keyClick(window, Qt::Key_PageDown);
         QCOMPARE(v->property("page").toInt(), 1);
         QCOMPARE(v->property("rowWidth").toDouble(), v->property("available").toDouble());
@@ -2841,7 +2980,7 @@ private slots:
         // Fitting a single cover must not double the width of the following spread.
         QVERIFY(QMetaObject::invokeMethod(v, "configure", Q_ARG(QVariant, 2), Q_ARG(QVariant, 0),
                                           Q_ARG(QVariant, 1)));
-        QTest::keyClick(window, Qt::Key_1, Qt::ControlModifier);
+        fit("fitWidthAction");
         for (auto key : {Qt::Key_PageDown, Qt::Key_PageUp}) {
             QTest::keyClick(window, key);
             QCOMPARE(v->property("columns").toInt(), key == Qt::Key_PageDown ? 2 : 1);
@@ -2877,7 +3016,7 @@ private slots:
         QCOMPARE(v->property("first").toInt(), 0);
         QTest::keyClick(window, Qt::Key_PageDown);
         QCOMPARE(v->property("first").toInt(), 2);
-        QTest::keyClick(window, Qt::Key_1, Qt::ControlModifier);
+        fit("fitWidthAction");
         QCOMPARE(v->property("sheetWidth").toDouble(), v->property("available").toDouble());
         QTest::keyClick(window, Qt::Key_0, Qt::ControlModifier);
         v->setProperty("playing", true);
@@ -2969,7 +3108,7 @@ private slots:
         v->setProperty("playing", true);
         for (int i = 0; i < 3; ++i) {
             if (i == 1)
-                QTest::keyClick(window, Qt::Key_W, Qt::ControlModifier);
+                QTest::keyClick(window, Qt::Key_W, Qt::ControlModifier | Qt::ShiftModifier);
             else
                 window->close();
             QTRY_VERIFY(!window->isVisible());

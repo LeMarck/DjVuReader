@@ -30,7 +30,7 @@ using ApplicationBase = QGuiApplication;
 class ReaderApplication : public ApplicationBase {
 public:
     using ApplicationBase::ApplicationBase;
-    QUrl pending;
+    QList<QUrl> pending;
     QTimer files;
     bool event(QEvent *event) override {
         if (event->type() != QEvent::FileOpen)
@@ -38,7 +38,7 @@ public:
         auto url = static_cast<QFileOpenEvent *>(event)->url();
         if (!url.isLocalFile())
             return false;
-        pending = url;
+        pending.append(url);
         files.start(100);
         return true;
     }
@@ -96,7 +96,7 @@ int main(int argc, char **argv) {
         if (reader.busy || !window->property("applicationMenuEnabled").toBool() || updates.transferring())
             return;
         app.files.stop();
-        QMetaObject::invokeMethod(window, "openBook", Q_ARG(QVariant, QVariant::fromValue(app.pending)));
+        QMetaObject::invokeMethod(window, "openBooks", Q_ARG(QVariant, QVariant::fromValue(app.pending)));
         app.pending.clear();
     });
     if (argc == 3 && app.arguments()[1] == "--updated") {

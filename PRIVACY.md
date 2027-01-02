@@ -8,7 +8,7 @@ DjVu Reader открывает книги локально, без аккаун�
 | --- | --- |
 | `books.sqlite` | Пути и имена файлов, число страниц, время открытия, позиция, масштаб и путь к обложке |
 | `books.before-v1.sqlite` | Резервная копия базы с прежней историей перед обновлением её структуры |
-| `session.ini` | Настройки истории, локальные контрольные суммы книг для восстановления пути, язык интерфейса, тема, стартовый экран, настройки отображения, размер и положение окна, имя и координаты экрана и путь для восстановления последнего сеанса |
+| `session.ini` | Настройки истории, локальные контрольные суммы книг для восстановления пути, язык интерфейса, тема, стартовый экран, настройки отображения, размер и положение окна, имя и координаты экрана. Для восстановления сеанса сохраняются пути к книгам в порядке вкладок и отдельно путь к последней активной книге |
 | `*.png` в папке данных приложения | Миниатюры первых страниц |
 
 Приложение не шифрует эти данные отдельно. Если вы читаете конфиденциальные документы, учитывайте, кто имеет доступ к вашей учётной записи и резервным копиям.
@@ -17,7 +17,7 @@ DjVu Reader открывает книги локально, без аккаун�
 
 ## Приватность и история
 
-Если выбрать «Файл → Открыть без записи в историю…», читалка не сохранит новый путь, обложку, позицию и настройки книги и не добавит её в системное меню. Прежняя запись в истории сохранится. Операционная система и окно выбора файла могут вести собственную историю.
+Если выбрать «Файл → Открыть без записи в историю…», читалка не сохранит новый путь, обложку, позицию и настройки книги и не добавит её в системное меню. Путь к такой книге не добавляется в список вкладок для восстановления. Прежняя запись в истории сохранится. Операционная система и окно выбора файла могут вести собственную историю.
 
 Очистка истории после подтверждения удаляет все записи, обложки, настройки книг и резервную копию базы. Файлы книг остаются на диске. При удалении отдельной записи её данные могут остаться в резервной копии до очистки истории.
 
@@ -62,7 +62,7 @@ GitHub видит IP-адрес и заголовки запроса, включ
 DjVu Reader opens books locally without an account or ads. It collects no telemetry, uploads no crash reports and sends no documents, reading history or settings to the developer.
 
 - `books.sqlite` stores file names and paths, page counts, last-opened times, reading positions, zoom levels and cover paths. PNG files store first-page thumbnails.
-- `session.ini` stores history preferences, checksums to recognize moved books, interface language, theme, startup and display preferences, window size and position, screen name and coordinates, and the path used to restore the last session.
+- `session.ini` stores history preferences, checksums to recognize moved books, interface language, theme, startup and display preferences, window size and position, screen name and coordinates, and the paths of open books in tab order. It also stores the path of the last active book for session restore. Books opened without saving history are excluded from both records.
 
 The app does not separately encrypt these files. For confidential documents, consider who can access your account and backups.
 

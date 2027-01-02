@@ -21,6 +21,16 @@ UI tests run offscreen with Qt’s software renderer. Set `READER_SCREENSHOTS=1`
 
 The 201-page [navigation.djvu](../tests/navigation.djvu) uses the label iv on pages 12 and 13, links page 52 to 170 and includes searchable text on pages 54 and 170. The 1,000-page [scans.djvu](../tests/scans.djvu) has no text layer or outline and contains an illustration on page 997. Tests use temporary profiles and verify settings by reloading a profile within the same process.
 
+## Tabs and session restore
+
+The `tabSession`, `privateTabs` and `failedTabInBatch` tests cover restoration, privacy and file errors. Use `tabControls` and `tabOverflow` for the interface. Check the following scenarios separately in a native window.
+
+1. Upgrade from 1.2.1 and check that one book reopens. Drop two books and a corrupt file into the window. Both books should open. Set different positions and zoom levels, switch tabs and restart with Resume reading enabled. Check tab order, active book and positions.
+2. Delete one file before startup. Check that the other tabs return. Repeat with a private tab and verify that its path was not added to the session. Check that no tabs reopen after quitting from the library or with Open library selected.
+3. Open books with similar long names. At widths of 480, 799 and 800 logical pixels, check All Tabs, active tab visibility and keyboard focus. Click the boundary between the close button and title. The adjacent tab should stay open. Repeat in both themes and languages.
+4. Compare the [shortcuts](../README.en.md#controls) with the menus and help panel. Open two books at different zoom levels. Press Ctrl+1 and Ctrl+2 on Windows and Linux or ⌘1 and ⌘2 on Mac. Check that each shortcut selects the corresponding tab at its saved zoom level. Press Ctrl+9 or ⌘9. The tab and zoom should stay unchanged.
+5. Test Fit Width and Fit Page in the View menu on all platforms. On Mac, check that ⌘W closes the tab while reading and the window in the library.
+
 ## Code quality
 
 Run `python3 tools/quality.py` from the repository root. It checks the working copies of files listed in the Git index. Stage new files with `git add` first. The command creates a separate `build-quality` directory for the C++ compilation database and generated Qt files.

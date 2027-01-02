@@ -200,7 +200,19 @@ AppPopup {
                 x: 22
                 KeyGroup {
                     title: qsTranslate("Reader", "Приложение")
-                    entries: [panel.mac ? [qsTranslate("Reader", "Закрыть окно"), "⌘ W"] : [qsTranslate("Reader", "Меню приложения"), "Alt"], [qsTranslate("Reader", "Открыть книгу"), panel.modifier + " O"], [qsTranslate("Reader", "Настройки"), panel.modifier + " ,"], [qsTranslate("Reader", "Вставить файл в библиотеке"), panel.modifier + " V"], [qsTranslate("Reader", "Найти книгу в библиотеке"), panel.modifier + " F"], [qsTranslate("Reader", "Свойства документа"), panel.modifier + " I"]]
+                    entries: [panel.mac ? [qsTranslate("Reader", "Закрыть окно"), win.reading ? "⇧ ⌘ W" : "⌘ W"] : [qsTranslate("Reader", "Меню приложения"), "Alt"], [qsTranslate("Reader", "Открыть книгу"), panel.modifier + " O"], [qsTranslate("Reader", "Настройки"), panel.modifier + " ,"], [qsTranslate("Reader", "Вставить файл в библиотеке"), panel.modifier + " V"], [qsTranslate("Reader", "Найти книгу в библиотеке"), panel.modifier + " F"], [qsTranslate("Reader", "Свойства документа"), panel.modifier + " I"]]
+                }
+                Divider {}
+                KeyGroup {
+                    title: qsTranslate("Reader", "Вкладки")
+                    entries: {
+                        const shortcuts = [];
+                        if (win.reading)
+                            shortcuts.push([win.commands.newTab.text, panel.modifier + " T"], [win.commands.closeTab.text, panel.modifier + " W"]);
+                        shortcuts.push([win.commands.nextTab.text, panel.mac ? "⌃ Tab" : "Ctrl Tab"], [win.commands.previousTab.text, panel.mac ? "⌃ ⇧ Tab" : "Ctrl Shift Tab"]);
+                        shortcuts.push([qsTranslate("Reader", "Выбрать вкладку"), panel.modifier + " 1–9"]);
+                        return shortcuts;
+                    }
                 }
                 Divider {}
                 KeyGroup {
@@ -215,7 +227,7 @@ AppPopup {
                 Divider {}
                 KeyGroup {
                     title: qsTranslate("Reader", "Масштаб")
-                    entries: [[qsTranslate("Reader", "Увеличить"), panel.modifier + " +"], [qsTranslate("Reader", "Уменьшить"), panel.modifier + " −"], [qsTranslate("Reader", "Исходный масштаб"), panel.modifier + " 0"], [qsTranslate("Reader", "По ширине"), panel.modifier + " 1"], [qsTranslate("Reader", "Вписать страницу"), panel.modifier + " 2"]]
+                    entries: [[qsTranslate("Reader", "Увеличить"), panel.modifier + " +"], [qsTranslate("Reader", "Уменьшить"), panel.modifier + " −"], [qsTranslate("Reader", "Исходный масштаб"), panel.modifier + " 0"]]
                 }
             }
         }

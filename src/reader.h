@@ -55,6 +55,9 @@ class Reader : public QObject {
     Q_PROPERTY(bool matchesLimited READ matchesLimited NOTIFY searchChanged)
     Q_PROPERTY(QVariantList recent READ recent NOTIFY changed)
     Q_PROPERTY(QVariantMap book MEMBER book NOTIFY changed)
+    Q_PROPERTY(QVariantList tabs READ tabs NOTIFY tabsChanged)
+    Q_PROPERTY(int activeTab MEMBER activeTab NOTIFY tabsChanged)
+    Q_PROPERTY(int lastTab MEMBER lastTab NOTIFY tabsChanged)
     Q_PROPERTY(int pendingCount READ pendingCount NOTIFY changed)
     Q_PROPERTY(bool busy MEMBER busy NOTIFY changed)
     Q_PROPERTY(QString error MEMBER error NOTIFY changed)
@@ -113,6 +116,12 @@ public:
     void setTheme(int value);
     void setThumbnailColumns(int value);
     Q_INVOKABLE void resume();
+    QVariantList tabs() const;
+    int activeTab = -1;
+    int lastTab = -1;
+    Q_INVOKABLE void selectTab(int index);
+    Q_INVOKABLE void closeTab(int index);
+    Q_INVOKABLE void openFiles(const QList<QUrl> &urls);
     Q_INVOKABLE void open(const QUrl &url);
     Q_INVOKABLE void save(int page, double fraction, double zoom, double horizontal);
     Q_INVOKABLE void saveDisplay(const QVariantMap &options);
@@ -125,6 +134,7 @@ public:
     Q_INVOKABLE void copyPath();
     Q_INVOKABLE void forget(const QString &path);
 signals:
+    void tabsChanged();
     void searchChanged();
     void linksReady(int serial, int page, QVariantList links);
     void menuRequested();
@@ -148,9 +158,29 @@ private:
     void fetchLinks();
     std::weak_ptr<Document> current;
     bool pendingRemoval(const QString &path, qint64 stamp) const;
-    enum class OpenMode { Normal, Private, Restore, Reload };
-    void load(const QUrl &url, const QString &previous, OpenMode mode);
-    void activate(const std::shared_ptr<Document> &doc, OpenMode mode, bool transient);
+    // Keep only small reading state while the document and its images are unloaded.
+    struct Tab {
+        int id;
+        QString path;
+        bool privateBook;
+        QVariantMap state;
+        int visit = 0;
+    };
+    QList<Tab> openTabs;
+    int nextTabId = 0;
+    int findTab(const QString &path, bool isPrivate) const;
+    void removeTab(int index);
+    void detachBook();
+    void retireTabs();
+    void storeTabs();
+    QString ownedLast;
+    QList<QUrl> remainingFiles;
+    QList<int> closeCandidates;
+    QStringList fileErrors;
+    enum class OpenMode { Normal, Private, Restore, Reload, Select };
+    void load(const QUrl &url, const QString &previous, OpenMode mode, const QString *batchSession = nullptr);
+    void activate(const std::shared_ptr<Document> &doc, OpenMode mode, bool transient,
+                  const QString &previous);
     QVariantMap savedState(const QString &path) const;
     QVariantMap sessionState;
     QString historySession;
