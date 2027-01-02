@@ -28,6 +28,12 @@ Bind colors to style properties. Keep illustration colors and the color temperat
 | SidePanel, PanelHeader | Supply viewer and set the width and edge on the screen. Place the header above the scrolling area and close the panel in onDismissed. |
 | NotificationBar | Supply only message for a passive notice. Set buttonName for a dismissible warning. Set actionText and handle onTriggered for an action. The screen controls the timeout. |
 
+## Book tabs
+
+Show the title for a single book. When a second book opens, `BookTabs` replaces the title in the toolbar. Below 800 logical pixels, tabs move to a separate row. Truncate long names in the middle and show the path on hover.
+
+Keep the active tab visible. A lock indicates a book opened without saving history. Each tab has its own close button. The + button opens the library. Show the All Tabs menu when the tabs no longer fit.
+
 ## Book navigation
 
 | Component | Usage |

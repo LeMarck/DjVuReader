@@ -28,6 +28,7 @@ You can search the text, navigate by chapter or thumbnail, and read single pages
 ## Features
 
 - **Library.** Browse book covers and reading progress, or search by title.
+- **[Tabs](#tabs).** Switch between books without losing your place in each one.
 - **[Search and navigation](#search-and-navigation).** Search for words and phrases in books with a text layer. The outline highlights the current section. Navigation history lets you return to your previous position.
 - **Reading modes.** Continuous scrolling, single pages and two-page spreads all support full screen and auto-scroll.
 - **Scans.** Rotate pages, trim light margins and adjust brightness, contrast, gamma and color temperature. Inspect details with the 2× magnifier or view individual DjVu layers.
@@ -40,12 +41,12 @@ You can search the text, navigate by chapter or thumbnail, and read single pages
 
 ## Installation
 
-| Platform | Download 1.2.1 | First launch |
+| Platform | Download 1.2.2 | First launch |
 | --- | --- | --- |
-| macOS 14.4+ · Apple Silicon | [DMG](https://github.com/LeMarck/DjVuReader/releases/download/v1.2.1/DjVuReader-1.2.1-macOS-arm64.dmg) | Drag the app to Applications and open it there. |
-| Windows x64 | [Installer](https://github.com/LeMarck/DjVuReader/releases/download/v1.2.1/DjVuReader-1.2.1-Windows-x64-Setup.exe) · [Portable ZIP](https://github.com/LeMarck/DjVuReader/releases/download/v1.2.1/DjVuReader-1.2.1-Windows-x64.zip) | Run the installer or extract the entire ZIP into its own folder and open `DjVuReader.exe`. |
-| Linux x86-64 | [AppImage](https://github.com/LeMarck/DjVuReader/releases/download/v1.2.1/DjVuReader-1.2.1-x86_64.AppImage) | Make the file executable. Requires glibc 2.39+ and X11 or XWayland. |
-| Debian 13 amd64 | [DEB](https://github.com/LeMarck/DjVuReader/releases/download/v1.2.1/djvureader_1.2.1-1_amd64.deb) | Use APT to install the package and its dependencies. |
+| macOS 14.4+ · Apple Silicon | [DMG](https://github.com/LeMarck/DjVuReader/releases/download/v1.2.2/DjVuReader-1.2.2-macOS-arm64.dmg) | Drag the app to Applications and open it there. |
+| Windows x64 | [Installer](https://github.com/LeMarck/DjVuReader/releases/download/v1.2.2/DjVuReader-1.2.2-Windows-x64-Setup.exe) · [Portable ZIP](https://github.com/LeMarck/DjVuReader/releases/download/v1.2.2/DjVuReader-1.2.2-Windows-x64.zip) | Run the installer or extract the entire ZIP into its own folder and open `DjVuReader.exe`. |
+| Linux x86-64 | [AppImage](https://github.com/LeMarck/DjVuReader/releases/download/v1.2.2/DjVuReader-1.2.2-x86_64.AppImage) | Make the file executable. Requires glibc 2.39+ and X11 or XWayland. |
+| Debian 13 amd64 | [DEB](https://github.com/LeMarck/DjVuReader/releases/download/v1.2.2/djvureader_1.2.2-1_amd64.deb) | Use APT to install the package and its dependencies. |
 
 The Windows installer is unsigned. The macOS app is signed ad hoc and lacks Apple notarization. If your system warns you, [verify the checksum and package provenance](CODE_SIGNING.md). Stop if they do not match. Keep system protections enabled. On macOS, see [Apple’s instructions](https://support.apple.com/102445).
 
@@ -55,14 +56,14 @@ The Windows installer is unsigned. The macOS app is signed ad hoc and lacks Appl
 **AppImage**
 
 ```sh
-chmod +x DjVuReader-1.2.1-x86_64.AppImage
-./DjVuReader-1.2.1-x86_64.AppImage
+chmod +x DjVuReader-1.2.2-x86_64.AppImage
+./DjVuReader-1.2.2-x86_64.AppImage
 ```
 
 **Debian 13**
 
 ```sh
-sudo apt install ./djvureader_1.2.1-1_amd64.deb
+sudo apt install ./djvureader_1.2.2-1_amd64.deb
 ```
 
 </details>
@@ -78,9 +79,9 @@ Close other copies of the app and choose **Download and install**. The reader ve
 1. Click **Open file** or drag a book into the library.
 2. Enter a page number or percentage and press `Enter`. You can also drag the slider or open the [navigation panel](#search-and-navigation).
 3. Open **Reading** to choose a layout, page theme and image settings. In **Two pages** mode, enable **Separate cover** to display page 1 alone, then pages 2–3, 4–5 and so on.
-4. With **Resume reading** enabled, the app reopens the last book on startup. To start in the library next time, click **←** on the top toolbar before closing the window.
+4. Choose **Resume reading** to restore your tabs and return to the last book on startup. If you return to the library before quitting or select **Open library** in settings, the app starts without tabs.
 
-**Opening files.** In the library, paste a copied file with `Ctrl+V` (`⌘V` on Mac) outside the search field. From the command line, pass the file path as the first argument. To switch books while reading, choose **File → Open…**.
+**Opening files.** In the library, paste a copied file with `Ctrl+V` (`⌘V` on Mac) outside the search field. From the command line, pass the file path as the first argument. To open another book while reading, choose **File → Open…**.
 
 **Settings.** To change the language, appearance or startup screen, open **DjVu Reader → Settings…** on macOS or **File → Settings…** on Windows and Linux. If the interface is in Russian, press `⌘,` on macOS or `Ctrl+,` on Windows and Linux, then select **English** under **Язык интерфейса**.
 
@@ -88,12 +89,18 @@ Close other copies of the app and choose **Download and install**. The reader ve
 
 **Library.** Click **×** to remove a book’s history entry and settings. You have six seconds to undo the removal. The file stays on disk.
 
+### Tabs
+
+Open a second book or drag several files into the window. Tabs appear at the top. Each book keeps its own reading position, zoom and settings. If the tabs don’t fit, click **All Tabs**.
+
+Click **+** to open the library. A check mark indicates an open book. Click **←** to return to your book without choosing another one. A lock on a tab means the book is open without saving history. These tabs are not restored after you quit.
+
 ### Search and navigation
 
 Click **Navigation** beside the progress bar to open the panel on the left. In narrow windows, the panel closes after you select a result. In wide windows, search stays open. If the panel covers a match, the page shifts temporarily without changing the zoom level.
 
 - **Pages.** Books without a table of contents open the panel in thumbnail view. Choose 1, 2 or 3 pages per row and click a thumbnail to open that page. The default is 2. The app remembers your choice.
-- **Search.** Search requires an embedded DjVu text layer. Highlighting also requires word or line coordinates. Press `Ctrl+F` (`⌘F` on Mac) and enter a word or phrase. Use **Match case** or **Whole words** to narrow the results. Click a snippet to jump to a match. A `+` after the count means only some matches are shown. For scans without a text layer, choose **Show thumbnails**.
+- **Search.** Search requires an embedded DjVu text layer. Highlighting also requires word or line coordinates. Press `Ctrl+F` (`⌘F` on Mac) and enter a word or phrase. Use **Match case** or **Whole words** to narrow the results. Click a snippet to jump to a match. In the search field, press `Enter` for the next match or `Shift+Enter` for the previous one. A `+` after the count means only some matches are shown. For scans without a text layer, choose **Show thumbnails**.
 - **Page number or percentage.** Type `75%` in the page field and press `Enter` to jump three quarters of the way through the book. Use `0%` and `100%` for the first and last pages. In `iv (12)`, `iv` is the page label and `12` is its position in the file. Enter `12` to open it.
 - **Progress bar.** Hover over the bar to see a thumbnail and page number. Drag the slider and release it to open the selected page. Press `Esc` while dragging to cancel.
 - **Internal links.** Hover over a link to preview the top of the linked page. Previewing a page leaves your reading position and navigation history unchanged.
@@ -107,11 +114,15 @@ Hover over the reading percentage to see how many pages remain in the chapter wh
 
 ### While reading
 
-The top toolbar includes document properties (ⓘ), a magnifier and auto-scroll. Click the arrow beside Play to change the speed. The reader saves the speed for each book and pauses auto-scroll when you switch apps.
+Click **ⓘ** on the top toolbar to view the file size, metadata and scan resolution, and check whether the current page has a text layer.
 
-At 100% zoom, pages fit the width of narrow windows. **Single** and **Two pages** modes also account for the available height. Hiding the toolbars keeps the page size unchanged.
+The same toolbar includes a magnifier and auto-scroll. Click the arrow beside Play to change the speed. The reader saves the speed for each book and pauses auto-scroll when you switch apps.
+
+At 100% zoom, pages fit the width of narrow windows. **Single** and **Two pages** modes also account for the available height. Hiding the toolbars keeps the page size unchanged. To fit the page manually, choose **View → Fit Width** or **View → Fit Page**.
 
 In full screen, the toolbars hide after five seconds of inactivity. Click the page to hide or restore them. Move the pointer to the top or bottom edge to briefly reveal the corresponding toolbar. In multi-page books, a thin progress bar appears when the bottom toolbar is hidden.
+
+Depending on the context, `Esc` dismisses a panel, stops a tool, restores hidden toolbars, leaves full screen or returns to the library.
 
 | Reading settings | Document properties |
 | --- | --- |
@@ -119,37 +130,45 @@ In full screen, the toolbars hide after five seconds of inactivity. Click the pa
 
 ## Controls
 
-On macOS, use `⌘` in place of `Ctrl` in the first table unless otherwise indicated.
-
-| Action | Key or gesture |
-| --- | --- |
-| Open settings | `Ctrl+,` |
-| Open a file from the library or while reading | `Ctrl+O` |
-| Scroll up or down | `↑` or `↓` |
-| Scroll by almost one screen | `Page Up` to scroll up, `Page Down` or `Space` to scroll down |
-| Go to the first or last page | `Home` or `End` |
-| Jump to a page | Type a page number or percentage and press `Enter` |
-| Zoom from 50% to 400% | Use **−** and **+** for preset levels or pinch for smooth zooming. On Windows and Linux, you can also use `Ctrl` + mouse wheel |
-| Zoom in, zoom out or reset to 100% | `Ctrl++`, `Ctrl+-`, `Ctrl+0` |
-| Fit width or whole page | `Ctrl+1` or `Ctrl+2` |
-| Fit width and return to the previous view | Double-click or use Smart Zoom on a supported trackpad |
-| Toggle toolbars or show them with keyboard focus | `F8` or `F6` |
-| View file size, metadata, scan resolution and text layer status for the current page | `Ctrl+I` |
-| Dismiss a panel, stop a tool, restore toolbars, leave full screen or return to the library | `Esc` |
-| Turn pages | `←` or `→`. In single-page and spread modes, swipe horizontally at 100% zoom |
-| Toggle full screen | `⌃⌘F` on macOS, `F11` on Windows and Linux |
-
-**Search and navigation shortcuts**
+**Application and reading**
 
 | Action | Windows and Linux | macOS |
 | --- | --- | --- |
+| Open settings | `Ctrl+,` | `⌘,` |
+| Open a file from the library or while reading | `Ctrl+O` | `⌘O` |
+| Open document properties | `Ctrl+I` | `⌘I` |
+| Scroll up or down | `↑` or `↓` | `↑` or `↓` |
+| Scroll up by almost one screen | `Page Up` | `Page Up` |
+| Scroll down by almost one screen | `Page Down` or `Space` | `Page Down` or `Space` |
+| Go to the first or last page | `Home` or `End` | `Home` or `End` |
+| Go to the entered page number or percentage | `Enter` | `Enter` |
+| Turn pages | `←` or `→` | `←` or `→` |
+| Zoom in, zoom out or reset to 100% | `Ctrl++`, `Ctrl+-`, `Ctrl+0` | `⌘+`, `⌘−`, `⌘0` |
+| Hide or show toolbars | `F8` | `F8` |
+| Show toolbars and focus the controls | `F6` | `F6` |
+| Dismiss a panel or exit a mode | `Esc` | `Esc` |
+| Toggle full screen | `F11` | `⌃⌘F` |
+
+**Tabs, search and navigation**
+
+| Action | Windows and Linux | macOS |
+| --- | --- | --- |
+| Choose a book from the library for a new tab | `Ctrl+T` | `⌘T` |
+| Close the current tab while reading | `Ctrl+W` | `⌘W` |
+| Next or previous tab | `Ctrl+Tab` or `Ctrl+Shift+Tab` | `⌃Tab` or `⌃⇧Tab` |
+| Select a tab by number | `Ctrl+1–9` | `⌘1–9` |
 | Search by title in the library or find text in the open book | `Ctrl+F` | `⌘F` |
 | Next or previous match | `F3` or `Shift+F3` | `⌘G` or `⇧⌘G` |
 | Go back or forward in navigation history | `Alt+←` or `Alt+→` | `⌘[` or `⌘]` |
 
-In the book search field, press `Enter` for the next match or `Shift+Enter` for the previous one. You can also use the side buttons on your mouse to go back and forward in navigation history.
+**Mouse and trackpad**
 
-On macOS, press `⌘W` to close the window, `⌘M` to minimize it or `⌘Q` to quit. Click the Dock icon to resume reading after closing the window.
+- **Turn pages.** Swipe horizontally at 100% zoom in single-page or spread mode.
+- **Zoom from 50% to 400%.** Click **−** or **+** for preset levels or pinch for smooth zooming. On Windows and Linux, you can also hold `Ctrl` and scroll the mouse wheel.
+- **Fit width.** Double-click the page or use Smart Zoom on a supported trackpad. Repeat to return to the previous view.
+- **Navigation history.** Use the side buttons on your mouse to go back or forward.
+
+**Mac window controls.** Press `⇧⌘W` while reading or `⌘W` in the library to close the window. Press `⌘M` to minimize it or `⌘Q` to quit. Click the Dock icon to resume reading after closing the window.
 
 ## Privacy and security
 

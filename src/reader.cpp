@@ -86,7 +86,7 @@ Reader::Reader(const QString &folder, Pages *pages)
     connect(&restoreGuard, &QTimer::timeout, this, &Reader::finishRestore);
     connect(pages, &Pages::rendered, this, [this](int document, int page) {
         // Prefetching a neighbour does not prove that the restored page can be decoded.
-        if (document == serial && page == restorePage && !restoreGuard.isActive())
+        if (!privateBook && document == serial && page == restorePage && !restoreGuard.isActive())
             restoreGuard.start(5000);
     });
     removal.setSingleShot(true);
@@ -125,7 +125,10 @@ Reader::Reader(const QString &folder, Pages *pages)
 Reader::~Reader() {
     if (cancellation)
         *cancellation = true;
-    if (restorePage >= 0)
+    // Returning to the library cleared our resume token. A subsequent private
+    // opening must still restore this window's ordinary tabs on a clean exit,
+    // but never overwrite another window's token.
+    if (restorePage >= 0 || (privateBook && ownedLast.isEmpty()))
         finishRestore();
     finishRemoval();
     auto name = db.connectionName();
@@ -378,8 +381,9 @@ bool Reader::canRecord(const QString &session) {
 void Reader::revokeSessions() {
     restoreGuard.stop();
     restorePage = -1;
-    privateBook = !book.isEmpty();
+    retireTabs();
     settings.remove("last");
+    settings.remove("openTabs");
     settings.setValue("historySession", QUuid::createUuid().toString(QUuid::WithoutBraces));
 }
 
@@ -396,8 +400,8 @@ void Reader::refreshHistory() {
         query.finish();
     }
     systemRecentEnabled = enabled;
-    if (!book.isEmpty() && historySession != settings.value("historySession").toString())
-        privateBook = true;
+    if (!openTabs.isEmpty() && historySession != settings.value("historySession").toString())
+        retireTabs();
     emit changed();
 }
 
@@ -419,7 +423,7 @@ bool Reader::hasHistory() const {
 }
 
 void Reader::resume() {
-    if (startInLibrary || busy || !book.isEmpty() || !db.isOpen())
+    if (startInLibrary || busy || !openTabs.isEmpty() || !db.isOpen())
         return;
     QLockFile lock(root + "/history.lock");
     if (!lock.tryLock(1000))
@@ -431,34 +435,185 @@ void Reader::resume() {
         return;
     // Consume the resume token before decoding. A crash during opening or
     // initial rendering must leave the next launch at the library.
+    auto paths = settings.value("openTabs").toStringList();
+    if (!paths.contains(path))
+        paths.append(path); // Single-book session from 1.2.1.
     settings.remove("last");
+    settings.remove("openTabs");
     settings.sync();
-    QSqlQuery check(db);
-    check.prepare("SELECT 1 FROM books WHERE path=?");
-    check.addBindValue(path);
-    if (settings.status() != QSettings::NoError || !check.exec() || !check.next())
+    if (settings.status() != QSettings::NoError)
         return;
+    QSqlQuery check(db);
+    check.prepare("SELECT stamp FROM books WHERE path=?");
+    paths.removeDuplicates();
+    QHash<QString, qint64> stamps;
+    for (const auto &candidate : std::as_const(paths)) {
+        check.bindValue(0, candidate);
+        if (check.exec() && check.next() && !pendingRemoval(candidate, check.value(0).toLongLong()))
+            stamps.insert(candidate, check.value(0).toLongLong());
+    }
     check.finish();
     lock.unlock();
-    load(QUrl::fromLocalFile(path), {}, OpenMode::Restore);
+    if (stamps.isEmpty())
+        return;
+
+    // A disconnected volume can block filesystem probes. Never hold the history
+    // lock or the UI thread while looking for unavailable tabs.
+    busy = true;
+    emit changed();
+    QtConcurrent::run([stamps] {
+        QSet<QString> unavailable;
+        for (auto it = stamps.cbegin(); it != stamps.cend(); ++it)
+            if (!QFileInfo(it.key()).isFile())
+                unavailable.insert(it.key());
+        return unavailable;
+    }).then(this, [this, paths, path, stamps](const QSet<QString> &unavailable) {
+        busy = false;
+        if (!canRecord(historySession)) {
+            emit changed();
+            return;
+        }
+        missing.unite(unavailable);
+        QString selected;
+        for (const auto &candidate : paths) {
+            if (!stamps.contains(candidate) || missing.contains(candidate))
+                continue;
+            openTabs.append(Tab{++nextTabId, candidate, false, {}});
+            if (candidate == path ||
+                (selected != path && stamps.value(candidate) > stamps.value(selected, -1)))
+                selected = candidate;
+        }
+        emit tabsChanged();
+        if (openTabs.isEmpty()) {
+            emit changed();
+            return;
+        }
+        load(QUrl::fromLocalFile(selected), {}, OpenMode::Restore);
+    });
 }
 
 void Reader::finishRestore() {
     restorePage = -1;
     QLockFile lock(root + "/history.lock");
-    if (!book.isEmpty() && !privateBook && lock.tryLock(1000) && canRecord(historySession) &&
-        !settings.contains("last")) {
-        settings.setValue("last", book.value("path"));
+    if (!book.isEmpty() && lock.tryLock(1000) && canRecord(historySession) && !settings.contains("last")) {
+        storeTabs();
         settings.sync();
     }
 }
 
 void Reader::clearResume() {
-    // A second instance may be reading a different book. A private window
-    // must not discard that instance's normal session.
-    if (!book.isEmpty() && !privateBook && canRecord(historySession) &&
-        settings.value("last") == book.value("path"))
+    // A private window must not discard a different window's normal session.
+    if (!ownedLast.isEmpty() && canRecord(historySession) && settings.value("last") == ownedLast) {
         settings.remove("last");
+        settings.remove("openTabs");
+    }
+    ownedLast.clear();
+}
+
+void Reader::storeTabs() {
+    QStringList paths;
+    const Tab *latest = nullptr;
+    for (const auto &tab : openTabs) {
+        if (tab.privateBook || pending.contains(tab.path))
+            continue;
+        paths.append(tab.path);
+        if (!latest || tab.visit > latest->visit)
+            latest = &tab;
+    }
+    if (!latest) {
+        clearResume();
+        return;
+    }
+    ownedLast = latest->path;
+    settings.setValue("last", ownedLast);
+    settings.setValue("openTabs", paths);
+}
+
+QVariantList Reader::tabs() const {
+    QVariantList result;
+    for (const auto &tab : openTabs)
+        result.append(QVariantMap{{"tabId", tab.id},
+                                  {"path", tab.path},
+                                  {"title", QFileInfo(tab.path).fileName()},
+                                  {"privateBook", tab.privateBook}});
+    return result;
+}
+
+int Reader::findTab(const QString &path, bool isPrivate) const {
+    for (int i = 0; i < openTabs.size(); ++i)
+        if (openTabs[i].path == path && openTabs[i].privateBook == isPrivate)
+            return i;
+    return -1;
+}
+
+void Reader::removeTab(int index) {
+    if (index < 0 || index >= openTabs.size())
+        return;
+    openTabs.removeAt(index);
+    if (index == activeTab)
+        activeTab = -1;
+    else if (index < activeTab)
+        --activeTab;
+    if (index < lastTab)
+        --lastTab;
+    else if (index == lastTab)
+        lastTab = qMin(index, int(openTabs.size()) - 1);
+}
+
+void Reader::retireTabs() {
+    ownedLast.clear();
+    closeCandidates.clear();
+    for (int i = int(openTabs.size()) - 1; i >= 0; --i) {
+        if (i == activeTab)
+            openTabs[i].privateBook = privateBook = true;
+        else if (!openTabs[i].privateBook || (activeTab >= 0 && openTabs[i].path == openTabs[activeTab].path))
+            removeTab(i);
+    }
+    emit tabsChanged();
+}
+
+void Reader::selectTab(int index) {
+    if (busy || index < 0 || index >= openTabs.size() || index == activeTab)
+        return;
+    const auto &tab = openTabs.at(index);
+    load(QUrl::fromLocalFile(tab.path), {}, tab.privateBook ? OpenMode::Private : OpenMode::Select);
+}
+
+void Reader::closeTab(int index) {
+    if (busy || index < 0 || index >= openTabs.size())
+        return;
+    const bool closingActive = index == activeTab;
+    const bool closingPrivate = openTabs.at(index).privateBook;
+    if (closingActive) {
+        emit replacingBook(true);
+        detachBook();
+    }
+    removeTab(index);
+    if (!closingPrivate && !ownedLast.isEmpty()) {
+        QLockFile lock(root + "/history.lock");
+        if (lock.tryLock(1000) && canRecord(historySession) && settings.value("last") == ownedLast) {
+            storeTabs();
+            settings.sync();
+        }
+    }
+    emit tabsChanged();
+    if (closingActive && lastTab >= 0) {
+        // The neighbouring file may have moved while its tab was unloaded.
+        // Keep unavailable tabs accessible for retry and try each neighbour once.
+        for (int i = lastTab + 1; i < openTabs.size(); ++i)
+            closeCandidates.append(i);
+        for (int i = lastTab - 1; i >= 0; --i)
+            closeCandidates.append(i);
+        selectTab(lastTab);
+    } else
+        emit changed();
+}
+
+void Reader::openFiles(const QList<QUrl> &urls) {
+    if (busy || urls.isEmpty())
+        return;
+    remainingFiles = urls;
+    open(remainingFiles.takeFirst());
 }
 
 void Reader::openPrivate(const QUrl &url) {
@@ -636,16 +791,27 @@ QVariantMap Reader::savedState(const QString &path) const {
     return state;
 }
 
-void Reader::activate(const std::shared_ptr<Document> &doc, OpenMode mode, bool transient) {
+void Reader::activate(const std::shared_ptr<Document> &doc, OpenMode mode, bool transient,
+                      const QString &previous) {
     restoreGuard.stop();
-    restorePage = -1;
-    if (transient)
-        clearResume();
+    if (!transient)
+        restorePage = -1;
+    if (activeTab >= 0)
+        openTabs[activeTab].state = sessionState;
+    if (!previous.isEmpty() && previous != doc->path && !transient)
+        removeTab(findTab(previous, false));
+    int index = findTab(doc->path, transient);
+    if (index < 0) {
+        index = int(openTabs.size());
+        openTabs.append(Tab{++nextTabId, doc->path, transient, {}});
+    }
+    activeTab = lastTab = index;
+    Tab &tab = openTabs[index];
     privateBook = transient;
-    if (mode != OpenMode::Reload)
-        sessionState = savedState(doc->path);
+    sessionState = tab.state.isEmpty() || !previous.isEmpty() ? savedState(doc->path) : tab.state;
     sessionState["page"] = qBound(0, sessionState.value("page").toInt(), int(doc->ratios.size()) - 1);
     book = sessionState;
+    book["tabId"] = tab.id;
     book["path"] = doc->path;
     book["url"] = QUrl::fromLocalFile(doc->path);
     book["title"] = doc->title;
@@ -656,6 +822,7 @@ void Reader::activate(const std::shared_ptr<Document> &doc, OpenMode mode, bool 
     book["ratios"] = doc->ratios;
     book["labels"] = doc->labels;
     doc->serial = ++serial;
+    tab.visit = serial;
     book["serial"] = serial;
     // Keep notifications that arrived while the replacement was being decoded.
     if (mode != OpenMode::Reload) {
@@ -671,79 +838,111 @@ void Reader::activate(const std::shared_ptr<Document> &doc, OpenMode mode, bool 
     if (mode == OpenMode::Restore)
         restorePage = book.value("page").toInt();
     else
-        settings.setValue("last", doc->path);
+        storeTabs();
 }
 
-void Reader::load(const QUrl &url, const QString &previous, OpenMode mode) {
+void Reader::load(const QUrl &url, const QString &previous, OpenMode mode, const QString *batchSession) {
     if (busy)
         return;
     settings.sync();
-    const auto session = (mode == OpenMode::Reload || mode == OpenMode::Restore)
-                             ? historySession
-                             : settings.value("historySession").toString();
+    // Carry the original history generation through the entire drop. Clearing
+    // history in another window must never turn the next file into a fresh open.
+    const bool ongoing = mode == OpenMode::Reload || mode == OpenMode::Restore || mode == OpenMode::Select;
+    const auto session = batchSession
+                             ? *batchSession
+                             : (ongoing ? historySession : settings.value("historySession").toString());
+    if (!openTabs.isEmpty() && !canRecord(historySession))
+        retireTabs();
     const bool ephemeral = mode == OpenMode::Private || (mode == OpenMode::Reload && privateBook);
     busy = true;
     error.clear();
     emit changed();
-    auto watcher = new QFutureWatcher<std::shared_ptr<Document>>(this);
-    connect(watcher, &QFutureWatcherBase::finished, this,
-            [this, watcher, url, previous, mode, ephemeral, session] {
-                const bool transient = ephemeral || !canRecord(session);
-                auto doc = watcher->result();
-                watcher->deleteLater();
-                busy = false;
-                error = doc->error;
-                if (!error.isEmpty() && doc->path.isEmpty() && url.isLocalFile()) {
-                    const QFileInfo file(url.toLocalFile());
-                    QSqlQuery check(db);
-                    check.prepare("SELECT 1 FROM books WHERE path=?");
-                    check.addBindValue(file.absoluteFilePath());
-                    if (!transient && mode != OpenMode::Reload && check.exec() && check.next() &&
-                        !pending.contains(file.absoluteFilePath())) {
-                        missing.insert(file.absoluteFilePath());
-                        if (book.isEmpty())
-                            error.clear();
-                    } else {
-                        error =
-                            QCoreApplication::translate("Reader", "Не удалось открыть «%1»\nФайл недоступен")
+    QtConcurrent::run(Document::open, url)
+        .then(this, [this, url, previous, mode, ephemeral, session](const std::shared_ptr<Document> &doc) {
+            const bool transient = ephemeral || !canRecord(session);
+            error = doc->error;
+            if (!error.isEmpty() && doc->path.isEmpty() && url.isLocalFile()) {
+                const QFileInfo file(url.toLocalFile());
+                QSqlQuery check(db);
+                check.prepare("SELECT 1 FROM books WHERE path=?");
+                check.addBindValue(file.absoluteFilePath());
+                if (!transient && mode != OpenMode::Reload && check.exec() && check.next() &&
+                    !pending.contains(file.absoluteFilePath())) {
+                    missing.insert(file.absoluteFilePath());
+                    if (book.isEmpty() && remainingFiles.isEmpty() && fileErrors.isEmpty() &&
+                        mode != OpenMode::Select)
+                        error.clear();
+                } else {
+                    error = QCoreApplication::translate("Reader", "Не удалось открыть «%1»\nФайл недоступен")
                                 .arg(file.fileName().simplified());
-                    }
-                } else if (!error.isEmpty() && url.isLocalFile()) {
-                    error = QCoreApplication::translate("Reader", "Не удалось открыть «%1»\n%2")
-                                .arg(doc->title.simplified(), error);
-                } else if (error.isEmpty()) {
-                    // Never hold the history lock while calling into the viewer. It can
-                    // persist the previous book or synchronously trigger another window.
-                    QLockFile lock(root + "/history.lock");
-                    bool skipHistory = transient;
-                    if (!skipHistory && lock.tryLock(1000))
-                        skipHistory = !canRecord(session);
-                    if (!skipHistory && (!lock.isLocked() || !record(*doc, previous)))
-                        error = previous.isEmpty()
-                                    ? QCoreApplication::translate("Reader",
-                                                                  "Не удалось сохранить книгу в истории.")
-                                    : QCoreApplication::translate(
-                                          "Reader", "Не удалось восстановить книгу. Выберите тот же файл.");
-                    else {
-                        if (!skipHistory && mode == OpenMode::Normal)
-                            settings.remove(hiddenKey(doc->path));
-                        if (lock.isLocked()) {
-                            settings.sync();
-                            lock.unlock();
-                        }
-                        if (!book.isEmpty())
-                            emit replacingBook(previous.isEmpty() || previous == doc->path ||
-                                               book.value("path") != doc->path);
-                        skipHistory = skipHistory || !lock.tryLock(1000) || !canRecord(session);
-                        activate(doc, mode, skipHistory);
-                        historySession = session;
-                        settings.sync();
-                    }
                 }
-                settings.sync();
-                emit changed();
-            });
-    watcher->setFuture(QtConcurrent::run(Document::open, url));
+            } else if (!error.isEmpty() && url.isLocalFile()) {
+                error = QCoreApplication::translate("Reader", "Не удалось открыть «%1»\n%2")
+                            .arg(doc->title.simplified(), error);
+            } else if (error.isEmpty()) {
+                // Never hold the history lock while calling into the viewer. It can
+                // persist the previous book or synchronously trigger another window.
+                QLockFile lock(root + "/history.lock");
+                bool skipHistory = transient;
+                if (!skipHistory && lock.tryLock(1000))
+                    skipHistory = !canRecord(session);
+                if (!skipHistory && (!lock.isLocked() || !record(*doc, previous)))
+                    error =
+                        previous.isEmpty()
+                            ? QCoreApplication::translate("Reader", "Не удалось сохранить книгу в истории.")
+                            : QCoreApplication::translate(
+                                  "Reader", "Не удалось восстановить книгу. Выберите тот же файл.");
+                else {
+                    if (!skipHistory && mode == OpenMode::Normal)
+                        settings.remove(hiddenKey(doc->path));
+                    if (lock.isLocked()) {
+                        settings.sync();
+                        lock.unlock();
+                    }
+                    if (!book.isEmpty())
+                        emit replacingBook(previous.isEmpty() || previous == doc->path ||
+                                           book.value("path") != doc->path);
+                    skipHistory = skipHistory || !lock.tryLock(1000) || !canRecord(session);
+                    if (!openTabs.isEmpty() && !canRecord(historySession))
+                        retireTabs();
+                    historySession = session;
+                    activate(doc, mode, skipHistory, previous);
+                    settings.sync();
+                }
+            }
+            settings.sync();
+            busy = false;
+            if (mode == OpenMode::Restore && book.isEmpty()) {
+                // A corrupt saved tab must not prevent the others from reopening.
+                removeTab(findTab(url.toLocalFile(), false));
+                if (!openTabs.isEmpty()) {
+                    emit tabsChanged();
+                    load(QUrl::fromLocalFile(openTabs.last().path), {}, OpenMode::Restore);
+                    return;
+                }
+            }
+            emit tabsChanged();
+            if (!closeCandidates.isEmpty() && book.isEmpty()) {
+                selectTab(closeCandidates.takeFirst());
+                return;
+            }
+            closeCandidates.clear();
+            if (!remainingFiles.isEmpty() && !canRecord(session))
+                remainingFiles.clear();
+            if (!remainingFiles.isEmpty()) {
+                if (!error.isEmpty())
+                    fileErrors.append(error);
+                load(remainingFiles.takeFirst(), {}, OpenMode::Normal, &session);
+                return;
+            }
+            if (!fileErrors.isEmpty()) {
+                if (!error.isEmpty())
+                    fileErrors.append(error);
+                error = fileErrors.join("\n");
+                fileErrors.clear();
+            }
+            emit changed();
+        });
 }
 void Reader::save(int page, double fraction, double zoom, double horizontal) {
     if (book.isEmpty() || page < 0 || page >= book["total"].toInt())
@@ -765,10 +964,22 @@ void Reader::save(int page, double fraction, double zoom, double horizontal) {
         qWarning() << q.lastError();
 }
 void Reader::back() {
+    if (busy || activeTab < 0)
+        return;
+    // The viewer persisted its state before leaving for the library.
+    emit replacingBook(false);
+    openTabs[activeTab].state = sessionState;
+    clearResume();
+    detachBook();
+    emit tabsChanged();
+    emit changed();
+}
+
+void Reader::detachBook() {
+    activeTab = -1;
     restoreGuard.stop();
     restorePage = -1;
     fileWatch.watch({});
-    clearResume();
     sessionState.clear();
     fileChanged = false;
     privateBook = false;
@@ -779,7 +990,6 @@ void Reader::back() {
     search({}, false, false);
     book.clear();
     provider->setDocument({});
-    emit changed();
 }
 void Reader::forget(const QString &path) {
     if (busy || !book.isEmpty())
@@ -790,6 +1000,8 @@ void Reader::forget(const QString &path) {
     if (!check.exec() || !check.next())
         return;
     pending.insert(path, check.value(0).toLongLong());
+    removeTab(findTab(path, false));
+    emit tabsChanged();
     constexpr int undoMs = 6000;
     const auto expiry = QString::number(QDateTime::currentMSecsSinceEpoch() + undoMs);
     for (auto it = pending.cbegin(); it != pending.cend(); ++it)
@@ -822,8 +1034,19 @@ void Reader::finishRemoval() {
             settings.remove(hiddenKey(path));
             settings.remove("hash/" + displayKey(path));
             removeCover(settings, coverPath(root, path));
-            if (settings.value("last").toString() == path)
-                settings.remove("last");
+            auto paths = settings.value("openTabs").toStringList();
+            if (paths.removeAll(path)) {
+                if (paths.isEmpty())
+                    settings.remove("openTabs");
+                else
+                    settings.setValue("openTabs", paths);
+            }
+            if (settings.value("last").toString() == path) {
+                if (paths.isEmpty())
+                    settings.remove("last");
+                else
+                    settings.setValue("last", paths.last());
+            }
             missing.remove(path);
         }
         settings.remove(pendingKey(path) + "/" + removalOwner);

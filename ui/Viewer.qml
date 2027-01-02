@@ -39,7 +39,7 @@ Item {
     readonly property bool navigationOpen: toc.visible
     readonly property real navigationCover: navigationOpen && toc.keepOpenAfterVisit ? toc.width : 0
     readonly property bool popupOpen: otherPopupOpen || navigationOpen
-    readonly property bool otherPopupOpen: panel.visible || info.visible || speedMenu.visible || themeButton.menuVisible || win.blocked
+    readonly property bool otherPopupOpen: panel.visible || info.visible || tabs.menuVisible || speedMenu.visible || themeButton.menuVisible || win.blocked
     property var previousZoom: null
     readonly property int count: book ? book.total : 0
     readonly property int spreadOffset: mode === 2 && separateCover ? 1 : 0
@@ -308,6 +308,22 @@ Item {
     }
     property var past: []
     property var future: []
+    function exportNavigation() {
+        return {
+            past,
+            future
+        };
+    }
+    function importNavigation(state) {
+        if (!state)
+            return;
+        // A reopened file can be shorter. Search hits belong to the old decoder.
+        const valid = entry => entry.page >= 0 && entry.page < count;
+        past = state.past.filter(valid);
+        future = state.future.filter(valid);
+        for (const entry of past.concat(future))
+            entry.searchGeneration = -1;
+    }
     readonly property bool canGoBack: past.length > 0
     readonly property bool canGoForward: future.length > 0
     property int searchGeneration: 0
@@ -524,6 +540,7 @@ Item {
     function closePopups() {
         info.close();
         themeButton.closeMenu();
+        tabs.closeMenu();
         speedMenu.close();
         panel.close();
         toc.close();
@@ -541,6 +558,8 @@ Item {
             scroll.forceActiveFocus();
         else if (info.visible)
             info.close();
+        else if (tabs.menuVisible)
+            tabs.closeMenu();
         else if (themeButton.menuVisible)
             themeButton.closeMenu();
         else if (speedMenu.visible)
@@ -743,11 +762,28 @@ Item {
         }
         visible: !view.panelsHidden || view.previewEdge === Qt.TopEdge
         width: parent.width
-        implicitHeight: 56
+        readonly property bool multiple: win.reader.tabs.length > 1
+        readonly property bool integrated: multiple && view.width >= 800
+        readonly property int extra: multiple && !integrated ? 43 : 0
+        implicitHeight: 56 + extra
         height: visible ? implicitHeight : 0
         color: win.kit.paper
+        Rectangle {
+            width: parent.width
+            height: header.extra
+            color: win.kit.soft
+        }
+        BookTabs {
+            id: tabs
+            separate: !header.integrated
+            x: separate ? 10 : tools.x + titleArea.x
+            y: separate ? 5 : (header.implicitHeight - height) / 2
+            width: separate ? header.width - 20 : Math.max(0, titleArea.width - infoButton.width - 4)
+        }
         RowLayout {
+            id: tools
             anchors.fill: parent
+            anchors.topMargin: header.extra + (view.width < 600 ? 7 : 10)
             anchors.margins: view.width < 600 ? 7 : 10
             spacing: view.width < 600 ? 1 : 5
             ActionButton {
@@ -757,14 +793,34 @@ Item {
                 onClicked: win.commands.library.trigger()
             }
             Item {
+                id: titleArea
                 Layout.fillWidth: true
-                Layout.minimumWidth: infoButton.width
+                Layout.minimumWidth: infoButton.width + 2 + fileName.x
                 Layout.preferredHeight: infoButton.height
+                Glyph {
+                    id: privateIcon
+                    visible: !header.integrated && win.reader.privateBook
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: 16
+                    height: 16
+                    name: "lock"
+                    ink: win.kit.muted
+                    Accessible.role: Accessible.StaticText
+                    Accessible.name: qsTranslate("Reader", "Без записи в историю")
+                    HoverHandler {
+                        id: privacyHover
+                    }
+                    ToolTip.visible: privacyHover.hovered
+                    ToolTip.text: qsTranslate("Reader", "Без записи в историю")
+                    ToolTip.delay: win.kit.tooltipDelay
+                }
                 Text {
                     id: fileName
                     objectName: "fileName"
                     anchors.verticalCenter: parent.verticalCenter
-                    width: Math.max(0, Math.min(implicitWidth, parent.width - infoButton.width - 2))
+                    x: privateIcon.visible ? 21 : 0
+                    visible: !header.integrated
+                    width: Math.max(0, Math.min(implicitWidth, parent.width - x - infoButton.width - 2))
                     text: view.book ? view.book.title : ""
                     textFormat: Text.PlainText
                     elide: Text.ElideMiddle
@@ -775,8 +831,7 @@ Item {
                 ActionButton {
                     id: infoButton
                     objectName: "infoButton"
-                    anchors.left: fileName.right
-                    anchors.leftMargin: 2
+                    x: header.integrated ? parent.width - width : fileName.x + fileName.width + 2
                     glyph: "info"
                     hint: qsTranslate("Reader", "Свойства документа")
                     ink: hovered || visualFocus ? win.kit.accent : win.kit.muted

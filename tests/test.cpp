@@ -75,12 +75,15 @@ private slots:
             QTRY_VERIFY(!reader.busy);
             QCOMPARE(reader.book["page"].toInt(), 1);
         }
+        // A pre-tabs profile contains only the last book.
+        QSettings(dir.filePath("session.ini"), QSettings::IniFormat).remove("openTabs");
         QSettings(dir.filePath("session.ini"), QSettings::IniFormat).remove("language");
         Reader upgraded(dir.path(), &pages);
         QCOMPARE(upgraded.language, 1);
         QVERIFY(!upgraded.english());
         upgraded.resume();
         QTRY_VERIFY(!upgraded.busy);
+        QCOMPARE(upgraded.property("tabs").toList().size(), 1);
         QCOMPARE(upgraded.book["page"].toInt(), 1);
     }
     void properties() {
@@ -406,6 +409,208 @@ private slots:
         QTRY_VERIFY(!r.busy);
         QVERIFY(r.book["display"].toMap().isEmpty());
     }
+    void tabSession() {
+        QTemporaryDir dir;
+        Pages pages;
+        {
+            Reader reader(dir.path(), &pages);
+            reader.open(book);
+            QTRY_VERIFY(!reader.busy);
+            reader.save(2, .375, 1.5, .25);
+            reader.saveDisplay({{"trim", true}});
+            reader.open(single);
+            QTRY_VERIFY(!reader.busy);
+            reader.save(0, .125, 2., .5);
+            reader.saveDisplay({{"mode", 2}});
+            // Reopening a file activates its existing tab, preserving tab order.
+            reader.open(book);
+            QTRY_VERIFY(!reader.busy);
+            QCOMPARE(reader.property("tabs").toList().size(), 2);
+            QCOMPARE(reader.property("activeTab").toInt(), 0);
+            QCOMPARE(reader.book.value("page").toInt(), 2);
+            QCOMPARE(reader.book.value("zoom").toDouble(), 1.5);
+            QVERIFY(reader.book.value("display").toMap().value("trim").toBool());
+        }
+        {
+            Reader reader(dir.path(), &pages);
+            reader.resume();
+            QTRY_VERIFY(!reader.busy);
+            const auto tabs = reader.property("tabs").toList();
+            QCOMPARE(tabs.size(), 2);
+            QCOMPARE(tabs[0].toMap().value("path").toString(), book.toLocalFile());
+            QCOMPARE(tabs[1].toMap().value("path").toString(), single.toLocalFile());
+            QCOMPARE(reader.property("activeTab").toInt(), 0);
+            QCOMPARE(reader.book.value("fraction").toDouble(), .375);
+            QCOMPARE(reader.book.value("horizontal").toDouble(), .25);
+            reader.selectTab(1);
+            QTRY_VERIFY(!reader.busy);
+            QCOMPARE(reader.book.value("url").toUrl(), single);
+            QCOMPARE(reader.book.value("zoom").toDouble(), 2.);
+            QCOMPARE(reader.book.value("display").toMap().value("mode").toInt(), 2);
+            reader.closeTab(0);
+            QTRY_VERIFY(!reader.busy);
+            QCOMPARE(reader.property("activeTab").toInt(), 0);
+            QCOMPARE(reader.book.value("url").toUrl(), single);
+            QCOMPARE(reader.recent().size(), 2);
+            reader.back();
+            QCOMPARE(reader.property("activeTab").toInt(), -1);
+            QCOMPARE(reader.property("tabs").toList().size(), 1);
+        }
+        Reader next(dir.path(), &pages);
+        next.resume();
+        QVERIFY(!next.busy && next.book.isEmpty());
+        QVERIFY(next.property("tabs").toList().isEmpty());
+    }
+
+    void privateTabs() {
+        QTemporaryDir dir;
+        Pages pages;
+        {
+            Reader reader(dir.path(), &pages);
+            reader.open(book);
+            QTRY_VERIFY(!reader.busy);
+            reader.save(1, .25, 1.5, 0);
+            reader.openPrivate(book);
+            QTRY_VERIFY(!reader.busy);
+            reader.save(2, .5, 2., 0);
+            const auto tabs = reader.property("tabs").toList();
+            QCOMPARE(tabs.size(), 2);
+            QVERIFY(!tabs[0].toMap().value("privateBook").toBool());
+            QVERIFY(tabs[1].toMap().value("privateBook").toBool());
+            reader.selectTab(0);
+            QTRY_VERIFY(!reader.busy);
+            QCOMPARE(reader.book.value("page").toInt(), 1);
+            reader.selectTab(1);
+            QTRY_VERIFY(!reader.busy);
+            QCOMPARE(reader.book.value("page").toInt(), 2);
+            QCOMPARE(reader.book.value("zoom").toDouble(), 2.);
+            reader.openPrivate(single);
+            QTRY_VERIFY(!reader.busy);
+            QVERIFY(reader.privateBook);
+            QCOMPARE(reader.recent().size(), 1);
+        }
+        QSettings settings(dir.filePath("session.ini"), QSettings::IniFormat);
+        QCOMPARE(settings.value("openTabs").toStringList(), QStringList{book.toLocalFile()});
+        QCOMPARE(settings.value("last").toString(), book.toLocalFile());
+        Reader next(dir.path(), &pages);
+        next.resume();
+        QTRY_VERIFY(!next.busy);
+        QCOMPARE(next.property("tabs").toList().size(), 1);
+        QVERIFY(!next.privateBook);
+        QCOMPARE(next.book.value("url").toUrl(), book);
+        QCOMPARE(next.book.value("page").toInt(), 1);
+        QCOMPARE(next.book.value("zoom").toDouble(), 1.5);
+    }
+
+    void failedTabInBatch() {
+        QTemporaryDir dir;
+        Pages pages;
+        const auto last = dir.filePath("Последняя книга.djvu");
+        QVERIFY(QFile::copy(single.toLocalFile(), last));
+        QFile broken(dir.filePath("broken.djvu"));
+        QVERIFY(broken.open(QIODevice::WriteOnly));
+        QCOMPARE(broken.write("not a document"), 14);
+        broken.close();
+        {
+            Reader reader(dir.path(), &pages);
+            reader.openFiles({book, QUrl::fromLocalFile(broken.fileName()), QUrl::fromLocalFile(last)});
+            QTRY_COMPARE(reader.property("tabs").toList().size(), 2);
+            QTRY_VERIFY(!reader.busy);
+            QCOMPARE(reader.book.value("path").toString(), last);
+            QCOMPARE(reader.recent().size(), 2);
+            QVERIFY(reader.error.contains("broken.djvu"));
+        }
+        QVERIFY(QFile::remove(last));
+        Reader next(dir.path(), &pages);
+        next.resume();
+        QTRY_COMPARE(next.book.value("url").toUrl(), book);
+        QCOMPARE(next.property("tabs").toList().size(), 1);
+    }
+
+    void clearHistoryRetainsActiveTabIdentity() {
+        QTemporaryDir dir;
+        Pages pages;
+        Reader reader(dir.path(), &pages);
+        reader.openPrivate(book);
+        QTRY_VERIFY(!reader.busy);
+        reader.save(2, 0, 2, 0);
+        reader.open(book);
+        QTRY_VERIFY(!reader.busy);
+        reader.save(1, .2, 1.5, 0);
+        const auto id = reader.book.value("tabId");
+        QVERIFY(reader.clearHistory());
+        QCOMPARE(reader.tabs().size(), 1);
+        QCOMPARE(reader.activeTab, 0);
+        QCOMPARE(reader.tabs().first().toMap().value("tabId"), id);
+        reader.reload();
+        QTRY_VERIFY(!reader.busy);
+        QVERIFY(reader.privateBook);
+        QCOMPARE(reader.book.value("tabId"), id);
+        QCOMPARE(reader.book.value("page").toInt(), 1);
+        QCOMPARE(reader.book.value("zoom").toDouble(), 1.5);
+        QVERIFY(!reader.hasHistory());
+    }
+
+    void clearHistoryDuringBatch() {
+        QTemporaryDir dir;
+        Pages pages, otherPages;
+        Reader reader(dir.path(), &pages);
+        Reader other(dir.path(), &otherPages);
+        connect(
+            &reader, &Reader::changed, &other,
+            [&] {
+                QVERIFY(reader.busy);
+                QVERIFY(other.clearHistory());
+            },
+            Qt::SingleShotConnection);
+        reader.openFiles({book, single});
+        QTRY_VERIFY(!reader.busy);
+        QVERIFY(!other.hasHistory());
+        QVERIFY(reader.recent().isEmpty());
+        QVERIFY(reader.tabs().size() <= 1);
+        QVERIFY(reader.book.value("url").toUrl() != single);
+    }
+
+    void privateAfterLibraryRestoresOrdinaryTabs() {
+        QTemporaryDir dir;
+        Pages pages;
+        const auto path = dir.filePath("private.djvu");
+        QVERIFY(QFile::copy(single.toLocalFile(), path));
+        {
+            Reader reader(dir.path(), &pages);
+            reader.openFiles({book, single});
+            QTRY_VERIFY(!reader.busy);
+            reader.back();
+            reader.openPrivate(QUrl::fromLocalFile(path));
+            QTRY_VERIFY(!reader.busy);
+            QVERIFY(reader.privateBook);
+        }
+        Reader next(dir.path(), &pages);
+        next.resume();
+        QTRY_VERIFY(!next.busy);
+        QCOMPARE(next.tabs().size(), 2);
+        QCOMPARE(next.activeTab, 1);
+        QCOMPARE(next.tabs().first().toMap().value("path").toString(), book.toLocalFile());
+        QCOMPARE(next.book.value("url").toUrl(), single);
+        QVERIFY(!next.privateBook);
+    }
+
+    void closeSkipsUnavailableNeighbour() {
+        QTemporaryDir dir;
+        Pages pages;
+        const auto path = dir.filePath("unavailable.djvu");
+        QVERIFY(QFile::copy(single.toLocalFile(), path));
+        Reader reader(dir.path(), &pages);
+        reader.openFiles({book, QUrl::fromLocalFile(path), single});
+        QTRY_VERIFY(!reader.busy);
+        QVERIFY(QFile::remove(path));
+        reader.closeTab(2);
+        QTRY_VERIFY(!reader.busy);
+        QCOMPARE(reader.book.value("url").toUrl(), book);
+        QCOMPARE(reader.activeTab, 0);
+        QCOMPARE(reader.tabs().size(), 2);
+    }
+
     void privateOpening() {
         QTemporaryDir dir;
         Pages pages;
@@ -447,9 +652,9 @@ private slots:
         }
         Reader reader(dir.path(), &pages);
         reader.resume();
-        QVERIFY(!reader.busy && reader.book.isEmpty());
-        reader.open(book);
         QTRY_VERIFY(!reader.busy);
+        QCOMPARE(reader.tabs().size(), 1);
+        QCOMPARE(reader.book.value("url").toUrl(), book);
         QCOMPARE(reader.book["page"].toInt(), 1);
         QVERIFY(reader.book["display"].toMap()["trim"].toBool());
         QVERIFY(!reader.privateBook);
@@ -676,6 +881,10 @@ private slots:
         reader.setSystemRecentEnabled(false);
         QVERIFY(reader.clearHistory());
         QVERIFY(reader.privateBook);
+        const auto tabs = reader.property("tabs").toList();
+        QCOMPARE(tabs.size(), 1);
+        QVERIFY(tabs.first().toMap().value("privateBook").toBool());
+        QVERIFY(!QSettings(dir.filePath("session.ini"), QSettings::IniFormat).contains("openTabs"));
         reader.saveDisplay({{"trim", true}});
         QVERIFY(reader.recent().isEmpty());
         QVERIFY(QDir(dir.path()).entryList({"*.png"}).isEmpty());

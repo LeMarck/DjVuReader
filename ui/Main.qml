@@ -4,7 +4,10 @@ import QtQuick.Dialogs
 
 ApplicationWindow {
     id: win
-    readonly property Viewer activeViewer: view.item as Viewer
+    property int firstVisibleTab: 0
+    // Navigation stacks belong to an open tab, including private tabs, never to the file.
+    readonly property var navigationByTab: new Map()
+    readonly property var activeViewer: view.item
     required property var reader
     required property var updates
     readonly property bool updatePanelVisible: updatePanel.visible
@@ -82,13 +85,23 @@ ApplicationWindow {
             menus.toggle();
         }
         function onReplacingBook(saveCurrent) {
-            if (saveCurrent && win.activeViewer)
+            if (saveCurrent && win.activeViewer) {
                 win.activeViewer.persist();
+                win.navigationByTab.set(win.reader.book.tabId, win.activeViewer.exportNavigation());
+            }
             reloadPanel.close();
             view.switching = true;
         }
+        function onTabsChanged() {
+            const ids = new Set(win.reader.tabs.map(tab => tab.tabId));
+            win.navigationByTab.forEach((state, id) => {
+                if (!ids.has(id))
+                    win.navigationByTab.delete(id);
+            });
+        }
         function onChanged() {
-            view.switching = false;
+            if (!win.reader.busy)
+                view.switching = false;
         }
     }
     readonly property string openError: reading && !reader.busy ? reader.error : ""
@@ -169,11 +182,14 @@ ApplicationWindow {
         objectName: "filePicker"
         property bool withoutHistory: false
         title: withoutHistory ? win.commands.openPrivate.text : qsTranslate("Reader", "Открыть книгу")
+        fileMode: previous || withoutHistory ? FileDialog.OpenFile : FileDialog.OpenFiles
         nameFilters: ["DjVu (*.djvu *.djv *.DJVU *.DJV)", qsTranslate("Reader", "Все файлы (*)")]
         property string previous: ""
         onAccepted: {
             if (previous)
                 win.reader.relocate(selectedFile, previous);
+            else if (!withoutHistory && selectedFiles.length > 1)
+                win.openBooks(selectedFiles);
             else
                 win.openSelection(selectedFile, withoutHistory);
             resetMode();
@@ -196,15 +212,55 @@ ApplicationWindow {
         picker.previous = path || "";
         picker.open();
     }
+    function selectTab(index) {
+        if (!blocked && !reader.busy && index >= 0 && index < reader.tabs.length && index !== reader.activeTab)
+            reader.selectTab(index);
+    }
+    function closeTab(index) {
+        if (!blocked && !reader.busy)
+            reader.closeTab(index);
+    }
+    function cycleTab(step) {
+        const count = reader.tabs.length;
+        if (count)
+            selectTab(reader.activeTab < 0 ? reader.lastTab : (reader.activeTab + step + count) % count);
+    }
+    Instantiator {
+        model: Math.min(9, win.reader.tabs.length)
+        delegate: Shortcut {
+            required property int index
+            sequence: "Ctrl+" + (index + 1)
+            enabled: win.commands.available
+            onActivated: win.selectTab(index)
+        }
+    }
+    DropArea {
+        anchors.fill: parent
+        enabled: win.reading && win.commands.available
+        onEntered: drag => drag.accepted = drag.hasUrls
+        onDropped: event => {
+            if (event.hasUrls) {
+                win.openBooks(event.urls);
+                event.acceptProposedAction();
+            }
+        }
+    }
+    function openBooks(urls) {
+        prepareOpen();
+        reader.openFiles(urls);
+    }
     function openBook(url) {
         openSelection(url, false);
     }
-    function openSelection(url, withoutHistory) {
+    function prepareOpen() {
         bringForward();
         if (activeViewer) {
             activeViewer.playing = false;
             activeViewer.persist();
         }
+    }
+    function openSelection(url, withoutHistory) {
+        prepareOpen();
         if (withoutHistory)
             reader.openPrivate(url);
         else
@@ -225,8 +281,10 @@ ApplicationWindow {
     function leave() {
         if (visibility === Window.FullScreen)
             toggleFull();
-        if (win.activeViewer)
+        if (win.activeViewer) {
             win.activeViewer.persist();
+            navigationByTab.set(reader.book.tabId, win.activeViewer.exportNavigation());
+        }
         reader.back();
     }
     Shortcut {
@@ -286,5 +344,6 @@ ApplicationWindow {
         property bool switching: false
         active: win.reading && !switching
         sourceComponent: Viewer {}
+        onLoaded: win.activeViewer.importNavigation(win.navigationByTab.get(win.reader.book.tabId) || null)
     }
 }
